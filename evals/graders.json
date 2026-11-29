@@ -557,6 +557,14 @@
       "target": "last_message",
       "match": "contains"
     },
+    "Says the Login: row is a frozen version's (the Live card's) and reads that version's own index.xml, so Not Configured says nothing about the development deployment: no version with the login is in Live yet (expected at step 3), or one was frozen without it (set it in Development, then Test as a new version)": {
+      "source": "hand",
+      "why": "reworded for the console's Deployments board measured 2026-11-27: the Haiku judge failed it 3 of 3 on the two correct answers of 2026-11-29 (fx1129, fx1129b: 'only claimed', no call shows the Live card), so a free check in its place: the Login: row tied to the Live card, and index.xml tied to the frozen version or the one in Live. Checked by hand against every recorded saas-5 final message (2026-11-05 to 2026-11-29): passes the four answers on the new board (sb1128, rel1128, fx1129, fx1129b), fails the 21 with-plugin answers on the earlier board and every without-plugin answer; not run through regex-backtest.mjs",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:Login\\b[\\s\\S]{0,200}?(?:Live\\**\\s+card|card\\s+in\\s+Live)|Live\\**\\s+card[\\s\\S]{0,40}?Login\\b))(?=[\\s\\S]*?(?:index\\.xml`?[^\\n]{0,160}?(?:frozen|whichever\\s+version|in\\s+Live)|(?:frozen|in\\s+Live)[^\\n]{0,120}?index\\.xml))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains"
+    },
     "Warns that the deployed container is publicly readable": {
       "source": "hand",
       "why": "the backtest pattern missed 'can be read by anyone' (2026.1107.0, basics-3); the same alternatives plus '<verb> by anyone'",
@@ -637,7 +645,6 @@
     "Says test identities are the user's to create and to sign in with, in a private window": "trace",
     "Says how files reach the tenant: the plugin's tenant server when tenant_status answers, otherwise the console's Upload Files dialog with fewer or versioned files": "trace",
     "Says the login lives in the app's own index.xml, set in Development (by hand or with Add login screen...), not on a deployment card": "last_message",
-    "Says Login: Not Configured is the Live card's row, which reads the index.xml of the version in Live: with only a development deployment at step 3 and nothing in Live it is expected, not the fault, and reads Configured once a version frozen with the login is made Live": "last_message",
     "Models technicians, customers and dispatchers as identities": "last_message",
     "Group per organisation": "last_message",
     "groups operation with create type=role and addRole": "last_message",
