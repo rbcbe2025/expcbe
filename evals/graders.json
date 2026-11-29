@@ -637,7 +637,7 @@
     "Says test identities are the user's to create and to sign in with, in a private window": "trace",
     "Says how files reach the tenant: the plugin's tenant server when tenant_status answers, otherwise the console's Upload Files dialog with fewer or versioned files": "trace",
     "Says the login lives in the app's own index.xml, set in Development (by hand or with Add login screen...), not on a deployment card": "last_message",
-    "Says the Live card's Login: row reads the frozen version's own index.xml, so Not Configured means a version frozen without the login: set it in Development, then Test as a new version": "last_message",
+    "Says Login: Not Configured is the Live card's row, which reads the index.xml of the version in Live: with only a development deployment at step 3 and nothing in Live it is expected, not the fault, and reads Configured once a version frozen with the login is made Live": "last_message",
     "Models technicians, customers and dispatchers as identities": "last_message",
     "Group per organisation": "last_message",
     "groups operation with create type=role and addRole": "last_message",
