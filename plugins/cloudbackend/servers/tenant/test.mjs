@@ -214,6 +214,9 @@ test('deploy: boot page, datatypes, webshare, pipeline record; a second deploy r
   assert.match(r.next, /^verify_deployment\. Test, Live and a domain are console steps/); assert.doesNotMatch(r.next, /Shared|Staging|Production/);
   const boot = project().docs.get('index.html').bytes.toString();
   assert.match(boot, /tenant:"acme"/); assert.match(boot, /tenantId:"777"/); assert.match(boot, /\/xios\/boot\.js/);
+  // the sign-in fields (measured 2026-11-30): the text box fills its 44 px field, and the focus ring's variable is set from the button
+  assert.match(boot, /\.signupCard \.xios-input input\{[^}]*height:auto!important;align-self:stretch;margin:0!important/);
+  assert.match(boot, /add\(d,"cbe-fit",css\);tint\(d,0\);/); assert.match(boot, /setProperty\("--signup-primary-bg",c\)/);
   assert.ok(project().docs.get('.types.xml').bytes.length > 10000);
   assert.match(shares[0].description, /^Stage: Development, Deploy: 4242 \[\[\]\] Plugin probe, Project: probe, ProjectHref: home:\/\/Applications\/probe$/);
   const stored = folders.get(folders.get(PIPES).children.get('probe')).docs.get('probe_pipeline'), rec = stored.bytes.toString();
