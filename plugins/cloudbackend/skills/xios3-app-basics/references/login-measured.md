@@ -29,7 +29,13 @@ CloudBackend deployment boots.
 
 - The sign-in page's look on plugin deployments: the boot page gives it the system type, 44 px filled fields with a
   focus ring in the button colour, a 44 px button and an 18 px card radius (measured at 375 px, 2026-11-05;
-  `references/theme.md`, "The login screen").
+  `references/theme.md`, "The login screen"). Two things in that sentence became true on 2026-11-30, measured at
+  1280 px and 390 px on a deployed app whose `<login>` sets `buttonColor`. The text box fills its field (42 px in the
+  44 px field), so typed text sits in the middle; before, the runtime's own rule kept the text box 24 px tall at the
+  field's top and the text sat against the upper edge. And the ring is the app's `buttonColor`: the login application
+  writes that colour onto the button itself and sets no variable a rule could read, so the boot page copies it once
+  the button is drawn; before, the ring was the platform's blue (`#1d6fc4`) whatever the app's colour. A deployment
+  whose boot page was written earlier keeps the old fields until the next `deploy` writes the page again.
 
 - **What opens after sign-in**, measured with a signed-in user at 467 px: the app's first declared view (the desktop
   one, as the kit declares it) and its process. The login application does not look at a view's `screen=` query, so a

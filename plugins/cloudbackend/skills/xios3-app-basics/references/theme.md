@@ -82,8 +82,10 @@ anything longer than one question.
 
 The theme does not reach the login screen: the runtime's login application draws it before the app opens. Its colours
 come from the `<login>` settings (`buttonColor`, `linkColor`, `references/login.md`); the same boot page gives it the
-modern geometry (the system type, 44 px filled fields with a focus ring in the button colour, a 44 px button, an 18 px
-card radius) and fits the card to a phone.
+modern geometry (the system type, 44 px filled fields with the typed text in the middle and a focus ring in the
+`buttonColor`, a 44 px button, an 18 px card radius) and fits the card to a phone. The ring follows `buttonColor` and
+the text is centred since the boot page of 2026-11-30 (`references/login-measured.md`); a page written before that
+shows the platform's blue ring and the text at the field's top until the next `deploy`.
 
 ## Extending it
 
