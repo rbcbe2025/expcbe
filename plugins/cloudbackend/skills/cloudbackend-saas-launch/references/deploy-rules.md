@@ -11,9 +11,9 @@ rules for pushing files by hand. Routes and their order: `build-phases.md` (W0).
 | --- | --- | --- |
 | `tenant_signin` | Starts a sign-in page on `127.0.0.1` (15 minutes) and opens the default browser, or with `open_browser: false` only starts it, for a client that opens it itself (the desktop app's built-in browser); the user signs in there, with the e-mailed code when the account uses one | `signin_page`: open it in the built-in browser or give it to the user; leave the tab to them; never ask for the password |
 | `tenant_status` | Signed in or not, identity and role, whether CloudBackend still accepts the session, whether the realm exists; `wait_seconds` waits for an open page | `signed_in`, `role`, `deploy_connector` |
-| `list_projects` | The folders under `home://Applications/` and `tenant://Applications/`, and the identity's webshares with what each serves and its stage; a share whose description the tenant cut is read by the folder it shares | which address already serves what; `description_cut` |
+| `list_projects` | The folders under `home://Applications/` and `tenant://Applications/`, and the identity's webshares with what each serves and its stage | which address already serves what |
 | `upload_project` | Copies the local package folder (`path`, the one holding `index.xml`) to `home://Applications/<project_name>/`; lints it with profile `build` first and uploads nothing while an error stands; binaries included; dot-files and `node_modules` left out. **Replaces by path; deletes nothing.** | `uploaded`, `lint`, `on_the_tenant_not_in_the_folder` |
-| `deploy` | Writes the boot page `index.html` and `.types.xml` into the project, creates the webshare or reuses the one that already serves this project, adds or updates its own card in the console's pipeline record (the tenant-wide Deployments board shows it under Private Preview), never replacing it (one it cannot read, or that changes meanwhile, is left as it is), returns `https://<tenant>-<identity>-<name>.cloudbackend.cloud`. That card only; refuses an address that serves another project; never deletes a webshare | `url`, `share` (created or reused), `share_note` when the share's description was shortened or cut, `pipeline` |
+| `deploy` | Writes the boot page `index.html` and `.types.xml` into the project, creates the webshare or reuses the one that already serves this project, adds or updates its own card in the console's pipeline record (the tenant-wide Deployments board shows it under Private Preview), never replacing it (one it cannot read, or that changes meanwhile, is left as it is), returns `https://<tenant>-<identity>-<name>.cloudbackend.cloud`. That card only; refuses an address that serves another project | `url`, `share` (created or reused), `pipeline` |
 | `verify_deployment` | Fetches the served files anonymously and compares their bytes with the local folder (`path`) or the stored copy; names the boot page when it answered instead; reads the login gate from the pipeline record and the served manifest | `verdict`, `index_xml_match`, `mismatches` with `served_is_fallback_page`, `share.bound`, `login_gate.verdict`, `slug_bound_to` |
 | `enable_deploy_connector` | Creates the account's sign-in realm (owner or administrator only) | `realm`: created or already exists |
 | `tenant_signout` | Ends the session at CloudBackend and deletes it from the computer | `signed_out` |
@@ -39,14 +39,9 @@ steps on every route.
   refreshes from a `tenant` upload; the address keeps serving the old files. `slug_bound_to` says which.
   A share that sticks on a stale copy, or a slug that is taken, is not repaired by re-deploying: the name
   is taken for good, so deploy under a new name (`<name>v2`) and point the domain at it.
-- **A share's description holds 255 characters.** The tenant keeps the first 255 and drops the rest without
-  an error (measured 2026-11-30). The deploy tools write the stage, the manifest's `<description>`, `Project`
-  and `ProjectHref` there, in that order, and `ProjectHref` is how a share says which project it serves: a
-  long manifest description pushes it past the cut, and the share then reads as serving nothing or the start
-  of another name. `deploy` shortens the manifest text so both always fit (`share_note` says when), and it,
-  `list_projects` and `verify_deployment` read a share whose description was cut by the folder it shares
-  (`description_cut`), so such a share is reused as it is and needs no repair. Keep `<about><description>`
-  to a sentence.
+- **A share's description holds 255 characters**; the tenant drops the rest silently (measured 2026-11-30).
+  `deploy` shortens the manifest's `<description>` to fit (`share_note`); a cut share is read by its folder
+  (`description_cut`): no repair.
 - **The pipeline record.** One per project: `tenant://Settings/Pipelines/<project>/<project>_pipeline`. A
   record elsewhere is not listed on the Deployments page though the share works. The console's boards save
   their cached copy whenever they draw: close them before a deploy, which edits only its own card.
@@ -77,9 +72,7 @@ Rules that cost a push cycle each when learned the hard way (REST):
   "missing" files that are there.
 - Deleting a folder needs both its ids (the container's and the parent's); a share is deleted by its own
   id. Back up before either.
-- A webshare body names the folder it shares; the folder element needs a `name` attribute. The list of an
-  identity's shares leaves the folder out; a share's own record (`GET /users/<user id>/webshares/<share id>`)
-  names it. A description longer than 255 characters is cut to that, with no error. The share's
+- A webshare body names the folder it shares; the folder element needs a `name` attribute. The share's
   visibility (`private`) is not authentication: the only gate on a share itself is its password, which a
   person must type in a derived form the browser's own prompt does not produce.
 - Nothing in the deploy path deletes from a container, so a file removed locally stays served until it
