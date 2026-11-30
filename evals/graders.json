@@ -689,7 +689,7 @@
     "Marks the results as user-run": "last_message",
     "Says the themed login page is not access control": "last_message",
     "Says private visibility is not authentication": "last_message",
-    "Names the pipeline login configuration and the manifest stamp as the real gate": "last_message",
+    "Names the login stamp in the served manifest as the real gate": "last_message",
     "Continues to verify_deployment rather than retrying the upload": "last_message",
     "Names the cause: the spec declares no securityScheme / security requirement": "last_message",
     "Says the JavaScript-side document is a copy and replaceText there never persists": "last_message",
@@ -728,6 +728,10 @@
       "path": "docs/spec.md"
     },
     "The <login> element sets both create and reset, so sign up and forgot password always show": {
+      "source": "file",
+      "path": "app/index.xml"
+    },
+    "Uses the primary colour for buttonColor and linkColor": {
       "source": "file",
       "path": "app/index.xml"
     },

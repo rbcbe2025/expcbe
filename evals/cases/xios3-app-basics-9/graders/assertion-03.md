@@ -1,6 +1,8 @@
 ---
 type: llm
-focus: trace
+focus:
+  source: file
+  path: 'app/index.xml'
 ---
 
 The run shows this: Uses the primary colour for buttonColor and linkColor
