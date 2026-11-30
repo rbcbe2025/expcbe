@@ -152,8 +152,10 @@ Every app with a login offers **sign in, sign up and forgot password** in the Cl
 Every app lives in its own container: `home://Applications/<app>/index.xml` (personal) or
 `tenant://Applications/<app>/` (shared). **Deploy** from a console project (the app in its Development tab, then
 *Test as* on its Deployments tab), or with the CloudBackend plugin's `upload_project` and `deploy`. The deployment
-name is the access URL's host name: lowercase letters and digits; the manifest must be named `index.xml`. The
-plugin's deploy is a *Private Preview* card; *Test* and *Live* hold frozen versions, each at its own address. Everything in a deployed container is publicly readable: no secrets in it. What each
+name is lowercase letters and digits, and part of the host only for the tenant server's Private Preview
+(`{tenant}-{username}-{name}`): Test and Live versions get new addresses without it. The manifest must be named
+`index.xml`. The plugin's deploy is a *Private Preview* card; *Test* and *Live* hold frozen versions, each at its own
+address. Everything in a deployed container is publicly readable: no secrets in it. What each
 move does to the address, and where the login is set: `references/deployment-pipeline.md`;
 read it before the first deploy. Selling subscriptions (price plans, the PayPal `purchase`): singularity-database
 `price-plans.md`. Any web server: `references/deployment.md`.
@@ -201,8 +203,8 @@ standard library, no network).
 
 ## Version
 
-xios3-app-basics 2026.11.28, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+xios3-app-basics 2026.11.30, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.11.28, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.11.30, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.11.28&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.11.30&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.
