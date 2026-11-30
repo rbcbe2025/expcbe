@@ -78,7 +78,7 @@
     {
       "name": "list_projects",
       "title": "List projects and deployments",
-      "description": "The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity's webshares: each one's name, the project it serves, its stage and, for a home project, its address.",
+      "description": "The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity's webshares: each one's name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -135,7 +135,7 @@
     {
       "name": "deploy",
       "title": "Deploy a project as a Private Preview",
-      "description": "Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console's Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project, and adds or updates its own card in the development lane of the console's pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board's Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console's. Refuses an address that serves another project. Test, Live and a domain are console steps.",
+      "description": "Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console's Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare's description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console's pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board's Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console's. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare's description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.",
       "inputSchema": {
         "type": "object",
         "properties": {

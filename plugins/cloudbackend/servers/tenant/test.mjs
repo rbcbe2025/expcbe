@@ -1,5 +1,6 @@
 // The tenant server against a fake CloudBackend on 127.0.0.1: the sign-in page and its guards, the session file,
-// upload (lint first), deploy (boot page, datatypes, webshare, pipeline record), verify by bytes, the realm, a 401,
+// upload (lint first), deploy (boot page, datatypes, webshare and its 255-character description, pipeline record), verify
+// by bytes, the realm, a 401,
 // sign-out and the stdio surface. No network, no credentials: `node --test servers/tenant/test.mjs`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,10 @@ const mk = (name, parent) => { const id = String(nextId++); folders.set(id, { id
 const HOME = mk('home'), TROOT = mk('tenantroot'), SETTINGS = mk('Settings', TROOT), PIPES = mk('Pipelines', SETTINGS);
 mk('Applications', TROOT);
 const shares = [];
-const state = { realm: false, keycloakCalls: 0, sessionsEnded: 0, sessionOk: true, onRead: null, corruptUpload: null };
+const state = { realm: false, keycloakCalls: 0, sessionsEnded: 0, sessionOk: true, onRead: null, corruptUpload: null, hideShare: null };
+// What the tenant keeps of a webshare's description (measured 2026-11-30): the first 255 characters, the rest dropped without an error.
+const TENANT_DESCRIPTION_LIMIT = 255;
+const unesc = (v) => String(v).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const LOGIN_XML = `<loginResponse><userid>4242</userid><username>sara</username><firstname>Sara</firstname><lastname>Tester</lastname><home>${HOME}</home>`
   + `<session>${TOKEN}</session><group id="1" name="cbe"><group id="777" folderId="${TROOT}" name="acme" alias="Acme" owner="true" tenantgroup="true">`
   + '<group id="8" role="Owner"/><group id="9" role="Administrator"/></group><group id="778" folderId="5" name="cloudbackend" alias="x" tenantgroup="true"/></group></loginResponse>';
@@ -91,11 +95,17 @@ const fake = http.createServer(async (req, res) => {
     return send(200, `<fs:container id="${f.id}" name="${esc(f.name)}">${[...f.children].map(([n, id]) => `<fs:container id="${id}" name="${esc(n)}"/>`).join('')}</fs:container>`);
   }
   if (p === '/v1/users/4242/webshares/' && req.method === 'GET') {
-    return send(200, `<webshares><os:totalResults>${shares.length}</os:totalResults>${shares.map((s) => `<webshare id="${s.id}" name="${esc(s.name)}" description="${esc(s.description)}" visibility="private"/>`).join('')}</webshares>`);
+    // as the tenant lists them: no <folder>, which only a share's own record carries
+    const shown = shares.filter((s) => s.name !== state.hideShare);
+    return send(200, `<webshares><os:totalResults>${shown.length}</os:totalResults>${shown.map((s) => `<webshare id="${s.id}" name="${esc(s.name)}" description="${esc(s.description)}" visibility="private"></webshare>`).join('')}</webshares>`);
+  }
+  if (req.method === 'GET' && (m = p.match(/^\/v1\/users\/4242\/webshares\/(\d+)$/))) {
+    const sh = shares.find((x) => x.id === m[1]);
+    return sh ? send(200, `<webshare id='${sh.id}' userId='4242' name='${esc(sh.name)}' description='${esc(sh.description).replace(/'/g, '&apos;')}' visibility='private'><folder name='${esc(sh.name)}' id='${sh.folderId}'/></webshare>`) : send(404, 'Webshare not found', 'text/plain');
   }
   if (p === '/v1/users/4242/webshares/' && req.method === 'POST') {
     const x = body.toString();
-    const sh = { id: String(nextId++), name: x.match(/<webshare name='([^']*)'/)[1], description: x.match(/description='([^']*)'/)[1].replace(/&apos;/g, "'").replace(/&amp;/g, '&'), folderId: x.match(/<folder [^>]*id='(\d+)'/)[1] };
+    const sh = { id: String(nextId++), name: x.match(/<webshare name='([^']*)'/)[1], description: unesc(x.match(/description='([^']*)'/)[1]).slice(0, TENANT_DESCRIPTION_LIMIT), folderId: x.match(/<folder [^>]*id='(\d+)'/)[1] };
     shares.push(sh);
     return send(200, `<webshare id="${sh.id}"><folder id="${sh.folderId}"/></webshare>`);
   }
@@ -115,7 +125,16 @@ put('index.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<application xmlns:xli
 put('views/main.xml', '<view name="Main" version="1" title="Plugin probe">\n  <panel name="root" type="rows" width="100%" height="100%">\n    <label name="hello" text="Deployed by the CloudBackend plugin."/>\n  </panel>\n</view>\n');
 writeFileSync(join(PKG, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 255]));
 put('.notes', 'never uploaded');
-const project = () => folders.get(folders.get(folders.get(HOME).children.get('Applications')).children.get('probe'));
+const folderOf = (name) => folders.get(folders.get(folders.get(HOME).children.get('Applications')).children.get(name));
+const project = () => folderOf('probe');
+const TMP = [];
+/** A copy of the probe package whose manifest carries another <description>. */
+const packageWith = (description) => {
+  const dir = mkdtempSync(join(tmpdir(), 'cbe-tenant-desc-')); TMP.push(dir);
+  writeFileSync(join(dir, 'index.xml'), readFileSync(join(PKG, 'index.xml'), 'utf8').replace('<description>Plugin probe</description>', `<description>${esc(description)}</description>`));
+  mkdirSync(join(dir, 'views')); writeFileSync(join(dir, 'views', 'main.xml'), readFileSync(join(PKG, 'views', 'main.xml')));
+  return dir;
+};
 
 test('not signed in: status says so, and the account tools refuse with the way in', async () => {
   assert.equal((await run('tenant_status')).signed_in, false);
@@ -318,6 +337,73 @@ test('list_projects names the projects on both drives and the deployments with t
   assert.equal(r.deployments.find((d) => d.name === 'probe').url, `${BASE}/share/acme-sara-probe`);
 });
 
+test('the webshare description: Project and ProjectHref fit the tenant\'s 255 characters whatever the manifest says', () => {
+  const href = 'home://Applications/shopping', stored = (t) => Buffer.byteLength(t.replace(/&/g, '&amp;').replace(/'/g, '&apos;').replace(/"/g, '&quot;'), 'utf8');
+  const short = T.shareDescription({ userId: '3', description: 'The family grocery list.', projectName: 'shopping', href });
+  assert.deepEqual(short, { text: 'Stage: Development, Deploy: 3 [[]] The family grocery list., Project: shopping, ProjectHref: home://Applications/shopping', shortened: false });
+  for (const description of ['Recipes, lists & "ticks" in the store\'s aisles. '.repeat(7), 'åäö '.repeat(75), 'x'.repeat(300)]) {
+    assert.ok(description.length >= 300);
+    const d = T.shareDescription({ userId: '3', description, projectName: 'shopping', href });
+    assert.equal(d.shortened, true);
+    assert.ok(stored(d.text) < T.SHARE_DESCRIPTION_LIMIT, `${stored(d.text)} bytes as sent`);
+    assert.match(d.text, /^Stage: Development, Deploy: 3 \[\[\]\] [^,]+\.\.\., Project: shopping, ProjectHref: home:\/\/Applications\/shopping$/);
+  }
+  assert.throws(() => T.shareDescription({ userId: '4242', description: '', projectName: 'p'.repeat(110), href: `home://Applications/${'p'.repeat(110)}` }), /too long to deploy.*at least 25 characters shorter.*Nothing was written/);
+});
+
+test('deploy: a 300-character manifest description still reads back as serving the project', async () => {
+  const description = 'Shopping List: the family grocery list. Recipes with their ingredients, lists made from them, and the list to tick off in the store. '.repeat(3).trim();
+  assert.ok(description.length >= 300);
+  const dir = packageWith(description);
+  await run('upload_project', { path: dir, project_name: 'longdesc' });
+  const r = await run('deploy', { project_name: 'longdesc' });
+  assert.equal(r.share, 'created'); assert.match(r.share_note, /description \(\d+ characters\) is shortened .* cuts at 255 characters/);
+  const stored = shares.find((x) => x.name === 'longdesc').description;
+  assert.ok(stored.length < TENANT_DESCRIPTION_LIMIT, 'the tenant had nothing to cut');
+  assert.match(stored, /^Stage: Development, Deploy: 4242 \[\[\]\] Shopping List: [^,]*\.\.\., Project: longdesc, ProjectHref: home:\/\/Applications\/longdesc$/);
+  const listed = (await run('list_projects')).deployments.find((d) => d.name === 'longdesc');
+  assert.equal(listed.serves, 'home://Applications/longdesc'); assert.equal(listed.description_cut, undefined);
+  const v = await run('verify_deployment', { project_name: 'longdesc', path: dir });
+  assert.equal(v.share.bound, true); assert.match(v.verdict, /^live/);
+  const again = await run('deploy', { project_name: 'longdesc' });
+  assert.equal(again.share, 'reused'); assert.equal(again.share_note, undefined);
+});
+
+test('a webshare whose description the tenant cut is read by its folder: reused, listed and verified, and its cut ProjectHref never trusted', async () => {
+  for (const name of ['shopping', 'sho']) await run('upload_project', { path: PKG, project_name: name });
+  // the share an earlier deploy left on 2026-11-30: 255 characters, ending in the start of the project's address
+  const cut = `Stage: Development, Deploy: 4242 [[]] ${'d'.repeat(160)}, Project: shopping, ProjectHref: home://Applications/shopping`.slice(0, TENANT_DESCRIPTION_LIMIT);
+  assert.match(cut, /ProjectHref: home:\/\/Applications\/sho$/);
+  shares.push({ id: '9001', name: 'shopping', description: cut, folderId: folderOf('shopping').id });
+  const count = shares.length;
+  const listed = (await run('list_projects')).deployments.find((d) => d.name === 'shopping');
+  assert.equal(listed.serves, 'home://Applications/shopping', 'not home://Applications/sho'); assert.equal(listed.description_cut, true);
+  await assert.rejects(run('deploy', { project_name: 'sho', deployment_name: 'shopping' }), /The address shopping already belongs to a webshare of another folder/);
+  assert.equal((await run('deploy', { project_name: 'sho' })).share, 'created', 'the project sho is not taken for deployed by the cut text');
+  await assert.rejects(run('deploy', { project_name: 'shopping', deployment_name: 'shop2' }), /already deployed as shopping/);
+  const r = await run('deploy', { project_name: 'shopping' });
+  assert.equal(r.share, 'reused'); assert.match(r.share_note, /reused: its description was cut by the tenant at 255 characters.*folder it shares/);
+  assert.equal(shares.length, count + 1, 'one new share, for sho; none for shopping'); assert.equal(shares.find((x) => x.id === '9001').description, cut, 'the old share is left as it was');
+  const v = await run('verify_deployment', { project_name: 'shopping', path: PKG });
+  assert.equal(v.share.bound, true); assert.equal(v.share.serves, 'home://Applications/shopping'); assert.match(v.share.description_cut, /255 characters/);
+  assert.match(v.verdict, /^live/); assert.equal(v.slug_bound_to, 'home');
+  // a second address for the same project, complete description: either address can be deployed again
+  shares.push({ id: '9002', name: 'shoppinglist', description: 'Stage: Development, Deploy: 4242 [[]] x, Project: shopping, ProjectHref: home://Applications/shopping', folderId: folderOf('shopping').id });
+  assert.equal((await run('deploy', { project_name: 'shopping' })).share, 'reused');
+  assert.equal((await run('deploy', { project_name: 'shopping', deployment_name: 'shoppinglist' })).share, 'reused');
+});
+
+test('a webshare that was created but does not read back: the refusal says it exists and what to do, and the next deploy reuses it', async () => {
+  await run('upload_project', { path: PKG, project_name: 'lagging' });
+  state.hideShare = 'lagging';
+  await assert.rejects(run('deploy', { project_name: 'lagging' }),
+    /The webshare lagging was created, but the list does not show it, not as serving home:\/\/Applications\/lagging\. It exists now and nothing was removed.*Run deploy again.*another deployment_name.*never deletes a webshare/);
+  state.hideShare = null;
+  assert.equal(shares.filter((x) => x.name === 'lagging').length, 1);
+  assert.equal((await run('deploy', { project_name: 'lagging' })).share, 'reused');
+  assert.equal(shares.filter((x) => x.name === 'lagging').length, 1, 'no second share');
+});
+
 test('enable_deploy_connector: owners only, one call, then the realm answers', async () => {
   T.storeSession({ tenant: 'beta', userId: '4242', username: 'sam', name: 'Sam', homeId: HOME, tenantGroupId: '9', tenantFolderId: TROOT, tenantName: 'beta', owner: false, roles: ['Developer'] }, TOKEN);
   await assert.rejects(run('enable_deploy_connector', { tenant: 'beta' }), /not the owner or an administrator/);
@@ -358,4 +444,4 @@ test('stdio: eight tools, each titled and annotated, and a refusal comes back as
   assert.equal(refused.isError, true); assert.match(refused.content[0].text, /Not signed in/);
 });
 
-test.after(() => { fake.close(); for (const d of [SESSIONS, PKG]) rmSync(d, { recursive: true, force: true }); });
+test.after(() => { fake.close(); for (const d of [SESSIONS, PKG, ...TMP]) rmSync(d, { recursive: true, force: true }); });

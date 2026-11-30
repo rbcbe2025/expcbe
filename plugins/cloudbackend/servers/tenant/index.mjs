@@ -208,18 +208,60 @@ async function putDocument(s, folderId, name, bytes, type = contentTypeFor(name)
   const text = await r.text().catch(() => '');
   if (!r.ok) throw new ToolError(`uploading ${name}: HTTP ${r.status}${text ? ` (${text.slice(0, 160)})` : ''}`);
 }
-/** The identity's webshares: name, id, what each serves (its description's ProjectHref) and its stage. The list is paged;
- *  a partial list cannot prove an address free, so it is refused. */
+// A webshare's description is where a share says which project it serves, and the tenant keeps only its first 255
+// characters: the rest is dropped without an error. Measured 2026-11-30 on a live account: two shares written longer
+// both read back at exactly 255, one of them ending "ProjectHref: home://Applications/sho" for the project shopping.
+// Both were ASCII, so characters were not told from bytes, and whether XML escapes count was not measured: the budget is
+// counted in the strictest reading (UTF-8 bytes of the escaped attribute) and stops one short of the limit, so a
+// description that reads back at the limit is known to have been cut and is not parsed.
+export const SHARE_DESCRIPTION_LIMIT = 255;
+const storedSize = (text) => Buffer.byteLength(escXml(text), 'utf8');
+/** The description deploy gives a webshare, in the field order the console and the deploy connector write. Only the
+ *  manifest's free text is shortened: Project and ProjectHref come last and are what listShares reads. */
+export function shareDescription({ userId, description, projectName, href }) {
+  const head = `Stage: Development, Deploy: ${userId} [[]] `, tail = `, Project: ${projectName}, ProjectHref: ${href}`;
+  const room = SHARE_DESCRIPTION_LIMIT - 1 - storedSize(head + tail);
+  if (room < 0) {
+    throw new ToolError(`project_name ${JSON.stringify(projectName)} is too long to deploy: a webshare's description holds ${SHARE_DESCRIPTION_LIMIT} characters and names the project twice. Use a name at least ${Math.ceil(-room / 2)} characters shorter. Nothing was written.`);
+  }
+  const whole = String(description || '').replace(/,/g, ' ');
+  if (storedSize(whole) <= room) return { text: head + whole + tail, shortened: false };
+  const kept = [...whole].slice(0, room);
+  while (kept.length && storedSize(`${kept.join('').trimEnd()}...`) > room) kept.pop();
+  return { text: head + (kept.length ? `${kept.join('').trimEnd()}...` : '') + tail, shortened: true };
+}
+/** The identity's webshares: name, id, what each serves (its description's last ProjectHref) and its stage. A
+ *  description at the tenant's limit has lost its end, and what is left of its ProjectHref may be the start of the real
+ *  one (another project's name), so `cut` is set and `serves` left empty: bindByFolder reads the share's folder instead.
+ *  The list is paged; a partial list cannot prove an address free, so it is refused. */
 async function listShares(s) {
   const xml = await need(await call(s, 'GET', `/users/${s.userId}/webshares/`), 'listing the webshares');
   const list = [...xml.matchAll(/<webshare\s[^>]*>/g)].map(([tag]) => {
-    const description = attrOf(tag, 'description') || '';
-    return { name: attrOf(tag, 'name'), id: attrOf(tag, 'id'), serves: ((description.match(/ProjectHref:\s*([^,]+)/) || [])[1] || '').trim(),
+    const raw = (String(tag).match(/\sdescription=(['"])(.*?)\1/) || [])[2] || '', description = unescXml(raw);
+    const cut = Buffer.byteLength(raw, 'utf8') >= SHARE_DESCRIPTION_LIMIT, at = description.lastIndexOf('ProjectHref:');
+    return { name: attrOf(tag, 'name'), id: attrOf(tag, 'id'), cut,
+      serves: cut || at < 0 ? '' : description.slice(at + 'ProjectHref:'.length).split(',')[0].trim(),
       stage: (description.match(/Stage:\s*([A-Za-z]+)/) || [])[1] || '' };
   });
   const total = Number((xml.match(/<os:totalResults>\s*(\d+)\s*</) || [])[1]);
   if (total > list.length) throw new ToolError(`the webshare list has ${total} entries but only ${list.length} came back; cannot prove an address is free`);
   return list;
+}
+/** The folder a webshare shares, from the share's own record: the list leaves the folder out (measured 2026-11-30). */
+async function shareFolderId(s, id) {
+  const xml = await need(await call(s, 'GET', `/users/${s.userId}/webshares/${encodeURIComponent(id)}`), `reading the webshare ${id}`);
+  return attrOf((xml.match(/<folder\s[^>]*>/) || [''])[0], 'id') || '';
+}
+/** Fills in what the shares whose description does not say it serve, by their folder: `known` maps a folder id to its
+ *  href. One read per such share. With `lenient`, a share whose record cannot be read stays as it is. */
+async function bindByFolder(s, shares, known, { lenient = false } = {}) {
+  for (const x of shares) {
+    if (x.serves || !x.id) continue;
+    let folderId = '';
+    try { folderId = await shareFolderId(s, x.id); } catch (e) { if (!lenient) throw e; }
+    if (known.has(folderId)) { x.serves = known.get(folderId); x.boundBy = 'folder'; }
+  }
+  return shares;
 }
 const shareUrl = (s, slug) => SHARE_URL.replace('{host}', `${s.tenantName}-${s.username}-${slug}`.toLowerCase()).replace(/\/$/, '');
 async function realmExists(tenant) {
@@ -540,23 +582,41 @@ async function deploy({ project_name, deployment_name, tenant, keep_index_html =
   const about = (manifestXml.match(/<about\b[\s\S]*?<\/about>/) || [''])[0];
   const description = unescXml((about.match(/<description>([^<]*)<\/description>/) || [])[1] || '').trim();
   const href = `home://Applications/${project_name}`;
+  const known = new Map([[String(projectId), href]]);
+  const byFolder = (x) => `its description ${x.cut ? `was cut by the tenant at ${SHARE_DESCRIPTION_LIMIT} characters` : 'names no project'}, so it is recognised by the folder it shares`;
   const shares = await listShares(s);
+  // A share that already has the address: its description says what it serves, or, cut or silent, its folder does.
   const existing = shares.find((x) => x.name === slug);
-  if (existing && existing.serves !== href) {
-    throw new ToolError(`The address ${slug} already ${existing.serves ? `serves ${existing.serves}` : 'belongs to a webshare that does not say what it serves'}: pass another deployment_name.`);
+  let label = null, shareNote = '';
+  if (existing) {
+    await bindByFolder(s, [existing], known);
+    if (existing.serves !== href) {
+      throw new ToolError(`The address ${slug} already ${existing.serves ? `serves ${existing.serves}` : 'belongs to a webshare of another folder'}: pass another deployment_name.`);
+    }
+    if (existing.boundBy) shareNote = `The webshare ${slug} was reused: ${byFolder(existing)}.`;
+  } else {
+    // A second address for the same project is only refused when one would be created.
+    const other = (await bindByFolder(s, shares, known, { lenient: true })).find((x) => x.serves === href);
+    if (other) throw new ToolError(`${href} is already deployed as ${other.name}: deploy again with deployment_name "${other.name}".`);
+    label = shareDescription({ userId: s.userId, description, projectName: project_name, href });
+    if (label.shortened) shareNote = `The manifest's description (${description.length} characters) is shortened in the webshare's description, which the tenant cuts at ${SHARE_DESCRIPTION_LIMIT} characters.`;
   }
-  const other = shares.find((x) => x.name !== slug && x.serves === href);
-  if (other) throw new ToolError(`${href} is already deployed as ${other.name}: deploy again with deployment_name "${other.name}".`);
   const wrote = [];
   if (!(keep_index_html && items.some((d) => d.name === 'index.html'))) { await putDocument(s, projectId, 'index.html', Buffer.from(bootPage(s)), 'text/html'); wrote.push('index.html (the boot page)'); }
   await putDocument(s, projectId, '.types.xml', readFileSync(join(HERE, 'files', 'types.xml')), 'text/xml');
   wrote.push('.types.xml (the datatypes)');
   let share = 'reused';
   if (!existing) {
-    const desc = `Stage: Development, Deploy: ${s.userId} [[]] ${description.replace(/,/g, ' ')}, Project: ${project_name}, ProjectHref: ${href}`;
-    const body = `<webshare name='${escXml(slug)}' visibility='private' access='read' description='${escXml(desc)}'><folder name='${escXml(slug)}' id='${projectId}'/></webshare>`;
+    const body = `<webshare name='${escXml(slug)}' visibility='private' access='read' description='${escXml(label.text)}'><folder name='${escXml(slug)}' id='${projectId}'/></webshare>`;
     await need(await call(s, 'POST', `/users/${s.userId}/webshares/`, { body, headers: { 'Content-Type': 'application/xml' } }), 'creating the webshare');
-    if (!(await listShares(s)).some((x) => x.name === slug && x.serves === href)) throw new ToolError(`the webshare ${slug} was created but does not read back as serving ${href}`);
+    const made = (await listShares(s)).find((x) => x.name === slug);
+    if (made) await bindByFolder(s, [made], known, { lenient: true });
+    if (!made || made.serves !== href) {
+      throw new ToolError(`The webshare ${slug} was created, but ${made ? `reads back as ${made.serves ? `serving ${made.serves}` : 'sharing another folder'}` : 'the list does not show it'}, not as serving ${href}. `
+        + 'It exists now and nothing was removed: list_projects shows it. Run deploy again, which reuses a webshare whose folder is the project; if it refuses the address, pass another deployment_name. '
+        + 'deploy never deletes a webshare: removing one is the account owner\'s step in the console.');
+    }
+    if (made.boundBy) shareNote = `The webshare ${slug} was created, but ${byFolder(made)}.`;
     share = 'created';
   }
   const url = shareUrl(s, slug);
@@ -564,7 +624,8 @@ async function deploy({ project_name, deployment_name, tenant, keep_index_html =
   try { pipeline = await writePipeline(s, { projectName: project_name, slug, url }); }
   catch (e) { pipeline = `not written (${e.message}). The address works; the console's Deployments view will not list it.`; }
   return {
-    tenant: s.tenant, url, stage: 'Private Preview (the pipeline record\'s development lane), private: anyone with the address and a sign-in to the account', project_href: href, share, wrote, pipeline,
+    tenant: s.tenant, url, stage: 'Private Preview (the pipeline record\'s development lane), private: anyone with the address and a sign-in to the account', project_href: href, share,
+    ...(shareNote ? { share_note: shareNote } : {}), wrote, pipeline,
     next: 'verify_deployment. Test, Live and a domain are console steps on the Deployments board at '
       + `https://${s.tenant}.db.cloudbackend.com/ (the user signs in there). The login screen is the app's own <login> in `
       + 'index.xml, and each version in Test and Live keeps the one it was frozen with: set it before Test.',
@@ -587,14 +648,14 @@ async function verifyDeployment({ project_name, deployment_name, tenant, path, s
   const bootHtml = home.bytes ? home.bytes.toString('utf8') : '';
   const fallbackHash = home.bytes ? sha256(home.bytes) : '';
   const expected = new Map();
+  const projectFolder = async () => { const apps = await lookupFolder(s, s.homeId, 'Applications'); return apps ? lookupFolder(s, apps, project_name) : ''; };
   let source;
   if (path) {
     const pkg = packageAt(path);
     for (const f of pkg.files) expected.set(f.rel, async () => readFileSync(f.abs));
     source = `the local folder ${pkg.root}`;
   } else {
-    const apps = await lookupFolder(s, s.homeId, 'Applications');
-    const projectId = apps ? await lookupFolder(s, apps, project_name) : '';
+    const projectId = await projectFolder();
     if (!projectId) throw new ToolError(`home://Applications/${project_name} does not exist on ${s.tenant}.`);
     const add = (prefix, items) => { for (const d of items) if (!WRITTEN_BY_DEPLOY.has(prefix + d.name)) expected.set(prefix + d.name, async () => Buffer.from(await (await call(s, 'GET', d.href)).arrayBuffer())); };
     add('', (await listDocuments(s, projectId)).items);
@@ -616,6 +677,11 @@ async function verifyDeployment({ project_name, deployment_name, tenant, path, s
     }
   }
   const share = (await listShares(s)).find((x) => x.name === slug);
+  // A description that was cut, or names no project, proves nothing either way: the share's folder decides.
+  if (share && !share.serves) {
+    try { const id = await projectFolder(); if (id) await bindByFolder(s, [share], new Map([[String(id), href]])); }
+    catch (e) { share.unread = e.message; }
+  }
   if (!servedManifest) servedManifest = await served('index.xml');
   const manifestXml = servedManifest.bytes && sha256(servedManifest.bytes) !== fallbackHash ? servedManifest.bytes.toString('utf8') : '';
   let pipelineXml = '', record;
@@ -629,7 +695,9 @@ async function verifyDeployment({ project_name, deployment_name, tenant, path, s
   return {
     tenant: s.tenant, url, compared_with: source, reachable: home.status === 200, boots_runtime: boots,
     index_xml_match: indexXmlMatch, checked: chosen.length, mismatches,
-    share: share ? { name: share.name, serves: share.serves, stage: share.stage, bound: share.serves === href } : null,
+    share: share ? { name: share.name, serves: share.serves, stage: share.stage, bound: share.serves === href,
+      ...(share.cut ? { description_cut: `the tenant keeps ${SHARE_DESCRIPTION_LIMIT} characters of a description, so what this webshare serves is read from the folder it shares` } : {}),
+      ...(share.unread ? { folder_not_read: share.unread } : {}) } : null,
     llms_txt: llms.status === 200 && llmsHash ? (llmsHash === fallbackHash ? 'not served (the boot page answered)' : 'served') : 'not served',
     login_gate: loginGate(pipelineXml, manifestXml, slug, record),
     slug_bound_to: share && share.serves ? share.serves.split('://')[0] : null,
@@ -640,14 +708,19 @@ async function verifyDeployment({ project_name, deployment_name, tenant, path, s
 
 async function listProjects({ tenant }) {
   const s = readSession(tenant);
-  const projects = {};
+  const projects = {}, known = new Map();
   for (const [drive, root] of [['home', s.homeId], ['tenant', s.tenantFolderId]]) {
     try {
       const apps = root ? await lookupFolder(s, root, 'Applications') : '';
-      projects[`${drive}://Applications`] = apps ? (await listSubfolders(s, apps)).map((c) => c.name).sort() : [];
+      const subs = apps ? await listSubfolders(s, apps) : [];
+      for (const c of subs) known.set(String(c.id), `${drive}://Applications/${c.name}`);
+      projects[`${drive}://Applications`] = subs.map((c) => c.name).sort();
     } catch (e) { projects[`${drive}://Applications`] = `not readable: ${e.message}`; }
   }
-  const deployments = (await listShares(s)).map((x) => ({ name: x.name, serves: x.serves || null, stage: x.stage || null,
+  // A share whose description was cut by the tenant, or names no project, is read by the folder it shares.
+  const shares = await bindByFolder(s, await listShares(s), known, { lenient: true });
+  const deployments = shares.map((x) => ({ name: x.name, serves: x.serves || null, stage: x.stage || null,
+    ...(x.cut ? { description_cut: true } : {}),
     ...(x.serves && x.serves.startsWith('home://') ? { url: shareUrl(s, x.name) } : {}) }));
   return { tenant: s.tenant, identity: s.username, projects, deployments };
 }
@@ -901,7 +974,7 @@ export const TOOLS = {
   },
   list_projects: {
     title: 'List projects and deployments',
-    description: 'The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity\'s webshares: each one\'s name, the project it serves, its stage and, for a home project, its address.',
+    description: 'The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity\'s webshares: each one\'s name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.',
     inputSchema: { type: 'object', properties: { tenant: TENANT_ARG } },
     annotations: ro,
     run: listProjects,
@@ -915,7 +988,7 @@ export const TOOLS = {
   },
   deploy: {
     title: 'Deploy a project as a Private Preview',
-    description: 'Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console\'s Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project, and adds or updates its own card in the development lane of the console\'s pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board\'s Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console\'s. Refuses an address that serves another project. Test, Live and a domain are console steps.',
+    description: 'Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console\'s Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare\'s description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console\'s pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board\'s Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console\'s. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare\'s description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.',
     inputSchema: { type: 'object', properties: { project_name: PROJECT_ARG, deployment_name: DEPLOYMENT_ARG, tenant: TENANT_ARG, keep_index_html: { type: 'boolean', default: false, description: 'Keep an index.html the project already has instead of writing the boot page.' } }, required: ['project_name'] },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: deploy,
