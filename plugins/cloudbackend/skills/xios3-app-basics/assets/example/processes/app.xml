@@ -299,8 +299,10 @@
         </operation>
       </when>
       <otherwise>
+        <!-- silent="true": the app has asked in its own words; without it the runtime asks again in its own
+             dialog ("Permanently delete file ...?", in English) -->
         <operation name="database" value="{$itemUrl}">
-          <delete permanent="true"/>
+          <delete permanent="true" silent="true"/>
         </operation>
         <alias name="itemUrl" value="" model="value"/>
         <operation name="action" value="#App">

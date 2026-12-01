@@ -4,6 +4,9 @@
      No colour is written here: the panels are cards (class="xios-card"), labels use the type classes,
      and the kit's CSS reads the theme's variables. -->
 <view xmlns:xlink="http://www.w3.org/1999/xlink" name="App" mode="main" title="{{APP_TITLE}}" screen="(min-width: 601px)">
+  <!-- theme.css here as well as in the theme: the theme's href is resolved against the page, and a version the
+       console serves (Test, Live) has the app under /app/, where only this one loads -->
+  <style href="../ui/DesignKit/theme.css"/>
   <style href="../ui/DesignKit/designkit.css"/>
   <style href="../styles/app.css"/>
 

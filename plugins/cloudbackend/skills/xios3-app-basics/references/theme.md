@@ -23,7 +23,11 @@ tabs and a dark legacy dialog. `theme.css` fills every gap.
 1. **Every component is `look="token"`** in the theme's `<components>` (the 32 names in `assets/directions.json`,
    plus the view). `designkit.py check` fails on a missing one.
 2. **The view component loads the stylesheet**: `<view look="token"><style href="ui/DesignKit/theme.css"/></view>`.
-   The runtime puts it into every view frame (measured: it lands in the component slot, `!compCss`). It never names a
+   The runtime puts it into every view frame (measured: it lands in the component slot, `!compCss`). **Every view
+   file loads it as well**, as its first style: `<style href="../ui/DesignKit/theme.css"/>`, before `designkit.css`.
+   The theme's href is resolved against the page, so it is lost where the app sits below the page (a version the
+   console serves, under `/app/`); a view's href is resolved against the view file (measured 2026-12-01,
+   `hosted-runtime-pitfalls.md`). `designkit.py check app` fails on a view without it. The stylesheet never names a
    colour: everything reads the `--xios-*` tokens, and neutrals are mixed from the seeds with `color-mix()`, so a rebrand
    or the dark direction follows on its own.
 3. **The runtime's own hooks first.** A token look reads per-component custom properties, `--xc-<component>-<part>`

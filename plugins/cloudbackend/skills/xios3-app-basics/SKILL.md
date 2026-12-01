@@ -104,7 +104,7 @@ mood board described in five lines, move 3 by filling in `assets/example/` (plac
 
 Every app gets a custom theme covering every component; no component keeps its default look. Two parts, both
 written by `designkit.py`: `<theme name="…" tokens="true" icon="lucide">` in the manifest, and the kit's
-`ui/DesignKit/theme.css`, loaded by the view component into every view, because some components (panel, label,
+`ui/DesignKit/theme.css`, loaded by the theme and every view, because some components (panel, label,
 toggle, slider, accordion, date, menus, dialogs) keep a legacy look under tokens alone. `references/theme.md` has
 the coverage, the `--xc-*` hooks, the responsive rules (44 px targets, breakpoints at 640 and 1024 px) and dialogs.
 
@@ -139,8 +139,7 @@ Every app with a login offers **sign in, sign up and forgot password** in the Cl
   reload signs the user out. The app then shows a **Sign out**: `<operation name="system"><logout silent="true"/>
   </operation>`.
 - Always set `create` and `reset` (their links show only when set; a team tool or a tenant without the CRM
-  too), `createPrompt`, `title`, `description`,
-  `button`, and the primary colour in `buttonColor` and `linkColor`.
+  too), `createPrompt`, `title`, `description`, `button`, and the primary colour in `buttonColor` and `linkColor`.
 - Wiring: views and the app's process `xlink:actuate="onRequest"`, the login process
   (`xlink:href="xios://apps/login.xml"`, `onLoad`) declared first, the desktop view declared first (after sign-in
   the first declared view opens on every screen, so it adapts to a narrow one).
@@ -154,8 +153,8 @@ Every app lives in its own container: `home://Applications/<app>/index.xml` (per
 *Test as* on its Deployments tab), or with the CloudBackend plugin's `upload_project` and `deploy`. The deployment
 name is lowercase letters and digits, and part of the host only for the tenant server's Private Preview
 (`{tenant}-{username}-{name}`): Test and Live versions get new addresses without it. The manifest must be named
-`index.xml`. The plugin's deploy is a *Private Preview* card; *Test* and *Live* hold frozen versions, each at its own
-address. Everything in a deployed container is publicly readable: no secrets in it. What each
+`index.xml`. The plugin's deploy is a *Private Preview* card; *Test* and *Live* hold frozen versions. Everything in a
+deployed container is publicly readable: no secrets in it. What each
 move does to the address, and where the login is set: `references/deployment-pipeline.md`;
 read it before the first deploy. Selling subscriptions (price plans, the PayPal `purchase`): singularity-database
 `price-plans.md`. Any web server: `references/deployment.md`.
@@ -167,8 +166,8 @@ read it before the first deploy. Selling subscriptions (price plans, the PayPal 
    then whether the component is inside a panel.
 3. Copy from `references/recipes.md` (31 published code concepts) before writing new patterns.
 4. JavaScript computes, the process writes: start from `references/javascript-as-steps.md`.
-5. For the whole loop from an idea to a verified deployment, `cloudbackend-saas-launch` runs the phases and opens
-   this skill for the markup and the look.
+5. The whole loop from idea to verified deployment is `cloudbackend-saas-launch`; it opens this skill for
+   markup and look.
 
 ## Pitfalls, each with its page
 
@@ -178,15 +177,15 @@ read it before the first deploy. Selling subscriptions (price plans, the PayPal 
 - `<script href>` under `<process>` needs an XML `<step id="start">`; declare `<iframe id="win">` in a boot page;
   a failed operation and `error=`; `xsl:for-each` with `call-template`, never `apply-templates` over many nodes; links
   inside a `render`; ASCII files on a webshare; an unknown path answers 200 with `index.html`; no URL prefix
-  beginning `xios`; preloads in the boot page; test with latency and with a held drag
-  (`references/hosted-runtime-pitfalls.md`).
+  beginning `xios`; preloads in the boot page; test with latency and a held drag; under
+  `/app/` each view loads `theme.css`; delete with `silent="true"` (`references/hosted-runtime-pitfalls.md`).
 - `version` belongs on `<about>`, never on `<process>` (the Deploy Wizard rejects it); no view file named
   `view.xml`; `call value=` not `step=`.
 
 ## Before you hand it over
 
-- `designkit.py check design/theme.xml` (contrast, `tokens="true"`, the spinner, every component `look="token"`,
-  `theme.css` loaded); with a login, `designkit.py login app`; `designkit.py icons app`.
+- `designkit.py check app` (contrast, `tokens="true"`, the spinner, every component `look="token"`,
+  `theme.css` in theme and views); with a login, `designkit.py login app`; `designkit.py icons app`.
 - No hex in any view or stylesheet (`grep -n '#[0-9a-fA-F]\{3,6\}' app/views app/styles`).
 - Words for every state: first run, empty list, after a save, after a failure.
 - At 390 px nothing scrolls sideways, Back returns to the list, a dialog opens inside the screen.
@@ -203,8 +202,8 @@ standard library, no network).
 
 ## Version
 
-xios3-app-basics 2026.11.30.2, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+xios3-app-basics 2026.12.1, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.11.30.2, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.12.1, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.11.30.2&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.12.1&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.

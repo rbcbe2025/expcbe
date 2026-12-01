@@ -44,15 +44,15 @@ Node first). Nothing else is installed.
 ## What is inside
 
 <!-- skills:start -->
-5 skills, built from the documentation on 2026-11-30 (`SKILLS.json` has the hashes):
+5 skills, built from the documentation on 2026-12-01 (`SKILLS.json` has the hashes):
 
 | Skill | Version | Use it when |
 | --- | --- | --- |
 | `cloudbackend-rest-api` | 2026.11.22 | Call the CloudBackend REST API (api.cloudbackend.com/v1) from any language: log in for a session token, create and query containers, create and save objects and streams, set ACLs, share, manage groups and identities, with the exact XML bodies of all 536 operations. |
-| `cloudbackend-saas-launch` | 2026.11.30 | Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, price plans, promotion to a domain, and a benchmark. |
+| `cloudbackend-saas-launch` | 2026.11.30.2 | Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, price plans, promotion to a domain, and a benchmark. |
 | `cloudbackend-sdk` | 2026.11.25 | Use the native CloudBackend SDKs for C++, Java and Swift (package cbe): log in with a LogInDelegate, wait for callbacks, work with Account, Container, Object, Item, Stream, Filter and QueryResult, create containers and objects with key/values, query, share and terminate(). |
 | `singularity-database` | 2026.11.27 | Model data and run a product on CloudBackend's Singularity database: tenants, identities, groups, roles, containers, objects, streams, key/values, datatypes, ACLs and sharing, plus Owner and Administrator duties, sign-up and CRM e-mail, price plans, subscriptions and the PayPal checkout. |
-| `xios3-app-basics` | 2026.11.30.2 | Write and design XIOS/3 applications: the manifest, views, processes and data bindings (home://, tenant://), events and operations, packaging, and the design kit: a token theme covering every component, Lucide icons, phone and desktop layouts, a login with sign in, sign up and a kept session, and the runtime's measured pitfalls. |
+| `xios3-app-basics` | 2026.12.1 | Write and design XIOS/3 applications: the manifest, views, processes and data bindings (home://, tenant://), events and operations, packaging, and the design kit: a token theme covering every component, Lucide icons, phone and desktop layouts, a login with sign in, sign up and a kept session, and the runtime's measured pitfalls. |
 <!-- skills:end -->
 
 `.mcp.json` declares the three servers; CloudBackend's deploy connector is added by hand:

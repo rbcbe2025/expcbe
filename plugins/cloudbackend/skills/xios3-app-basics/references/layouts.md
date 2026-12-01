@@ -13,7 +13,7 @@ Hand-written, measured on the hosted runtime 2026.6.0 and 2026.9.0 (Chrome, 1280
 | `processes/app.xml` | the logic for both views: bind, pick, New, Save, Delete, the screen, the status lines | `ITEMS_URL`, `ITEMS_PARENT`, `ITEMS_NAME`, `SAMPLE`, `SAMPLE_URL`, `SAMPLE_BASE`, `ITEM`, `ITEMS_TITLE`, the four `VOICE_*` |
 | `xsl/detail.xsl` | the render over one record: eyebrow (status), title, notes, created | `ITEM` |
 | `styles/app.css` | the app's own rules beyond the theme (the brand label); reads `--xios-*`, names no colour | none |
-| `ui/DesignKit/` | `CA_Status.js` + `status.xsl`, `CA_Screen.js` + `screen.xsl`, `designkit.css`, and `theme.css` (the stylesheet that styles every runtime component from the theme; the theme's view component loads it, `references/theme.md`) | none |
+| `ui/DesignKit/` | `CA_Status.js` + `status.xsl`, `CA_Screen.js` + `screen.xsl`, `designkit.css`, and `theme.css` (the stylesheet that styles every runtime component from the theme; the theme and every view load it, `references/theme.md`) | none |
 | `data/` | a sample listing (`items.xml`, the `db:result` shape) and four records, for sample mode | `SAMPLE_URL`, `SAMPLE_BASE`, `ITEM` |
 
 Every component is named, and the names are the same in both views; the process never knows which file is

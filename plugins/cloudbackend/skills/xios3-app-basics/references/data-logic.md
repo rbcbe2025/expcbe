@@ -56,14 +56,17 @@ document, so what the list shows must be in the name or in a datatype's key/valu
 <!-- Delete: ask, then remove -->
 <operation name="confirm"><type value="confirm"/><title>Delete this project?</title><message>…</message><modal>true</modal>
   <ok step="deleteConfirmed" text="Delete"/><cancel step="cancel" text="Keep"/></operation>
-<operation name="database" value="{$itemUrl}"><delete permanent="true"/></operation>
+<operation name="database" value="{$itemUrl}"><delete permanent="true" silent="true"/></operation>
 ```
 
 Rules that follow from the measured contract: a document loaded or changed in JavaScript is a copy, so
 writes are these operations and nothing else; prove a write by reading the stored document back (the CLI's
 `cat`), not from the screen; `rename="true"` keeps a name collision from failing the step; `error="…"` on a
 step runs a step when an operation fails (the example's `writeFailed` puts the failure line in the status
-bar); the dialog's answer is `{!}` in the step the dialog's `ok` names.
+bar); the dialog's answer is `{!}` in the step the dialog's `ok` names. An app's own delete, after its own
+confirm, is `<delete permanent="true" silent="true"/>`: without `silent="true"` the runtime asks a second time
+in its own dialog ("Permanently delete file ...?", in English; measured 2026-12-01). The manual's examples
+(`data.md`) write `silent="false"`: there the system dialog is the confirmation.
 
 `translate()` removes the characters an object name may not contain (`? / \ ( ) * : | % & < " !`, and
 `#`, `[`, `]`, `{`, `}`, which this call leaves out because they are hard to write inside an expression;

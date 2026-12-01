@@ -3,6 +3,9 @@
      fills the screen; picking {{A_ITEM}} shows the detail with a Back button; the navigation is a menu the
      top bar's button opens. The process is the same file as for the desktop view. -->
 <view xmlns:xlink="http://www.w3.org/1999/xlink" name="App" mode="main" title="{{APP_TITLE}}" screen="phone">
+  <!-- theme.css here as well as in the theme: the theme's href is resolved against the page, and a version the
+       console serves (Test, Live) has the app under /app/, where only this one loads -->
+  <style href="../ui/DesignKit/theme.css"/>
   <style href="../ui/DesignKit/designkit.css"/>
   <style href="../styles/app.css"/>
 

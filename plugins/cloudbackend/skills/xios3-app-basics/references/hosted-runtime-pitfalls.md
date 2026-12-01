@@ -69,6 +69,17 @@ where the two releases differ. The webshare items are the host's behaviour and w
   do not put your own files under it. The host's `robots.txt` (`Disallow: /xios`) matches every path
   that begins with those letters, so pages under `/xios3/` or `/xios-docs/` are not indexed by search
   engines. Choose a URL prefix that does not start with `xios`.
+- **A version the console serves has the app under `/app/`; load `theme.css` from every view, and delete with
+  `silent="true"`.** Both measured 2026-12-01, signed in on a Live version under `/app/`, in an app from the design
+  kit. The theme's `<view look="token"><style href="ui/DesignKit/theme.css"/></view>` is resolved against the page,
+  not the manifest. The plugin's Private Preview serves the app at `/`, so it loads there; under `/app/` the runtime
+  asked for `/ui/DesignKit/theme.css`, got the boot page with status 200, and every component kept the runtime's plain
+  token look, with no error. A view's href is resolved against the view file, so each view also starts with
+  `<style href="../ui/DesignKit/theme.css"/>`, before `designkit.css` (with it, a copy placed under `/app/` loaded
+  the stylesheet: a button 36 px tall, against 23 px without). `designkit.py check app` fails on a view that lacks
+  it. And `<delete permanent="true"/>` raised the runtime's own dialog ("Permanently delete file ...?", in English)
+  after the app's confirm; `<delete permanent="true" silent="true"/>` deleted after the one confirm. The kit's
+  example writes both since that day; an app generated earlier needs the two edits.
 - **Announce your app's files from the boot page.** A webshare makes the browser revalidate every file on
   every visit, and the runtime discovers files one after another (the manifest, then the processes, the
   views, the skins, the styles, the modules, the data), so a warm load is a chain of round trips. List
