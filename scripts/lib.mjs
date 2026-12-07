@@ -56,13 +56,13 @@ export const GITHUB_BRANCH_WORK = 'dev';
 export const SERVERS = [
   {key: 'docs', name: 'cloudbackend-docs', kind: 'local', runtime: 'node', tools: 5,
    entry: 'servers/docs/index.mjs',
-   what: 'documentation lookups, read-only: topics, REST operation cards with XML bodies (or the API by tag), SDK method cards, and the XIOS/3 reference by kind and name (components, operations, functions, methods, events, actions, concepts, icons) with a list of names per kind; reads the developer portal, needs no sign-in'},
+   what: 'documentation lookups, read-only: topics, REST operation cards with XML bodies (or the API by tag), and the XIOS/3 reference by kind and name (components, operations, functions, methods, events, actions, concepts, icons) with a list of names per kind; reads the developer portal, needs no sign-in'},
   {key: 'build', name: 'cloudbackend-build', kind: 'local', runtime: 'node', tools: 2,
    entry: 'servers/build/index.mjs', test: 'servers/build/test.mjs',
    what: 'build tools for a XIOS/3 package, no tenant needed: lint_project (the tenant grammar G01-G20 before an upload; schema validation happens at upload) and benchmark_project (the measured block of a benchmark report)'},
-  {key: 'tenant', name: 'cloudbackend-tenant', kind: 'local', runtime: 'node', tools: 8,
+  {key: 'tenant', name: 'cloudbackend-tenant', kind: 'local', runtime: 'node', tools: 10,
    entry: 'servers/tenant/index.mjs', test: 'servers/tenant/test.mjs', env: {CBE_SESSION_DIR: '${CLAUDE_PLUGIN_DATA}/sessions'},
-   what: 'your CloudBackend account, signed in on a page on your computer (the password goes from your browser to CloudBackend, never through the chat): upload_project (a local package folder, linted first), deploy (a Development deployment: private in the console, yet anyone with its address can open it unless the app has a login), verify_deployment (served bytes, not a 200), list_projects, and enable_deploy_connector (the owner creates the account\'s sign-in realm the deploy connector needs)'},
+   what: 'your CloudBackend account, signed in on a page on your computer (the password goes from your browser to CloudBackend, never through the chat): upload_project (a local package folder, linted first), deploy (a Development deployment: private in the console, yet anyone with its address can open it unless the app has a login), verify_deployment (served bytes, not a 200), list_projects, create_project (a console Project for a new app, where Test and Live start: an account change, asked first), enable_deploy_connector (the owner creates the account\'s sign-in realm the deploy connector needs), and send_feedback (a finished project\'s numbers to CloudBackend: off until switched on, only after your yes, only the file you were shown; no sign-in)'},
   {key: 'deploy', name: 'cloudbackend-deploy', kind: 'remote', optional: true, url_form: DEPLOY_URL_FORM,
    what: 'optional, added by hand: CloudBackend\'s per-tenant server (list_projects, upload_project and the rest; no deploy since 2026-11-24, so cloudbackend-tenant or the console deploys), for an account whose owner created its sign-in realm (enable_deploy_connector on cloudbackend-tenant); not in the plugin\'s .mcp.json, because without the realm it can only fail to connect'},
 ];

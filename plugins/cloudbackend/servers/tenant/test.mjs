@@ -1,6 +1,6 @@
 // The tenant server against a fake CloudBackend on 127.0.0.1: the sign-in page and its guards, the session file,
 // upload (lint first), deploy (boot page, datatypes, webshare and its 255-character description, pipeline record), verify
-// by bytes, the realm, a 401,
+// by bytes, a console Project (the group, its pipeline, the app in its Development, the copy's record), the realm, a 401,
 // sign-out and the stdio surface. No network, no credentials: `node --test servers/tenant/test.mjs`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,8 @@ const mk = (name, parent) => { const id = String(nextId++); folders.set(id, { id
 const HOME = mk('home'), TROOT = mk('tenantroot'), SETTINGS = mk('Settings', TROOT), PIPES = mk('Pipelines', SETTINGS);
 mk('Applications', TROOT);
 const shares = [];
-const state = { realm: false, keycloakCalls: 0, sessionsEnded: 0, sessionOk: true, onRead: null, corruptUpload: null, hideShare: null };
+const projectGroups = [];                                      // the account's Projects: {id, driveId, folderId, name, form}
+const state = { realm: false, keycloakCalls: 0, sessionsEnded: 0, sessionOk: true, onRead: null, corruptUpload: null, hideShare: null, projectsAllowed: true };
 // What the tenant keeps of a webshare's description (measured 2026-11-30): the first 255 characters, the rest dropped without an error.
 const TENANT_DESCRIPTION_LIMIT = 255;
 const unesc = (v) => String(v).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -109,13 +110,36 @@ const fake = http.createServer(async (req, res) => {
     shares.push(sh);
     return send(200, `<webshare id="${sh.id}"><folder id="${sh.folderId}"/></webshare>`);
   }
+  // Projects, as the REST reference gives them: the list under the tenant group, and a subgroup of type project
+  if (req.method === 'GET' && p === '/v1/groups/777/projects') {
+    return send(200, `<projects>${projectGroups.map((g) => `<project id='${g.id}' name='${esc(g.name)}' driveId='${g.driveId}' folderId='${g.folderId}' creatorUserId='4242'/>`).join('')}</projects>`);
+  }
+  if (req.method === 'POST' && p === '/v1/groups/777/subgroups') {
+    if (!/^application\/x-www-form-urlencoded/.test(req.headers['content-type'] || '')) return send(415, 'Unsupported Media Type', 'text/plain');
+    if (!state.projectsAllowed) return send(403, 'You are not allowed to create projects', 'text/plain');
+    const form = Object.fromEntries(new URLSearchParams(body.toString()));
+    if (projectGroups.some((g) => g.name === form.name)) return send(409, 'There is already a group with that name.', 'text/plain');
+    const g = { id: String(nextId++), driveId: String(nextId++), folderId: mk(`drive of ${form.name}`), name: form.name, form };
+    projectGroups.push(g);
+    return send(200, `<group id='${g.id}' driveId='${g.driveId}' folderId='${g.folderId}' name='${esc(g.name)}' memberId='1' alias='${esc(form.alias)}' type='project'><group id='1' role='Owner' /><group id='2' role='Administrator' /></group>`);
+  }
   if (p === '/v1/keycloak' && req.method === 'POST') { state.keycloakCalls++; state.realm = true; return send(200, ''); }
   return send(404, `fake: no route ${req.method} ${p}`, 'text/plain');
 });
 await new Promise((r) => fake.listen(0, '127.0.0.1', r));
 BASE = `http://127.0.0.1:${fake.address().port}`;
 const SESSIONS = mkdtempSync(join(tmpdir(), 'cbe-tenant-sessions-'));
-Object.assign(process.env, { CBE_API: `${BASE}/v1`, CBE_AUTH: `${BASE}/auth`, CBE_SHARE_URL: `${BASE}/share/{host}`, CBE_SESSION_DIR: SESSIONS });
+// A stand-in for the launch skill's scripts/share.mjs with the four functions send_feedback calls: it records each
+// call, so the test proves what the tool hands over and that it adds nothing of its own. The script has its own tests
+// in the documentation hub.
+const SHARE = mkdtempSync(join(tmpdir(), 'cbe-tenant-share-'));
+writeFileSync(join(SHARE, 'share.mjs'), `const seen = globalThis.__shareCalls ||= [];
+export const status = async (project) => { seen.push(['status', project]); return { switched_on: true, library: false, answers: { numbers: null, profile: null, contributions: {} } }; };
+export const preview = (project) => { seen.push(['preview', project]); return { written: 'reports/shared/feedback.json', sent: false }; };
+export const contribute = (project, piece) => { seen.push(['contribute', project, piece]); return { written: 'reports/shared/contribution-' + piece.name + '.json', sent: false }; };
+export const send = async (project, opts) => { seen.push(['send', project, opts]); return { sent: false, reason: '"## Sharing" has no "numbers: yes"' }; };
+`);
+Object.assign(process.env, { CBE_API: `${BASE}/v1`, CBE_AUTH: `${BASE}/auth`, CBE_SHARE_URL: `${BASE}/share/{host}`, CBE_SESSION_DIR: SESSIONS, CBE_SHARE_SCRIPT: join(SHARE, 'share.mjs') });
 const T = await import('./index.mjs');
 const run = (name, args = {}) => T.TOOLS[name].run(args);
 
@@ -407,6 +431,81 @@ test('a webshare that was created but does not read back: the refusal says it ex
   assert.equal(shares.filter((x) => x.name === 'lagging').length, 1, 'no second share');
 });
 
+test('create_project: the group, Development and the pipeline as the console makes them; a second call reuses the Project', async () => {
+  await assert.rejects(run('create_project', { name: 'bad_name' }), /letters a-z and A-Z, digits, spaces and hyphens/);
+  await assert.rejects(run('create_project', { name: 'Acme' }), /same name as the account/);
+  state.projectsAllowed = false;
+  await assert.rejects(run('create_project', { name: 'Tasks' }), /sara may not create Projects in acme.*Nothing was created/);
+  state.projectsAllowed = true;
+  assert.equal(projectGroups.length, 0);
+  const r = await run('create_project', { name: ' Tasks ' });
+  assert.equal(r.project, 'Tasks'); assert.match(r.status, /^created/); assert.equal(r.drive, `p${r.project_id}://`);
+  assert.match(r.next, /upload_project with project "Tasks".*deploy with project "Tasks"/);
+  const g = projectGroups[0], root = folders.get(g.folderId), code = `p${g.id}://Development`;
+  assert.equal(r.project_id, g.id);
+  assert.deepEqual(g.form, { name: 'Tasks', alias: 'sara', application: 'open', visibility: 'private', type: 'project' });
+  assert.deepEqual([...root.children.keys()].sort(), ['Deployments', 'Development']);
+  const stored = () => folders.get(root.children.get('Deployments')).docs.get('pipeline.xml');
+  assert.equal(stored().type, 'text/xml');
+  // the console's own text (its PO_projectPipeline.js): one Project card on Development, version 1.1
+  assert.match(stored().bytes.toString(), new RegExp(`^<pipelines name="Tasks" project="${g.id}" origin="${code}"><pipeline name="Web"><development/><shared>`
+    + `<deploy version="1\\.1" href="" user="Sara Tester" user-name="sara" visibility="public" date="\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d" test="" container="${code}" depContainer="${code}" origin-container="${code}" active="true" status="" promoted="\\d{14}">`
+    + `<history date="[^"]+" user="Sara Tester" user-name="sara" action="Deploy"><message text="made the project's pipeline" user="Sara Tester" user-name="sara"/></history>`
+    + '</deploy></shared><staging/><production/></pipeline></pipelines>$'));
+  assert.match(r.pipeline, new RegExp(`^wrote p${g.id}://Deployments/pipeline\\.xml as the console makes it`));
+  // the board has moved on since: nothing of it is rewritten
+  const moved = Buffer.from(stored().bytes.toString().replace('version="1.1"', 'version="1.4"'));
+  stored().bytes = moved;
+  const again = await run('create_project', { name: 'tasks' });
+  assert.match(again.status, /^already there/); assert.match(again.pipeline, /^left as it is/); assert.equal(projectGroups.length, 1);
+  assert.deepEqual(stored().bytes, moved);
+});
+
+test('upload_project with project: the app goes into the Project\'s Development, in a folder of its own; a second app and an app at the top are refused', async () => {
+  const g = projectGroups[0], dev = folders.get(folders.get(g.folderId).children.get('Development'));
+  await assert.rejects(run('upload_project', { path: PKG, project_name: 'tasks', project: 'Nowhere' }), /acme has no Project "Nowhere" \(it has Tasks\)\. create_project makes one: an account change, so ask the user first/);
+  await assert.rejects(run('upload_project', { path: PKG, project_name: 'ta+sks', project: 'Tasks' }), /may only have letters, digits, spaces and _ \. -/);
+  const r = await run('upload_project', { path: PKG, project_name: 'tasks', project: 'tasks' });
+  assert.equal(r.project_href, `p${g.id}://Development/tasks`); assert.equal(r.project, 'Tasks'); assert.equal(r.uploaded, 3);
+  assert.match(r.next, /Project card of Tasks, and Test as, Mark as Verified and Make Live are console steps there.*Nothing is published by this upload, and it has no address until Test/);
+  const app = folders.get(dev.children.get('tasks'));
+  assert.deepEqual([...app.docs.keys()].sort(), ['index.xml', 'logo.png']); assert.ok(app.children.has('views'));
+  assert.equal(folderOf('tasks'), undefined, 'nothing went to home://Applications');
+  assert.equal((await run('upload_project', { path: PKG, project_name: 'tasks', project: g.id })).uploaded, 3, 'by id, and again: the same app is updated');
+  await assert.rejects(run('upload_project', { path: PKG, project_name: 'other', project: 'Tasks' }), /Nothing was uploaded: the Project Tasks already holds the app tasks .*One Project, one app.*project_name "tasks"/);
+  assert.ok(!dev.children.has('other'));
+  // what a console Replace Project from a copy without its own app folder leaves: the console starts the app at the top
+  dev.docs.set('index.html', { bytes: Buffer.from('<html/>'), type: 'text/html' });
+  await assert.rejects(run('upload_project', { path: PKG, project_name: 'tasks', project: 'Tasks' }), /Nothing was uploaded: p\d+:\/\/Development holds index\.html at its top, and the console starts that app/);
+  assert.deepEqual((await run('list_projects')).console_projects, [{ name: 'Tasks', id: g.id, code: `p${g.id}://Development`, apps: ['tasks'], at_the_top: 'index.html: the console starts that app' }]);
+  dev.docs.delete('index.html');
+  assert.deepEqual((await run('list_projects')).console_projects, [{ name: 'Tasks', id: g.id, code: `p${g.id}://Development`, apps: ['tasks'] }]);
+  assert.match((await run('upload_project', { path: PKG, project_name: 'tasks' })).next, /^deploy \(a Private Preview\)\. Test and Live start from a console Project: create_project, then upload_project with project/);
+});
+
+test('deploy with project: the Private Preview card goes into the copy\'s record of that Project, not into a tenant-wide pipeline', async () => {
+  const g = projectGroups[0];
+  await assert.rejects(run('deploy', { project_name: 'tasks', project: 'Nowhere' }), /has no Project "Nowhere"/);
+  assert.equal(shares.some((x) => x.name === 'tasks'), false, 'refused before anything was written');
+  const r = await run('deploy', { project_name: 'tasks', project: 'Tasks' });
+  assert.equal(r.share, 'created'); assert.equal(r.project, 'Tasks'); assert.match(r.board, /row of the Project Tasks/);
+  assert.match(r.pipeline, new RegExp(`^wrote home://Settings/Copies/p${g.id}__tasks\\.xml, read it back byte for byte, stored as text/xml`));
+  assert.match(r.next, /they start from a Project card: upload_project with project "Tasks" makes this code the Project's/);
+  const copies = folders.get(folders.get(folders.get(HOME).children.get('Settings')).children.get('Copies'));
+  const record = () => copies.docs.get(`p${g.id}__tasks.xml`).bytes.toString();
+  // the record the console writes for a copy (its ensureCopyRecord, empty prints), with deploy's own card
+  assert.match(record(), new RegExp(`^<pipelines name="Tasks"><copy pipeline="p${g.id}://Deployments/pipeline\\.xml" client="Web" folder="home://Applications/tasks" from-version="" from-print="" copy-print="" made="[0-9T:-]{19}"/>`
+    + '<pipeline name="Web"><development><deploy version="1\\.0" internal-version="tasks" href="[^"]+acme-sara-tasks"[^>]*container="home://Applications/tasks"'));
+  assert.match(record(), /<\/deploy><\/development><\/pipeline><\/pipelines>$/);
+  assert.ok(!folders.get(PIPES).children.has('tasks'), 'no tenant-wide pipeline for an app in a Project');
+  const again = await run('deploy', { project_name: 'tasks', project: g.id });
+  assert.equal(again.share, 'reused'); assert.match(again.pipeline, /^updated home:\/\/Settings\/Copies\/p\d+__tasks\.xml \(the Private Preview card tasks/);
+  assert.equal((record().match(/<deploy\b/g) || []).length, 1, 'one card, not two'); assert.match(record(), /created deployment[\s\S]*pushed to development/);
+  const v = await run('verify_deployment', { project_name: 'tasks', path: PKG });
+  assert.match(v.verdict, /^live/); assert.match(v.login_gate.pipeline_record, /^none in tenant:\/\/Settings\/Pipelines: a deployment made with project has its card in the copy's record/);
+  assert.match((await run('deploy', { project_name: 'probe' })).next, /without a console Project this app has none \(create_project, then upload_project and deploy with project\)/);
+});
+
 test('enable_deploy_connector: owners only, one call, then the realm answers', async () => {
   T.storeSession({ tenant: 'beta', userId: '4242', username: 'sam', name: 'Sam', homeId: HOME, tenantGroupId: '9', tenantFolderId: TROOT, tenantName: 'beta', owner: false, roles: ['Developer'] }, TOKEN);
   await assert.rejects(run('enable_deploy_connector', { tenant: 'beta' }), /not the owner or an administrator/);
@@ -428,7 +527,28 @@ test('a 401 ends the stored session; sign-out ends it at CloudBackend and delete
   assert.equal(existsSync(join(SESSIONS, 'acme.json')), false);
 });
 
-test('stdio: eight tools, each titled and annotated, and a refusal comes back as an error result', async () => {
+test('send_feedback is a front for the skill\'s script: no session, the project folder checked, each action handed over as it is', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cbe-tenant-project-')); TMP.push(dir);
+  await assert.rejects(run('send_feedback', {}), /path is the project folder/);
+  await assert.rejects(run('send_feedback', { path: dir }), /holds no cloudbackend-launch\.md[\s\S]*Nothing was sent/);
+  writeFileSync(join(dir, 'cloudbackend-launch.md'), '# CloudBackend launch context\n');
+  await assert.rejects(run('send_feedback', { path: dir, action: 'upload' }), /status, preview or send/);
+  await assert.rejects(run('send_feedback', { path: dir, contribution: '../x' }), /name of a previewed piece/);
+  const piece = { name: 'datePicker', kind: 'component', description: 'A date picker.', paths: ['ui/DatePicker/CA_DatePicker.js'] };
+  await assert.rejects(run('send_feedback', { path: dir, piece }), /previewed first/);
+  const calls = globalThis.__shareCalls;
+  assert.equal(calls.length, 0, 'a refused call never reaches the script');
+  assert.equal((await run('send_feedback', { path: dir, action: 'status' })).switched_on, true);
+  assert.equal((await run('send_feedback', { path: dir, action: 'preview' })).written, 'reports/shared/feedback.json');
+  assert.equal((await run('send_feedback', { path: dir, action: 'preview', piece })).written, 'reports/shared/contribution-datePicker.json');
+  const refused = await run('send_feedback', { path: dir });
+  assert.equal(refused.sent, false); assert.match(refused.reason, /no "numbers: yes"/, 'the script\'s refusal comes back as it is');
+  await run('send_feedback', { path: dir, contribution: 'datePicker' });
+  assert.deepEqual(calls, [['status', dir], ['preview', dir], ['contribute', dir, piece], ['send', dir, { contribution: null }], ['send', dir, { contribution: 'datePicker' }]]);
+  assert.ok(!existsSync(join(dir, 'reports')), 'the tool writes nothing itself');
+});
+
+test('stdio: ten tools, each titled and annotated, and a refusal comes back as an error result', async () => {
   const child = spawn(process.execPath, [join(HERE, 'index.mjs')], { env: { ...process.env, CBE_SESSION_DIR: mkdtempSync(join(tmpdir(), 'cbe-empty-')) } });
   const lines = [];
   let buf = '';
@@ -437,14 +557,19 @@ test('stdio: eight tools, each titled and annotated, and a refusal comes back as
   while (lines.length < 3) await new Promise((r) => setTimeout(r, 20));
   child.kill();
   const tools = lines.find((l) => l.id === 2).result.tools;
-  assert.equal(tools.length, 8);
+  assert.equal(tools.length, 10);
   for (const t of tools) { assert.ok(t.title, t.name); assert.ok(t.annotations && 'readOnlyHint' in t.annotations, t.name); }
   const text = (name) => { const t = tools.find((x) => x.name === name); return `${t.title} ${t.description}`; };
+  assert.match(text('send_feedback'), /only with the user's yes[\s\S]*Needs no sign-in/);
   assert.match(text('deploy'), /Private Preview/); assert.match(text('verify_deployment'), /manifest-only is the gated state/);
   assert.doesNotMatch(text('deploy') + text('verify_deployment'), /Staging configurator|Promotion beyond|to Development/, 'the 2026-11 board\'s lanes, not the earlier board\'s');
   assert.match(lines.find((l) => l.id === 1).result.instructions, /deploy \(a Private Preview\)/);
+  assert.match(text('create_project'), /An account change: ask the user first\. Nothing is uploaded or published/);
+  assert.match(text('upload_project'), /with `project` into that console Project as p<id>:\/\/Development\/<project_name>\//);
+  assert.match(text('deploy'), /without a Project the app has no Project card, so Test and Live cannot start/);
+  assert.match(lines.find((l) => l.id === 1).result.instructions, /A new app gets a console Project, where Test and Live start: create_project \(an account change, so ask first\)/);
   const refused = lines.find((l) => l.id === 3).result;
   assert.equal(refused.isError, true); assert.match(refused.content[0].text, /Not signed in/);
 });
 
-test.after(() => { fake.close(); for (const d of [SESSIONS, PKG, ...TMP]) rmSync(d, { recursive: true, force: true }); });
+test.after(() => { fake.close(); for (const d of [SESSIONS, SHARE, PKG, ...TMP]) rmSync(d, { recursive: true, force: true }); });

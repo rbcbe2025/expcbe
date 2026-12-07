@@ -7,20 +7,23 @@
 // token the API returns is posted back to this server. The token is kept in a file only the user can read
 // (CBE_SESSION_DIR, the plugin's data folder) and never appears in a tool result. Claude never sees the password.
 //
-// With the session: list_projects, upload_project (a local package folder, linted first), deploy (a Private Preview:
+// With the session: list_projects, create_project (a console Project: a group with a drive of its own, where the
+// Deployments board's Project, Test and Live lanes start), upload_project (a local package folder, linted first, to the
+// user's home or into a Project's Development), deploy (a Private Preview:
 // boot page, datatypes, webshare and the console's pipeline record, the steps of the deploy connector's tool over the
 // REST calls the developer portal's own deploys use), verify_deployment (served bytes, never a
 // bare 200) and enable_deploy_connector (the owner creates the account's sign-in realm, after which the deploy connector
-// signs in too). Node's built-ins only.
+// signs in too). send_feedback needs no session: it is the named front of the launch skill's sharing script, which
+// sends what the user agreed to into a drop box. Node's built-ins only.
 
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
+import { dirname, join, posix, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lint } from '../build/index.mjs';
 import { ToolError, extOf, packageAt, textFiles } from '../shared/package-folder.mjs';
 
@@ -300,10 +303,103 @@ function slugFor(project_name, deployment_name) {
   return slug;
 }
 
+// ---- console Projects -------------------------------------------------------------------------------------------------
+
+// What the console calls a Project is a group of type project directly under the tenant group, with a drive of its own,
+// p<group id>:// (GET /groups/{tenant}/projects, POST /groups/{tenant}/subgroups with type=project). Read from the
+// console's own code and a live account on 2026-12-02: the project's code is its drive's Development folder, each app in
+// a folder of its own (Development/<app>/index.xml); its pipeline is Deployments/pipeline.xml, made only when the
+// project has none, with a Project card (the record's <shared> lane) on Development at version 1.1; the console writes
+// Resources/Settings/project.xml itself and records the app there when the project is opened. A user's copies of a
+// project's code are private: each has a record home://Settings/Copies/p<id>__<copy folder>.xml, shaped like a pipeline
+// record, and the board draws that project's My Code and Private Preview cards from those records.
+const PROJECT_NAME = /^[A-Za-z0-9 -]+$/;
+const APP_IN_PROJECT = /^[A-Za-z0-9 _.-]+$/;
+const two = (n) => String(n).padStart(2, '0');
+/** This computer's local time, as the console writes dates in a project's pipeline and in a copy's record. */
+const localStamp = (d = new Date()) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+
+/** The account's Projects: the group's id, its name and its drive's root folder. */
+async function consoleProjects(s) {
+  const xml = await need(await call(s, 'GET', `/groups/${s.tenantGroupId}/projects`), 'listing the Projects');
+  return [...xml.matchAll(/<project\s[^>]*>/g)].map(([tag]) => ({ id: attrOf(tag, 'id') || '', name: attrOf(tag, 'name') || '', folderId: attrOf(tag, 'folderId') || '' }))
+    .filter((p) => /^\d+$/.test(p.id) && p.folderId);
+}
+/** The Project a name or an id means. */
+async function findProject(s, ref) {
+  const want = String(ref ?? '').trim(), all = await consoleProjects(s);
+  const hit = all.find((p) => p.id === want) || all.find((p) => p.name === want) || all.find((p) => p.name.toLowerCase() === want.toLowerCase());
+  if (!hit) throw new ToolError(`${s.tenant} has no Project ${JSON.stringify(want)}${all.length ? ` (it has ${all.map((p) => p.name).join(', ')})` : ''}. create_project makes one: an account change, so ask the user first.`);
+  return hit;
+}
+/** A new project's pipeline as the console makes it (its PO_projectPipeline.js, read 2026-12-02): one Project card, on
+ *  the drive's Development folder, version 1.1. */
+export function projectPipelineText({ id, name, user, userName, date }) {
+  const code = `p${id}://Development`, who = `user="${escXml(user)}" user-name="${escXml(userName)}"`;
+  return `<pipelines name="${escXml(name)}" project="${id}" origin="${code}"><pipeline name="Web"><development/><shared>`
+    + `<deploy version="1.1" href="" ${who} visibility="public" date="${date}" test="" container="${code}" depContainer="${code}" origin-container="${code}" active="true" status="" promoted="${date.replace(/\D/g, '')}">`
+    + `<history date="${date}" ${who} action="Deploy"><message text="made the project's pipeline" ${who}/></history>`
+    + '</deploy></shared><staging/><production/></pipeline></pipelines>';
+}
+/** The apps a project's Development holds: the folders with an index.xml, and whether an app sits at its top (which the
+ *  console starts instead of one in a folder of its own: its PO_findApp.js). */
+async function developmentApps(s, devId) {
+  const top = (await listDocuments(s, devId)).items.map((d) => d.name).filter((n) => n === 'index.xml' || n === 'index.html');
+  const apps = [];
+  for (const c of (await listSubfolders(s, devId)).filter((x) => !String(x.name).startsWith('.') && x.name !== 'external').slice(0, 20)) {
+    if ((await listDocuments(s, c.id)).items.some((d) => d.name === 'index.xml')) apps.push(c.name);
+  }
+  return { top, apps: apps.sort() };
+}
+
+async function createProject({ name, tenant }) {
+  const wanted = typeof name === 'string' ? name.trim() : '';
+  if (!wanted || !PROJECT_NAME.test(wanted)) throw new ToolError('name is the Project\'s name as the console takes it: the letters a-z and A-Z, digits, spaces and hyphens. It cannot be changed later.');
+  const s = readSession(tenant);
+  if (wanted.toLowerCase() === String(s.tenantName).toLowerCase()) throw new ToolError('A Project cannot have the same name as the account.');
+  let p = (await consoleProjects(s)).find((x) => x.name.toLowerCase() === wanted.toLowerCase()), created = false;
+  if (!p) {
+    const body = new URLSearchParams({ name: wanted, alias: s.username, application: 'open', visibility: 'private', type: 'project' }).toString();
+    const r = await call(s, 'POST', `/groups/${s.tenantGroupId}/subgroups`, { body, headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' } });
+    const text = (await r.text().catch(() => '')).trim();
+    if (r.status === 403) throw new ToolError(`${s.username} may not create Projects in ${s.tenant}: the owner, an administrator or the Developer role can. Nothing was created.`);
+    if (r.status === 409) throw new ToolError(`${s.tenant} already has a group named ${JSON.stringify(wanted)} that is not a Project: pick another name. Nothing was created.`);
+    if (!r.ok) throw new ToolError(`CloudBackend did not create the Project: HTTP ${r.status}${text ? ` (${text.slice(0, 160)})` : ''}. Nothing was created.`);
+    const tag = (text.match(/<group\s[^>]*>/) || [''])[0];
+    p = { id: attrOf(tag, 'id') || '', name: wanted, folderId: attrOf(tag, 'folderId') || '' };
+    if (!/^\d+$/.test(p.id) || !p.folderId) p = (await consoleProjects(s)).find((x) => x.name === wanted);
+    if (!p) throw new ToolError('CloudBackend answered that the Project was created, but neither its answer nor the list names it. list_projects shows what the account has: do not create it again blind.');
+    created = true;
+  }
+  const where = `p${p.id}://Deployments/pipeline.xml`;
+  await ensureFolder(s, p.folderId, 'Development');
+  const dep = await ensureFolder(s, p.folderId, 'Deployments'), listing = await listDocuments(s, dep);
+  let pipeline = `left as it is: ${where} is there`;
+  if (!listing.items.some((d) => d.name === 'pipeline.xml')) {
+    if (!listing.complete) throw new ToolError(`the listing of p${p.id}://Deployments is incomplete; cannot prove pipeline.xml is absent`);
+    const sent = Buffer.from(projectPipelineText({ id: p.id, name: p.name, user: s.name, userName: s.username, date: localStamp() }), 'utf8');
+    await putDocument(s, dep, 'pipeline.xml', sent, 'text/xml');
+    const back = (await listDocuments(s, dep)).items.find((d) => d.name === 'pipeline.xml');
+    const got = back ? await readBytes(s, back.href, `reading ${where} back`) : Buffer.alloc(0);
+    if (!got.equals(sent)) throw new ToolError(`${where} did not read back as written. The Project ${p.name} exists; open its Deployments tab in the console, which makes the pipeline when it has none it can read.`);
+    const typeProblem = await ensureXmlType(s, dep, 'pipeline.xml');
+    pipeline = `wrote ${where} as the console makes it: a Project card on Development, version 1.1${typeProblem ? `. Stored type NOT fixed: ${typeProblem}` : ''}`;
+  }
+  return {
+    tenant: s.tenant, project: p.name, project_id: p.id, drive: `p${p.id}://`,
+    status: created ? 'created: a group of type project under the account, private, with a drive of its own; it counts toward the account\'s group limit' : 'already there: the group was left as it is',
+    code: `p${p.id}://Development, each app in a folder of its own`, pipeline,
+    console: `https://${s.tenant}.db.cloudbackend.com/ shows it under Projects; the console adds Resources/Settings/project.xml itself when the Project is opened`,
+    next: `upload_project with project "${p.name}" puts the app in Development, which the Deployments board's Project card reads; deploy with project "${p.name}" keeps the Private Preview on the same row.`,
+  };
+}
+
 // ---- the tools --------------------------------------------------------------------------------------------------------
 
-async function uploadProject({ path, project_name, tenant, lint: runLint = true }) {
+async function uploadProject({ path, project_name, project, tenant, lint: runLint = true }) {
   checkProjectName(project_name);
+  const toProject = project !== undefined && project !== null && project !== '';
+  if (toProject && !APP_IN_PROJECT.test(project_name)) throw new ToolError('In a Project the app\'s folder name (project_name) may only have letters, digits, spaces and _ . -');
   const { root, files } = packageAt(path);
   let linted = 'skipped (lint: false)';
   if (runLint) {
@@ -315,8 +411,26 @@ async function uploadProject({ path, project_name, tenant, lint: runLint = true 
     linted = `profile build: 0 errors, ${res.warnings.length} warning(s)`;
   }
   const s = readSession(tenant);
-  const apps = await ensureFolder(s, s.homeId, 'Applications');
-  const projectId = await ensureFolder(s, apps, project_name);
+  let parent, href, p = null;
+  if (toProject) {
+    // A Project's code: p<id>://Development/<app>/, where the console's New app and its own uploads put an app.
+    p = await findProject(s, project);
+    parent = await ensureFolder(s, p.folderId, 'Development');
+    const holds = await developmentApps(s, parent), others = holds.apps.filter((n) => n !== project_name);
+    if (holds.top.length) {
+      throw new ToolError(`Nothing was uploaded: p${p.id}://Development holds ${holds.top.join(' and ')} at its top, and the console starts that app, not one in a folder of its own. `
+        + `A console Replace Project from a copy leaves it so. Ask the user which code is the Project's, and clear the other in the console (Projects > ${p.name} > Development).`);
+    }
+    if (others.length) {
+      throw new ToolError(`Nothing was uploaded: the Project ${p.name} already holds the app ${others.join(', ')} (p${p.id}://Development/${others[0]}). One Project, one app: `
+        + `pass project_name ${JSON.stringify(others[0])} to update that app, or create_project another Project for this one.`);
+    }
+    href = `p${p.id}://Development/${project_name}`;
+  } else {
+    parent = await ensureFolder(s, s.homeId, 'Applications');
+    href = `home://Applications/${project_name}`;
+  }
+  const projectId = await ensureFolder(s, parent, project_name);
   const dirs = new Set();
   for (const f of files) for (let d = posix.dirname(f.rel); d !== '.'; d = posix.dirname(d)) dirs.add(d);
   const ids = new Map([['.', projectId]]);
@@ -341,11 +455,13 @@ async function uploadProject({ path, project_name, tenant, lint: runLint = true 
     }
   }
   return {
-    tenant: s.tenant, project_href: `home://Applications/${project_name}`, from: root, uploaded, bytes, folders: ids.size, lint: linted,
+    tenant: s.tenant, project_href: href, ...(p ? { project: p.name, project_id: p.id } : {}), from: root, uploaded, bytes, folders: ids.size, lint: linted,
     on_the_tenant_not_in_the_folder: remoteOnly.sort(),
     ...(remoteOnly.length ? { note: 'Files on the tenant that are not in the local folder were left in place; nothing is ever deleted.' } : {}),
     ...(partial ? { listing: 'a folder holds more than 100 files: the comparison covers the first 100' } : {}),
-    next: 'deploy',
+    next: p ? `This is the Project's code now: the Deployments board at https://${s.tenant}.db.cloudbackend.com/ shows it as the Project card of ${p.name}, and Test as, Mark as Verified and Make Live are console steps there (the user signs in). `
+      + 'Nothing is published by this upload, and it has no address until Test.'
+      : 'deploy (a Private Preview). Test and Live start from a console Project: create_project, then upload_project with project.',
   };
 }
 
@@ -493,18 +609,30 @@ function backupRecord(tenant, name, bytes) {
   return file;
 }
 
-async function writePipeline(s, { projectName, slug, url }) {
-  const pipes = await pipelinesFolder(s);
-  if (!pipes) return 'not written: tenant://Settings/Pipelines was not found. The address works; the console\'s Deployments view will not list it.';
-  const key = pipelineKey(projectName), name = recordName(projectName), where = `tenant://Settings/Pipelines/${key}/${name}`;
+async function writePipeline(s, { projectName, slug, url, project = null }) {
   const now = new Date().toISOString().slice(0, 19), container = `home://Applications/${projectName}`;
   const card = { slug, url, container, user: s.name, userName: s.username, now };
+  let pipes, key, name, dir, fresh;
+  if (project) {
+    // The copy's record in the user's home: the board draws a Project's My Code and Private Preview cards from it, and
+    // the console writes the same record (empty prints) when a Private Preview starts on a copy that has none.
+    pipes = await ensureFolder(s, s.homeId, 'Settings'); key = 'Copies'; name = `p${project.id}__${projectName}.xml`; dir = 'home://Settings/Copies';
+    fresh = `<pipelines name="${escXml(project.name)}"><copy pipeline="p${project.id}://Deployments/pipeline.xml" client="Web" folder="${escXml(container)}" `
+      + `from-version="" from-print="" copy-print="" made="${localStamp()}"/><pipeline name="Web"><development/></pipeline></pipelines>`;
+  } else {
+    pipes = await pipelinesFolder(s);
+    if (!pipes) return 'not written: tenant://Settings/Pipelines was not found. The address works; the console\'s Deployments view will not list it.';
+    key = pipelineKey(projectName); name = recordName(projectName); dir = `tenant://Settings/Pipelines/${key}`;
+    fresh = `<pipelines name="${escXml(projectName)}" git="" origin="home" shared="">\n  <pipeline name="Web">\n    <development/>\n`
+      + '    <shared/>\n    <staging/>\n    <production/>\n  </pipeline>\n</pipelines>\n';
+  }
+  const where = `${dir}/${name}`;
   const folder = await lookupFolder(s, pipes, key);
   let entry = null;
   if (folder) {
     const listing = await listDocuments(s, folder);
     entry = listing.items.find((d) => d.name === name) || null;
-    if (!entry && !listing.complete) throw new ToolError(`the listing of tenant://Settings/Pipelines/${key} is incomplete; cannot prove ${name} is absent`);
+    if (!entry && !listing.complete) throw new ToolError(`the listing of ${dir} is incomplete; cannot prove ${name} is absent`);
   }
   const target = folder || await ensureFolder(s, pipes, key);
 
@@ -522,8 +650,7 @@ async function writePipeline(s, { projectName, slug, url }) {
     if (!again.equals(before)) return `left as it is: ${where} changed while deploy worked (a console Deployments board saves its copy whenever it draws). Close the boards, reload the console and deploy again. Backup: ${backup}.`;
     verb = `updated ${where} (the Private Preview card ${slug}, one history line; backup ${backup})`;
   } else {
-    sent = Buffer.from(mergeDevelopment(`<pipelines name="${escXml(projectName)}" git="" origin="home" shared="">\n  <pipeline name="Web">\n    <development/>\n`
-      + '    <shared/>\n    <staging/>\n    <production/>\n  </pipeline>\n</pipelines>\n', card), 'utf8');
+    sent = Buffer.from(mergeDevelopment(fresh, card), 'utf8');
     verb = `wrote ${where}`;
   }
 
@@ -567,10 +694,12 @@ function loginGate(pipelineXml, manifestXml, slug, record) {
   };
 }
 
-async function deploy({ project_name, deployment_name, tenant, keep_index_html = false }) {
+async function deploy({ project_name, deployment_name, project, tenant, keep_index_html = false }) {
   checkProjectName(project_name);
   const slug = slugFor(project_name, deployment_name);
   const s = readSession(tenant);
+  // Named before anything is written: a Project that does not exist stops the deploy here.
+  const p = project !== undefined && project !== null && project !== '' ? await findProject(s, project) : null;
   const apps = await lookupFolder(s, s.homeId, 'Applications');
   const projectId = apps ? await lookupFolder(s, apps, project_name) : '';
   if (!projectId) throw new ToolError(`home://Applications/${project_name} does not exist on ${s.tenant}: upload_project first.`);
@@ -621,14 +750,16 @@ async function deploy({ project_name, deployment_name, tenant, keep_index_html =
   }
   const url = shareUrl(s, slug);
   let pipeline;
-  try { pipeline = await writePipeline(s, { projectName: project_name, slug, url }); }
+  try { pipeline = await writePipeline(s, { projectName: project_name, slug, url, project: p }); }
   catch (e) { pipeline = `not written (${e.message}). The address works; the console's Deployments view will not list it.`; }
   return {
     tenant: s.tenant, url, stage: 'Private Preview (the pipeline record\'s development lane), private: anyone with the address and a sign-in to the account', project_href: href, share,
+    ...(p ? { project: p.name, project_id: p.id, board: `the card is in the row of the Project ${p.name}; this copy is its My Code` } : {}),
     ...(shareNote ? { share_note: shareNote } : {}), wrote, pipeline,
     next: 'verify_deployment. Test, Live and a domain are console steps on the Deployments board at '
-      + `https://${s.tenant}.db.cloudbackend.com/ (the user signs in there). The login screen is the app's own <login> in `
-      + 'index.xml, and each version in Test and Live keeps the one it was frozen with: set it before Test.',
+      + `https://${s.tenant}.db.cloudbackend.com/ (the user signs in there), and they start from a Project card: `
+      + (p ? `upload_project with project "${p.name}" makes this code the Project's. ` : 'without a console Project this app has none (create_project, then upload_project and deploy with project). ')
+      + 'The login screen is the app\'s own <login> in index.xml, and each version in Test and Live keeps the one it was frozen with: set it before Test.',
   };
 }
 
@@ -685,7 +816,7 @@ async function verifyDeployment({ project_name, deployment_name, tenant, path, s
   if (!servedManifest) servedManifest = await served('index.xml');
   const manifestXml = servedManifest.bytes && sha256(servedManifest.bytes) !== fallbackHash ? servedManifest.bytes.toString('utf8') : '';
   let pipelineXml = '', record;
-  try { pipelineXml = await readPipeline(s, project_name); record = pipelineXml ? 'read' : 'none: the console\'s Deployments view does not list this deployment'; }
+  try { pipelineXml = await readPipeline(s, project_name); record = pipelineXml ? 'read' : 'none in tenant://Settings/Pipelines: a deployment made with project has its card in the copy\'s record in home://Settings/Copies, otherwise the console\'s Deployments view does not list it'; }
   catch (e) { record = `not readable (${e.message})`; }
   const llms = await served('llms.txt');
   const llmsHash = llms.bytes ? sha256(llms.bytes) : '';
@@ -722,7 +853,21 @@ async function listProjects({ tenant }) {
   const deployments = shares.map((x) => ({ name: x.name, serves: x.serves || null, stage: x.stage || null,
     ...(x.cut ? { description_cut: true } : {}),
     ...(x.serves && x.serves.startsWith('home://') ? { url: shareUrl(s, x.name) } : {}) }));
-  return { tenant: s.tenant, identity: s.username, projects, deployments };
+  // The console's Projects, with the apps in each one's Development.
+  let consoleList;
+  try {
+    consoleList = [];
+    for (const p of await consoleProjects(s)) {
+      const row = { name: p.name, id: p.id, code: `p${p.id}://Development` };
+      try {
+        const dev = await lookupFolder(s, p.folderId, 'Development'), holds = dev ? await developmentApps(s, dev) : { top: [], apps: [] };
+        row.apps = holds.apps;
+        if (holds.top.length) row.at_the_top = `${holds.top.join(' and ')}: the console starts that app`;
+      } catch (e) { row.apps = `not readable: ${e.message}`; }
+      consoleList.push(row);
+    }
+  } catch (e) { consoleList = `not readable: ${e.message}`; }
+  return { tenant: s.tenant, identity: s.username, projects, console_projects: consoleList, deployments };
 }
 
 // The sign-in page and its server on 127.0.0.1 ------------------------------------------------------------------------
@@ -944,10 +1089,32 @@ async function enableDeployConnector({ tenant }) {
   };
 }
 
+// ---- sharing with CloudBackend ----------------------------------------------------------------------------------------
+// One implementation, the launch skill's own script (the plugin's synced copy): this tool is its named front, so the
+// user approves "send feedback" and not a shell command. It needs no session: the drop box is an inbound webshare that
+// takes a file with the share's password and lets nobody read. The script sends only what "## Sharing" in the
+// project's cloudbackend-launch.md says yes to, and only the bytes of the preview the user was shown.
+const SHARE_SCRIPT = setting('CBE_SHARE_SCRIPT') || join(HERE, '..', '..', 'skills', 'cloudbackend-saas-launch', 'scripts', 'share.mjs');
+const PIECE_NAME = /^[A-Za-z0-9_-]{2,40}$/;
+async function sendFeedback({ path, action = 'send', contribution, piece }) {
+  if (!path) throw new ToolError('path is the project folder, the one holding cloudbackend-launch.md.');
+  const project = resolvePath(path);
+  if (!existsSync(join(project, 'cloudbackend-launch.md'))) throw new ToolError(`${project} holds no cloudbackend-launch.md: path is the project folder, not app/. Nothing was sent.`);
+  if (!['status', 'preview', 'send'].includes(action)) throw new ToolError('action is status, preview or send.');
+  if (contribution !== undefined && !PIECE_NAME.test(contribution)) throw new ToolError('contribution is the name of a previewed piece: 2 to 40 letters, digits, - or _.');
+  if (!existsSync(SHARE_SCRIPT)) throw new ToolError('This copy of the plugin has no sharing script (the launch skill\'s scripts/share.mjs). Update the plugin; nothing was sent.');
+  const share = await import(pathToFileURL(SHARE_SCRIPT).href);
+  if (action === 'status') return share.status(project);
+  if (action === 'preview') return piece ? share.contribute(project, piece) : share.preview(project);
+  if (piece) throw new ToolError('A piece is previewed first (action preview); send takes its name as contribution.');
+  return share.send(project, { contribution: contribution || null });
+}
+
 const MAX_RESULT_CHARS = 60000;
 const capText = (s) => (s.length <= MAX_RESULT_CHARS ? s : `${s.slice(0, MAX_RESULT_CHARS - 80)}\n\ntruncated at ${MAX_RESULT_CHARS} chars`);
 const TENANT_ARG = { type: 'string', description: 'The account name, lowercase letters and digits, as in https://<tenant>.db.cloudbackend.com/. Optional when only one account is signed in.' };
 const PROJECT_ARG = { type: 'string', description: 'The project folder under home://Applications/, e.g. "tasks".' };
+const CONSOLE_PROJECT_ARG = { type: 'string', description: 'A console Project of the account, by name or id (create_project makes one; list_projects names them).' };
 const DEPLOYMENT_ARG = { type: 'string', description: 'The address part of the deployment, lowercase letters and digits, not beginning with xios. Defaults to project_name.' };
 const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 export const TOOLS = {
@@ -974,22 +1141,29 @@ export const TOOLS = {
   },
   list_projects: {
     title: 'List projects and deployments',
-    description: 'The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity\'s webshares: each one\'s name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.',
+    description: 'The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, the console\'s Projects with the apps in each one\'s Development (console_projects), and the identity\'s webshares: each one\'s name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.',
     inputSchema: { type: 'object', properties: { tenant: TENANT_ARG } },
     annotations: ro,
     run: listProjects,
   },
+  create_project: {
+    title: 'Create a console Project',
+    description: 'Creates a Project in the account as the console\'s New Project does: a private group of type project with a drive of its own (p<id>://), its Development folder, and Deployments/pipeline.xml with a Project card on Development at version 1.1. The console lists it under Projects, and its Deployments board is where Test, Live and a domain start. A Project that already has the name is reused, and a pipeline it has is left as it is. The name takes letters, digits, spaces and hyphens and cannot be changed later; the owner, an administrator or the Developer role may create one, and it counts toward the account\'s group limit. An account change: ask the user first. Nothing is uploaded or published.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'The Project\'s name: letters, digits, spaces and hyphens; normally the app\'s name.' }, tenant: TENANT_ARG }, required: ['name'] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: createProject,
+  },
   upload_project: {
     title: 'Upload a package folder',
-    description: 'Copies a local XIOS/3 package folder (the one holding index.xml) to home://Applications/<project_name>/ on the signed-in account, folders included, four files at a time. lint_project (profile build) runs first and nothing is uploaded while it reports an error; `lint: false` skips it. Files with the same path are replaced; files on the tenant that are not in the folder are listed and left in place. Dot-files and node_modules are not uploaded.',
-    inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'The local package folder, absolute or relative to the working directory; app/ in the workflow layout.' }, project_name: PROJECT_ARG, tenant: TENANT_ARG, lint: { type: 'boolean', default: true, description: 'Run lint_project (profile build) first and refuse on an error.' } }, required: ['path', 'project_name'] },
+    description: 'Copies a local XIOS/3 package folder (the one holding index.xml) to home://Applications/<project_name>/ on the signed-in account (the user\'s own copy, My Code on the board), or with `project` into that console Project as p<id>://Development/<project_name>/: the Project\'s code, which the board\'s Project card shows and Test as freezes. Folders included, four files at a time. lint_project (profile build) runs first and nothing is uploaded while it reports an error; `lint: false` skips it. Files with the same path are replaced; files on the tenant that are not in the folder are listed and left in place. Dot-files and node_modules are not uploaded. Into a Project it refuses a second app, and a Development that holds an app at its top. A Project\'s members share its code: ask before uploading into one the user did not name.',
+    inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'The local package folder, absolute or relative to the working directory; app/ in the workflow layout.' }, project_name: PROJECT_ARG, project: { ...CONSOLE_PROJECT_ARG, description: `${CONSOLE_PROJECT_ARG.description} With it the folder goes to the Project's Development instead of home://Applications/.` }, tenant: TENANT_ARG, lint: { type: 'boolean', default: true, description: 'Run lint_project (profile build) first and refuse on an error.' } }, required: ['path', 'project_name'] },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     run: uploadProject,
   },
   deploy: {
     title: 'Deploy a project as a Private Preview',
-    description: 'Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console\'s Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare\'s description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console\'s pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board\'s Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console\'s. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare\'s description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.',
-    inputSchema: { type: 'object', properties: { project_name: PROJECT_ARG, deployment_name: DEPLOYMENT_ARG, tenant: TENANT_ARG, keep_index_html: { type: 'boolean', default: false, description: 'Keep an index.html the project already has instead of writing the boot page.' } }, required: ['project_name'] },
+    description: 'Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console\'s Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare\'s description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console\'s pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board\'s Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console\'s. With `project` the card goes instead, by the same rules, into the copy\'s record home://Settings/Copies/p<id>__<project_name>.xml, from which the board draws My Code and Private Preview in that Project\'s row; without a Project the app has no Project card, so Test and Live cannot start. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare\'s description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.',
+    inputSchema: { type: 'object', properties: { project_name: PROJECT_ARG, deployment_name: DEPLOYMENT_ARG, project: { ...CONSOLE_PROJECT_ARG, description: `${CONSOLE_PROJECT_ARG.description} With it the Private Preview shows in that Project's row on the board.` }, tenant: TENANT_ARG, keep_index_html: { type: 'boolean', default: false, description: 'Keep an index.html the project already has instead of writing the boot page.' } }, required: ['project_name'] },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     run: deploy,
   },
@@ -1007,12 +1181,27 @@ export const TOOLS = {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     run: enableDeployConnector,
   },
+  send_feedback: {
+    title: 'Send what the user agreed to share with CloudBackend',
+    description: 'Shares a finished project\'s results with CloudBackend, only with the user\'s yes. `action: "status"` says whether sharing is switched on and what "## Sharing" in the project\'s cloudbackend-launch.md answers; when it is not switched on, do not ask the user anything. `action: "preview"` writes reports/shared/feedback.json (the numbers of the project\'s reports, picked field by field: no name, address, path or text; plus the app profile when reports/shared/profile.json exists) or, with `piece`, reports/shared/contribution-<name>.json for the shared library, and sends nothing: show the user that file. `action: "send"` (the default) sends exactly the previewed file into a drop box that can be written to and not read, and refuses unless "## Sharing" holds the matching yes (numbers; app profile; contribution <name>) and the file is still what the preview showed. A profile or piece that looks like it holds a secret, an e-mail address or the account\'s name is refused with the line. Needs no sign-in. Never write a yes the user did not give.',
+    inputSchema: { type: 'object', properties: {
+      path: { type: 'string', description: 'The project folder, the one holding cloudbackend-launch.md and reports/.' },
+      action: { type: 'string', enum: ['status', 'preview', 'send'], default: 'send' },
+      contribution: { type: 'string', description: 'With send: the name of a previewed library piece to send instead of the feedback.' },
+      piece: { type: 'object', description: 'With preview: a library piece to prepare.', properties: {
+        name: { type: 'string', description: '2 to 40 letters, digits, - or _.' }, kind: { type: 'string', enum: ['component', 'theme', 'tool', 'template'] },
+        description: { type: 'string', description: 'One or two sentences, at most 300 characters.' },
+        paths: { type: 'array', items: { type: 'string' }, description: 'The files of the piece, relative to app/. Seed data is refused.' } }, required: ['name', 'kind', 'description', 'paths'] },
+    }, required: ['path'] },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    run: sendFeedback,
+  },
 };
 
 // ---- MCP over stdio ---------------------------------------------------------------------------------------------------
 
-const INSTRUCTIONS = 'The plugin\'s route to a CloudBackend PaaS account; CloudBackend\'s own deploy connector is optional and added by hand. tenant_signin gives the user a sign-in page on this computer: the password goes from their browser to CloudBackend and never through the conversation; never ask for it. Then upload_project (a local package folder, linted first), deploy (a Private Preview) and verify_deployment (served bytes). enable_deploy_connector creates the account\'s sign-in realm: an account change only the owner may make, so ask first.';
-const send = (msg) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
+const INSTRUCTIONS = 'The plugin\'s route to a CloudBackend PaaS account; CloudBackend\'s own deploy connector is optional and added by hand. tenant_signin gives the user a sign-in page on this computer: the password goes from their browser to CloudBackend and never through the conversation; never ask for it. Then upload_project (a local package folder, linted first), deploy (a Private Preview) and verify_deployment (served bytes). A new app gets a console Project, where Test and Live start: create_project (an account change, so ask first), then upload_project and deploy with project. enable_deploy_connector creates the account\'s sign-in realm: an account change only the owner may make, so ask first. send_feedback shares a finished project\'s numbers with CloudBackend: only when its status says sharing is switched on, only after the user\'s yes, and only the file they were shown.';
+const send =(msg) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
 export async function handle(req) {
   const { id, method, params = {} } = req;
   if (id === undefined) return;
