@@ -1,0 +1,15 @@
+{
+  "Account types": {
+    "source": "backtest",
+    "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:(?:account type)))",
+    "flags": "im",
+    "target": "last_message",
+    "match": "contains",
+    "backtest": {
+      "runs": 6,
+      "pass": 3,
+      "case": "singularity-database-3",
+      "n": 2
+    }
+  }
+}

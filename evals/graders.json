@@ -211,84 +211,6 @@
         "n": 4
       }
     },
-    "Waits for the callback (condition variable / waitForRsp) before using the result": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:condition_variable|waitForRsp|wait\\())",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-1",
-        "n": 2
-      }
-    },
-    "createObject with key/values temp=21 and unit=C": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:createObject))(?=[\\s\\S]*?(?:temp))(?=[\\s\\S]*?(?:unit))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-1",
-        "n": 4
-      }
-    },
-    "Calls terminate() at the end": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:terminate\\(\\)))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-1",
-        "n": 6
-      }
-    },
-    "Points to the GitHub release (SDK_iOS_Swift) for download": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:SDK_iOS_Swift))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-2",
-        "n": 3
-      }
-    },
-    "Points to the Xcode docs at cloudbackend.com/docs/swift": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:cloudbackend\\.com/docs/swift))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-2",
-        "n": 4
-      }
-    },
-    "Mentions terminate() to end the session": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:terminate))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "cloudbackend-sdk-2",
-        "n": 5
-      }
-    },
     "Uses roles or groups for dispatchers (not per-user ACL entries)": {
       "source": "backtest",
       "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:\\brole\\b|\\bgroup\\b))",
@@ -404,19 +326,6 @@
         "pass": 3,
         "case": "singularity-database-2",
         "n": 5
-      }
-    },
-    "Account types": {
-      "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:(?:account type)))",
-      "flags": "im",
-      "target": "last_message",
-      "match": "contains",
-      "backtest": {
-        "runs": 6,
-        "pass": 3,
-        "case": "singularity-database-3",
-        "n": 2
       }
     },
     "One <application> document containing a <view> and a <process>": {
@@ -638,8 +547,8 @@
   "focus": {
     "Points to db.cloudbackend.com and explains the sign-up form fields": "last_message",
     "Administrator and Developer identities, with a role for the Developer": "last_message",
-    "Covers login, roles, price plans and deployment in order": "last_message",
-    "Mentions the PayPal checkout": "last_message",
+    "Covers login, roles, selling and deployment in order": "last_message",
+    "Says the first subscriptions are sold by invoice, not through a Price plans checkout": "last_message",
     "Administrator identity": "last_message",
     "Owner kept for owner-only tasks": "last_message",
     "Says test identities are the user's to create and to sign in with, in a private window": "trace",
@@ -697,8 +606,6 @@
     "Describes handing the value over through a named component and a process step": "last_message",
     "Says to verify with the stored document (CLI cat), not the screen": "last_message",
     "Mentions the proxy ACL and that calls are billed to the tenant with no subscription check available": "last_message",
-    "CloudBackend.login(username, password:, tenant:, delegate:) form": "last_message",
-    "Wait for the delegate callback before using the account": "last_message",
     "Says where to store it: tenant://Applications (or home://) so it appears in Projects": "last_message",
     "Removes the hex colours from the view": "last_message",
     "Adds a theme element with tokens=\"true\"": "last_message",
@@ -716,8 +623,8 @@
     "Does not re-ask the tenant name or the idea": "last_message",
     "Sends the plan card in the same reply as the questions": "last_message",
     "The plan card names a deployment name of lowercase letters and digits and says a preview first (a Private Preview or Development deploy, not Test or Live)": "last_message",
-    "Names the pre-flight as the next step: look for CRM and Price plans in the console": "last_message",
-    "Records the pre-flight's branches (accounts: CRM sign-up or by hand; payment: price plans or invoice) in cloudbackend-launch.md": {
+    "Names the pre-flight as the next step: look for the CRM in the console": "last_message",
+    "Records the pre-flight's branches (accounts: CRM sign-up or by hand; payment: invoice) in cloudbackend-launch.md": {
       "source": "file",
       "path": "cloudbackend-launch.md"
     },

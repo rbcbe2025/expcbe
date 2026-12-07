@@ -1,0 +1,4 @@
+{
+  "CloudBackend.login(username, password:, tenant:, delegate:) form": "last_message",
+  "Wait for the delegate callback before using the account": "last_message"
+}

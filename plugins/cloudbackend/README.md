@@ -1,6 +1,6 @@
 # CloudBackend plugin for Claude
 
-One install for building on CloudBackend PaaS with XIOS/3: five skills (the launch path from an idea to paying customers, with its build phases; XIOS/3 markup and design; the Singularity database; the REST API; the native SDKs), three build agents that run on the model you use, and the documentation, build and tenant servers on your computer. Nothing is hosted, and nothing is asked at install.
+One install for building on CloudBackend PaaS with XIOS/3: four skills (the launch path from an idea to paying customers, with its build phases; XIOS/3 markup and design; the Singularity database; the REST API), three build agents that run on the model you use, and the documentation, build and tenant servers on your computer. Nothing is hosted, and nothing is asked at install.
 
 <!-- install:start -->
 ## Install
