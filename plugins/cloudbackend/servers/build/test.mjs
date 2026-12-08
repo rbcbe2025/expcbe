@@ -205,6 +205,48 @@ test('G07: a binary file in the package resolves, by binaries and by dir', () =>
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('G05: a schema name the hosted runtime registers no component for is a warning, under a panel only', () => {
+  const bar = '<progressbar name="done" width="200" height="20"/>';
+  const view = VIEW.replace('<input name="search"', `${bar}\n    <slider name="level" width="200"/>\n    <input name="search"`);
+  assert.notEqual(view, VIEW);
+  let r = lint(withView(view), 'build', ['G05']);
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings.map((w) => [w.rule, w.file, w.line]), [['G05', 'views/notes.xml', 4]]);
+  assert.match(r.warnings[0].message, /^views\/notes\.xml line 4: <progressbar> is a schema name the hosted runtime registers no component for/);
+  assert.equal(lint(withView(view), 'ship').warnings.filter((w) => w.rule === 'G05').length, 1);
+  // every measured name, and none of them once the package declares its own component for the tag
+  const all = ['action', 'audiocontroller', 'browser', 'canvas', 'chart', 'chatrender', 'desktop', 'editor', 'expander', 'filepicker', 'icongrid',
+    'info', 'launchpad', 'layout', 'media', 'movie', 'pipeline', 'player', 'plotly', 'progressbar', 'rating', 'react', 'shape', 'spinner',
+    'texteditor', 'xmleditor', 'xycontrol', 'xylist', 'xymenu'];
+  // music (drawn by 2026.11.0) and an empty row are schema names too, and are not flagged
+  const quiet = ['music', 'row'];
+  const many = VIEW.replace('<input name="search"', `${[...all, ...quiet].map((t) => `<${t} name="p_${t}"/>`).join('')}\n    <input name="search"`);
+  assert.deepEqual(lint(withView(many), 'build', ['G05']).warnings.map((w) => w.message.match(/<(\w+)>/)[1]), all);
+  const manifest = MANIFEST.replace('<settings/>', '<settings/>\n  <components><component name="Bar" tag="progressbar" class="CA_Bar" href="ui/bar.js"/></components>');
+  assert.notEqual(manifest, MANIFEST);
+  r = lint([f('index.xml', manifest), f('views/notes.xml', view), f('processes/notes.xml', PROCESS), f('ui/bar.js', '')], 'build', ['G05']);
+  assert.deepEqual(r.warnings, []);
+  // under a component the name may be that component's own child element: not flagged
+  const inside = VIEW.replace('<item text=', '<info text="x"/><item text=');
+  assert.notEqual(inside, VIEW);
+  assert.deepEqual(lint(withView(inside), 'build', ['G05']).warnings, []);
+  // the raw HTML finding keeps its words
+  r = lint(withView(VIEW.replace('<input name="search"', '<select name="k"/>\n    <input name="search"')), 'build', ['G05']);
+  assert.match(r.errors[0].message, /<select> is not a XIOS\/3 component$/);
+});
+
+test('G05: a row with components belongs in a table or form panel', () => {
+  const row = '<row><label label="Name" text="Ada"/></row>';
+  const at = (panel) => lint(withView(VIEW.replace('<input name="search"', `<panel name="p" ${panel}>${row}</panel>\n    <input name="search"`)), 'build', ['G05']);
+  for (const ok of ['type="table"', 'type="form" cols="2"', 'type="{$kind}"']) assert.deepEqual(at(ok).warnings, [], ok);
+  for (const [panel, type] of [['type="rows"', 'rows'], ['type="columns"', 'columns'], ['type="flow"', 'flow'], ['', 'flow']]) {
+    const r = at(panel);
+    assert.deepEqual(r.errors, []);
+    assert.equal(r.warnings.length, 1, panel);
+    assert.match(r.warnings[0].message, new RegExp(`line 4: <row> belongs in a panel of type table or form: in a ${type} panel`));
+  }
+});
+
 test('G08: custom tags', () => {
   const manifest = MANIFEST.replace('<settings/>', '<settings/>\n  <components><component name="S" tag="status" class="CA_Status" href="ui/s.js"/><component name="T" tag="good-tag" class="CA_T" href="ui/t.js"/></components>');
   const r = lint([...withManifest(manifest), f('ui/s.js', ''), f('ui/t.js', '')], 'build', ['G08']);

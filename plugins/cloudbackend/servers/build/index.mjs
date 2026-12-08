@@ -67,7 +67,7 @@ const DEFAULT_TEMPLATES = {
   G02: '{detail}',
   G03: '{file} line {line}: {function}() is not an allowed function',
   G04: '{file} line {line}: <operation name="call"> uses step= instead of value=',
-  G05: '{file} line {line}: <{tag}> is not a XIOS/3 component',
+  G05: '{file} line {line}: <{tag}> {detail}',
   G06: '{file} line {line}: the process loads a script but has no <step id="start">',
   G07: '{file} line {line}: {attr}="{href}" {detail}',
   G08: '{file} line {line}: {detail}',
@@ -115,6 +115,20 @@ const NATIVE_COMPONENT_NAMES = new Set([
   'toggle', 'toolbar', 'tree', 'upload', 'veditor', 'video', 'view', 'widgetpane', 'wifi', 'xmleditor', 'xycontrol',
   'xylist', 'xymenu',
 ]);
+// Names view.xsd declares that the hosted runtime's config/system.xml registers no component for. As a child of a
+// panel each drew nothing and logged nothing on runtime 2026.9.0 and 2026.11.0 (measured 2026-12-04; the reference
+// implementation does not have this check). Left out: music, which 2026.11.0 registers and draws, and row, which a
+// table or form panel builds its rows from. action and layout are in: in every panel type they did what a made-up
+// tag does (measured 2026-12-06). None is flagged under a component, where it may be that component's own child.
+const UNDRAWN_TAGS = new Set([
+  'action', 'audiocontroller', 'browser', 'canvas', 'chart', 'chatrender', 'desktop', 'editor', 'expander', 'filepicker',
+  'icongrid', 'info', 'launchpad', 'layout', 'media', 'movie', 'pipeline', 'player', 'plotly', 'progressbar', 'rating',
+  'react', 'shape', 'spinner', 'texteditor', 'xmleditor', 'xycontrol', 'xylist', 'xymenu',
+]);
+// The panel types that take <row> children (the Panel card). In a flow, columns or rows panel the components inside
+// a <row> fail to initialize and the console says so, on 2026.9.0 and 2026.11.0 (measured 2026-12-06).
+const ROW_PANEL_TYPES = new Set(['table', 'form']);
+const COMPONENT_PARENTS = new Set(['view', 'panel']);
 const SCHEMA_NOTE = 'Schema validation (G00) happens at upload: upload_project on the deploy connector validates the manifest and every XML file it links against the published schemas. Here G00 reports only XML that is not well-formed.';
 
 export function loadGrammar(path = GRAMMAR_PATH) {
@@ -479,9 +493,18 @@ const RULES = {
     }
   },
   G05(pkg, report) {
+    const components = pkg.manifest ? find(pkg.manifest.root, 'components') : null;
+    const own = new Set((components ? children(components, 'component') : []).map((c) => (c.attrib.tag || c.attrib.name || '').trim()));
     for (const [xf, root] of pkg.viewDocs()) for (const elem of iter(root)) {
       const tag = localName(elem.tag);
-      if (['select', 'option', 'a'].includes(tag) && !elem.tag.startsWith('{')) report.add('G05', { file: xf.path, line: elem.line, tag });
+      if (['select', 'option', 'a'].includes(tag) && !elem.tag.startsWith('{')) report.add('G05', { file: xf.path, line: elem.line, tag, detail: 'is not a XIOS/3 component' });
+      if (!COMPONENT_PARENTS.has(tag)) continue;
+      const type = (elem.attrib.type || 'flow').trim();
+      for (const child of elem.children) {
+        const name = localName(child.tag);
+        if (name === 'row' && tag === 'panel' && !child.tag.startsWith('{') && !own.has(name) && !type.includes('{') && !ROW_PANEL_TYPES.has(type) && child.children.length) report.add('G05', { file: xf.path, line: child.line, severity: 'warning', tag: name, detail: `belongs in a panel of type table or form: in a ${type} panel the components inside it fail to initialize and are not drawn` });
+        if (UNDRAWN_TAGS.has(name) && !child.tag.startsWith('{') && !own.has(name)) report.add('G05', { file: xf.path, line: child.line, severity: 'warning', tag: name, detail: 'is a schema name the hosted runtime registers no component for: it draws nothing and logs nothing; use a component the reference has a card for' });
+      }
     }
   },
   G06(pkg, report) {
