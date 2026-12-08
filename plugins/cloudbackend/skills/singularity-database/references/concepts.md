@@ -2,7 +2,7 @@
 
 The building blocks of the Singularity database as published in the CloudBackend documentation: what each one is, how it relates to the others, and how to get started.
 
-26 topics from the published CloudBackend documentation, generated on 2026-11-27. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+26 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -19,6 +19,7 @@ The building blocks of the Singularity database as published in the CloudBackend
 - [Item](#item)
 - [Key/Value](#key-value)
 - [Object](#object)
+- [Project](#project)
 - [Publish and Subscribe](#publish-and-subscribe)
 - [Role](#role)
 - [Sharing](#sharing)
@@ -31,7 +32,6 @@ The building blocks of the Singularity database as published in the CloudBackend
 - [Onboarding](#onboarding)
 - [Singularity Database](#singularity-database)
 - [The SDKs](#the-sdks)
-- [What kind of database?](#what-kind-of-database)
 
 ## The Singularity
 
@@ -56,7 +56,7 @@ for an Accelerated User Experience and Data Mobility — Data in motion & Data a
 
 |  |  |
 |---|---|
-| Version: 2026-09-30 | Copyright: CloudBackend © 2026 |
+| Version: 2026-11-25 | Copyright: CloudBackend © 2026 |
 
 
 
@@ -66,7 +66,7 @@ for an Accelerated User Experience and Data Mobility — Data in motion & Data a
 
 ## Get to know
 
-The Singularity Database (dbPaaS) comes with two extensive Software Development Kits (SDK) that allows for the development of applications on web browsers, mobile devices, Kubernetes containers, virtual machines, Windows, Mac, Linux, and IoT/embedded devices. In addition to the two SDKs, the CloudBackend web based Database and CLI provides the ability to define data models, set security policies, and other configuration. It also gives you an overview of the data and the CLI allows you to query and inspect the data in the database. With CloudBackend suite of tools, you can build complete data application solutions that can run within multi-cloud and edge environments, including make web and mobile applications into cached, accelerated device edge experiences.
+The Singularity Database (dbPaaS) comes with two extensive Software Development Kits (SDK) that allows for the development of applications on web browsers, mobile devices, Kubernetes containers, virtual machines, Windows, Mac, Linux, and IoT/embedded devices. In addition to the two SDKs, the CloudBackend web based Database and CLI provides the ability to define data models, set security policies, and other configuration. It also gives you an overview of the data and the CLI allows you to query and inspect the data in the database. With CloudBackend suite of tools, you can build complete data application solutions that can run within multi-cloud and edge environments, including make web and mobile applications into cached, accelerated device edge experiences. The Singularity Database (dbPaaS) comes with the SDK Web UI (XIOS/3) for the development of applications in web browsers. In addition to the SDK, CloudBackend PaaS and its CLI provide the ability to define data models, set security policies, and other configuration. It also gives you an overview of the data and the CLI allows you to query and inspect the data in the database. With CloudBackend suite of tools, you can build complete data application solutions that can run within multi-cloud and edge environments, including make web applications into cached, accelerated device edge experiences.
 
 The Web UI SDK is available in Javascript and the compiled library SDK, which is built in cross-compiling C++, is available with language bindings for Java, Android and Swift with more popular programming languages to be supported in the near future. A version for Objective-C is for example in development.
 
@@ -91,11 +91,11 @@ The Singularity Database really excels when data needs to be in motion and seaml
 
 ### Audience
 
-The audience of this document is anyone interested in building applications that will use the CloudBackend Singularity Database as a data management and acceleration service. It is easy to learn how to create applications leveraging decentralized data and the device edge, especially if you are familiar with any of the programming languages below. All complexities in decentralizing data in the cloud and on the device is abstracted and hidden away by the SDK. This includes the management of the database in the cloud, backend API, code on the clients to call and communicate with the backend API, data and state synchronization, and network discovery. The programming model is based around building applications on top of the SDK, as if the database is the SDK and available on the local client. This is what creates the Singularity, CloudBackend gives you the impression you have a single database, while the data may be distributed and decentralized across the world in reality - non of which you as a developer need to manage or build code for to handle the complexity of.
+The audience of this document is anyone interested in building applications that will use the CloudBackend Singularity Database as a data management and acceleration service. It is easy to learn how to create applications leveraging decentralized data and the device edge, especially if you are familiar with XIOS/3 (XML, Javascript and HTML). All complexities in decentralizing data in the cloud and on the device is abstracted and hidden away by the SDK. This includes the management of the database in the cloud, backend API, code on the clients to call and communicate with the backend API, data and state synchronization, and network discovery. The programming model is based around building applications on top of the SDK, as if the database is the SDK and available on the local client. This is what creates the Singularity, CloudBackend gives you the impression you have a single database, while the data may be distributed and decentralized across the world in reality - none of which you as a developer need to manage or build code for to handle the complexity of.
 
 #### Prerequisites
 
-You will need basic programming knowledge of any of the following:
+You will need basic programming knowledge of:
 
 - Java
 - Android
@@ -107,7 +107,7 @@ You will need basic programming knowledge of any of the following:
 
 The following document will give an overview on how to use the SDK and functionality available in the CloudBackend Singularity Database, including examples of how to program the SDK.
 
-The documentation is divided in to sections of relevance. Find the main section of interest and then follow the specific topic.
+The documentation is divided into sections of relevance. Find the main section of interest and then follow the specific topic.
 
 #### Getting started with CloudBackend development
 
@@ -126,7 +126,7 @@ To get access to our Software Development kit (SDK), please see the guide [Getti
 
 ### Choosing the right SDK
 
-The two available Software Development Kits (SDK) offers an elegant way to develop software that manages its data through the Singularity Database provided as a service by CloudBackend (dbPaaS). The languages supported by the SDK are continuously expanded. There are two different SDKs; SDK Mobile & IoT and SDK Web UI (XIOS/3). All SDKs for specific programming languages are derived from the SDK Mobile & IoT, which is written in compiled C++. Additional languages are support through the use of language bindings. This ensures that the SDK is highly efficient and uses minimal resources, regardless of the used programming language.
+The two available Software Development Kits (SDK) offers an elegant way to develop software that manages its data through the Singularity Database provided as a service by CloudBackend (dbPaaS). The languages supported by the SDK are continuously expanded. There are two different SDKs; SDK Mobile & IoT and SDK Web UI (XIOS/3). All SDKs for specific programming languages are derived from the SDK Mobile & IoT, which is written in compiled C++. Additional languages are support through the use of language bindings. This ensures that the SDK is highly efficient and uses minimal resources, regardless of the used programming language. The SDK Web UI (XIOS/3) offers an elegant way to develop software that manages its data through the Singularity Database provided as a service by CloudBackend (dbPaaS).
 
 - C++
 - Java
@@ -141,7 +141,7 @@ The two available Software Development Kits (SDK) offers an elegant way to devel
 
 The SDK for Web UI (XIOS/3) is a separate SDK entirely written in Javascript by the XIOS/3 company with full CloudBackend compatibility. XIOS/3 makes it easy to build rich user interfaces. It manages all data in relation to CloudBackend and in addition it is an entire Edge Application Platform that enables execution of the web application within the browser (device edge). This enables the creation of applications running within a browser that are as fast as installed software. With the XIOS/3 SDK, you can choose if you only want to use the data connectivity features with CloudBackend or if you want to make use of its excellent capabilities to write applications in it as well.
 
-For more information, please see the Documentation drop down menu at the top, SDK Web UI (XIOS/3). General information is also available at [XIOS/3](https://xios3.com/)
+For more information, please see the SDK Web UI (XIOS/3) documentation. General information is also available at [XIOS/3](https://xios3.com/)
 
 ### C++
 
@@ -185,6 +185,7 @@ Below are some specific terms that are fundamental for the Singularity Database.
 
 For an easy overview these terms are listed as separate sections accessible through the menu to the left or through the links below.
 
+- [Project](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/project): Where you work: a group with its own members, roles and database, holding everything you build.
 - [Tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/tenant): The entity that owns all databases and identities.
 - [Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/group): A collection of members with its own database.
 - [Role](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/role): An access right that can be given to an identity, container, or object.
@@ -199,6 +200,7 @@ For an easy overview these terms are listed as separate sections accessible thro
 - [Datatype (Schema)](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/datatype): Controls the behavior of objects or defines schema for containers.
 - [Sharing](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/sharing): Share containers or objects with other identities.
 - [Publish and Subscribe](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/publish-and-subscribe): Publish or subscribe to contents outside the database.
+- [Webhook](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/webhook): A secure route for outside data into a container.
 
 
 
@@ -226,7 +228,7 @@ The group database container e.g., `tenant://userinfo/` could be set up so each 
 
 Give the tenant group read and write access. The Administrator group should have full access.
 
-If the the Member should be able to delete his own information, but nobody else, each user should have explicit delete access on own file. Give the user delete permission on that file.
+If the Member should be able to delete their own information, but nobody else, each user should have explicit delete access on own file. Give the user delete permission on that file.
 
 ### Example 2
 
@@ -246,7 +248,7 @@ See also the CloudBackend Operations Platform section on [Database Explorer](htt
 
 A container is the fundamental data structure in CloudBackend. Depending on your use case, a container can act as a "folder" in a file system or as a "table" in a relational database, but in XIOS/3 and CloudBackend, we always refer to them as containers. Traditional folders or tables are purely possible implementations of a container.
 
-A container can hold objects and multiple sub-containers in a hierarchy. The hierarchical capabilities make it good for graf-like scenarios or to emulate a file system.
+A container can hold objects and multiple sub-containers in a hierarchy. The hierarchical capabilities make it good for graph-like scenarios or to emulate a file system.
 
 The container has an owner, which can be an Identity or Group. Access Control Lists (ACL) can be applied to each container and they can also be shared, making it possible for a container within an Identity's Database to be shared to another Identity or to a Group.
 
@@ -268,7 +270,7 @@ The Singularity Database is able to keep multiple databases for each tenant. The
 
 ### Group data
 
-Each identity or group may also have their own databases. This makes is possible to separate ownership of data in multiple levels, which further can be refined by security policies using ACL and sharing. Good practice and a good way of ensuring compliance with local data regulations is thereby to store data that only relates to a specific identity within the identities private database(s).
+Each identity or group may also have their own databases. This makes it possible to separate ownership of data in multiple levels, which further can be refined by security policies using ACL and sharing. Good practice and a good way of ensuring compliance with local data regulations is thereby to store data that only relates to a specific identity within the identity's private database(s).
 
 ### Data structure
 
@@ -288,9 +290,9 @@ See also the CloudBackend Operations Platform section on [Database Explorer](htt
 
 ## Datatype
 
-Datatypes makes the database understand what kind of objects it is storing and also allows containers to be tied to a specific datatype (schema) that defines its columns (implied from the defined key/values of the datatype, where each key becomes a column).
+Datatypes make the database understand what kind of objects it is storing and also allows containers to be tied to a specific datatype (schema) that defines its columns (implied from the defined key/values of the datatype, where each key becomes a column).
 
-Datatypes can be defined that automatically extracts key/values from XML documents stored as objects. Please see datatype for more information. The database also has built in support for many common binary types like images, movies, mp3, video, office documents, and more. As long as these datatypes are properly defined, the database will automatically extract key/values from them when stored. Automatic key/value extraction for XML documents is done by defining xpath expression (W3C standard) that points into the XML document attached as the first stream to the object. The data that the xpath points to will be stored and indexed as the value for the specified key.
+Datatypes can be defined that automatically extract key/values from XML documents stored as objects. Please see [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes) for more information. The database also has built in support for many common binary types like images, movies, mp3, video, office documents, and more. As long as these datatypes are properly defined, the database will automatically extract key/values from them when stored. Automatic key/value extraction for XML documents is done by defining xpath expression (W3C standard) that points into the XML document attached as the first stream to the object. The data that the xpath points to will be stored and indexed as the value for the specified key.
 
 Whenever a container is queried for information, the datatype can define the default key to use for searching for objects. This should be one of the defined indexed key/values of the datatype.
 
@@ -312,7 +314,7 @@ A Group has a name and a group ID number. It can have one or many databases, sub
 
 The admin of the group decides what type the group should be and also who can become a member. It is possible to query a group of its members and get information like who of its members that are online.
 
-The concept of a group can be applied to organizations, groups in general, data that should be shared across multiple identities and/or groups, sharing data to third parties that gain access through the group, and for graf-like hierarchical purposes.
+The concept of a group can be applied to organizations, groups in general, data that should be shared across multiple identities and/or groups, sharing data to third parties that gain access through the group, and for graph-like hierarchical purposes.
 
 Each group has an owner and meta-data describing the group. Gaining access to a sub-group first requires that access has been granted to its parent group.
 
@@ -332,7 +334,7 @@ The Owner account should only be used for very high level account management lik
 
 > **Tip:** Best practice is to create at least one more identity with Administrator role.
 
-A tenant admin is able to create new Identities. New identities are normally created through one of the SDKs, and will allow users to sign-up using any client. They can also be programmatically created via the login page for deployed projects.
+A tenant admin is able to create new Identities. New identities are normally created through one of the SDKs, and will allow users to sign-up using any client. New identities are normally created when users sign up through the login page of a deployed project.
 
 The number of identities is limited by the price plan being subscribed to by the owner account.
 
@@ -360,7 +362,7 @@ Meta-data are stored as `key/value` pairs and contains information about the obj
 
 Tags are simply keys without a value and can be used to have objects in multiple "virtual" containers that are the tags.
 
-Datatypes can be defined that automatically extracts key/values from XML documents stored as objects. Please see `datatype` for more information.
+Datatypes can be defined that automatically extract key/values from XML documents stored as objects. Please see [Datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/datatype) for more information.
 
 Key/values are commonly used to store sensor reading and IoT data as it makes more sense to store frequent small data in key/values, than creating a stream to store it in. You may define any key/value you like for objects. Please remember to create a datatype for any custom objects with key/values that you create, so the entire system will recognize the object type.
 
@@ -391,6 +393,22 @@ See also the CloudBackend Operations Platform section on [Database Explorer](htt
 
 ---
 
+## Project
+
+Everything you build in CloudBackend lives in a project. Behind the scenes a project is a [group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/group) right under the tenant, so it has its own members, its own roles and its own database.
+
+A project gathers the whole product in one place: the app's code, its website, docs and design, its roadmap and personas, and the mails it sends. When the code is ready, it travels across [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) from `My Code` through `Private Preview` and `Project` to `Test` and finally `Live`. A version in Test or Live runs on its own address, and can get a domain of your own.
+
+Not every project needs every tab. Pick the type that fits: an `App` project shows them all, a `Development` project leaves out Website and Personas, and a `Database` project also leaves out Development and Roadmap. You can change the type whenever you like without losing anything.
+
+Members are the tenant's identities, and the roles you give them in the project decide what they can do there.
+
+See also the CloudBackend Operations Platform sections on [Projects](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects), [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) and [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities).
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/project>*
+
+---
+
 ## Publish and Subscribe
 
 Objects or containers may be published for other identities in the database to subscribe to, or for anyone outside the database to view. Access rights to what is published is defined with the publication. Subscription to published data will give updates to any changes done to the data.
@@ -417,12 +435,12 @@ Roles can be applied to a set of identities or groups through the ACL system to 
 
 The Developer role is intended for the software coders involved in a project.
 
-> **Tip:** To login to the tool the user needs a role with at least ACL read access to `Identities` and to see the identities' roles needs at least ACL read access to `Roles`.
+> **Tip:** To log in to CloudBackend PaaS the user needs a role. To see the identities' roles, the role needs at least ACL read access to `Roles`.
 
 If needed separate roles can also be created for others, e.g., testers, support and people managing the service.
 
 > **Note:** End users will normally not be assigned to any role, but will use a dedicated deployed application.
-> End users without a role will not be able to login to the developer environment.
+> End users without a role will not be able to log in to CloudBackend PaaS.
 
 See also the CloudBackend Operations Platform section on [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities).
 
@@ -446,7 +464,7 @@ There may be zero, one or multiple Streams that constitutes documents or binary 
 
 Each stream keeps track of its mime-type, size, date added, but also the latest updated date. Any object can be queried for its streams.
 
-Streams can be used to split large movies into chunks, keep multiple versions of an image in different resolutions, or attach files like a xml, text, pdf, e-mail etc. Streams may also be streamed to other devices as the name applies. They may have a maximum size of 2 GB each, provided the total database storage quota is not exceeded.
+Streams can be used to split large movies into chunks, keep multiple versions of an image in different resolutions, or attach files like a xml, text, pdf, e-mail etc. Streams may also be streamed to other devices as the name implies. They may have a maximum size of 2 GB each, provided the total database storage quota is not exceeded.
 
 An object may have unlimited number of streams. The first stream of an object is always considered to be the core representation of the object, and any additional are typically attachments or thumbnails.
 
@@ -454,7 +472,7 @@ If the first stream is of type XML, the transaction engine may be used to work w
 
 If an object is shared, deleted, renamed, or moved to another container, all streams will follow with it.
 
-E.g., an e-mail message would be an object that can consist of a body message as the first stream and the attachments would be the following following streams.
+E.g., an e-mail message would be an object that can consist of a body message as the first stream and the attachments would be the following streams.
 
 See also the CloudBackend Operations Platform section on [Database Explorer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer).
 
@@ -468,7 +486,7 @@ Tenant is the core group for building a project on the Singularity Database. It 
 
 The Owner account should only be used for high level management of the subscription. The e-mail address is used for sign-up and password reset.
 
-The tenant Owner and Administrator roles are able to create new Identities through the database for developing and testing purposes. New identities are normally created through one of the SDKs, and allow users to sign-up using any client.
+The tenant Owner and Administrator roles are able to create new Identities through the database for developing and testing purposes. New identities are normally created through one of the SDKs, and allow users to sign-up using any client. New identities are normally created when users sign up through the login page of an application.
 
 > **Tip:** An administrator account should be added for day to day management of the tenant group.
 
@@ -504,7 +522,7 @@ Your account is set up with two primary databases:
 - home - individual database - suitable for personal data
 - tenant - shared group database - suitable for group data
 
-Each user's or group's database size indicates the object storage used for that user. The total object storage is shown under the tenant.
+Each user's or group's database size indicates the object storage used for that user.
 
 Additionally CloudBackend stores data around users, objects, payments and other information in a database. This is indicated by the database size under the tenant.
 
@@ -519,11 +537,11 @@ It is easy to inspect your databases, see examples below:
 
 ### Graphical interface
 
-[Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity) Explorer. tool in the left panel. Click on `home` then `tenant`.
+Open [Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity) in the left menu (the Database Explorer). Click on `home` then `tenant`.
 
 ### Command line interface
 
-[CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity) Command Line Interface tool in the left panel.
+Open [CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity) (Command Line Interface) in the left menu.
 
 **Type commands**
 
@@ -593,7 +611,7 @@ The database allows monitoring of data consumption by group and users, as well a
 
 To facilitate working with CloudBackend we provide several tools:
 
-- Singularity Database - The browser based graphical user interface (UI) of the CloudBackend service.
+- CloudBackend PaaS - the browser-based user interface of CloudBackend.
 - CLI - A testing tool to make it easy to see what you have stored in your test identity (available within the UI).
 - SDK Web UI (XIOS/3) - for building web-based applications (Javascript and HTML).
 - SDK Mobile & IoT - for building native applications (C++, Java, Android and Swift)
@@ -608,7 +626,7 @@ To facilitate working with CloudBackend we provide several tools:
 
 ### Onboarding the Singularity Database
 
-You will need to create a Tenant `Owner` account in order to access the database. See [Onboarding](https://db.cloudbackend.com/).
+You will need to create a Tenant `Owner` account in order to access the database. Sign up on the login page at [db.cloudbackend.com](https://db.cloudbackend.com/): `Create Your Tenant` if you have an invite code, or `Join the Waiting List` if you don't. The tenant name can be up to 45 characters long, in lowercase letters (a-z) and numbers (0-9).
 
 The tenant is managed using an `Administrator` identity (administrator account), which means that you will also need to create the identity with the `Administrator` role.
 
@@ -632,30 +650,20 @@ Log in with username and password.
 
 ### CloudBackend
 
-You need an identity (user account) to login to CloudBackend where you can manage the databases (the logged in identities private database and the common shared database for tenant), manage identities, define policies and perform administrative tasks using the CLI. The tenant database is intended to hold settings and common shared data that all identities of the database should have access to. The private identity database is for data that is personal for each identity. Use the security policies governed by Access Control Lists (ACL) to control who has access to the data in the tenant database. You can also use sharing to share data from an identities private database to another identity or to the tenant database. Advanced functionality like ACL, sharing, and groups are accessed using the CLI or SDK.
+You need an identity (user account) to login to CloudBackend where you can manage the databases (the logged in identities private database and the common shared database for tenant), manage identities, define policies and perform administrative tasks using the CLI. The tenant database is intended to hold settings and common shared data that all identities of the database should have access to. The private identity database is for data that is personal for each identity. Use the security policies governed by Access Control Lists (ACL) to control who has access to the data in the tenant database. You can also use sharing to share data from an identities private database to another identity or to the tenant database. Roles, their ACLs and groups are managed in the [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities) section; the CLI and the SDK reach them too.
 
 The identity's private database is labeled 'home://' and the tenant database is labeled 'tenant://'. Using the CLI you can type cd tenant:// or cd home:// to move between the databases. Additional databases may exists and are viewed with the command 'databases'. Type help in the CLI to see an overview of available commands, the documentation for the CLI is available in the Documentation menu section.
 
 Access the [CloudBackend Database](https://db.cloudbackend.com/) by logging in using your `Owner` account username. For other roles the Owner provides the URL, something like: tenantname.db.cloudbackend.com
 
 
-You will see the options on the left-hand side panel, e.g.:
-
-- Home - the landing page.
-- Account - shows information about your identity.
-- Projects - for web SDK programs that can access the database.
-- Identities - can be used to create a new identity and manage identities.
-- Documentation - for Web SDK, Mobile & IoT SDK, CloudBackend, and CLI.
-- Datatypes - tailor schemas that can be used to enforce a strict layout on a table.
-- Database - explorer used to create, view and manage, organize, and query your data.
-- CLI - a command-based tool which is useful during development to manually verify the data that your own code has created. Most functionality of the database is available here.
-
+The menu on the left is described in [CloudBackend Operations Platform](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview), one section per menu item.
 
 ### Database Explorer
 
 The Database Explorer, which is part of the database, is a visual tool to query and organize all available databases. Here you will have access both to the tenant database and the identity's database. Right click on Containers or Objects for additional context menus. If menu options like Query or Description is chosen, the visual user interface will automatically formulate the appropriate CLI command to perform the task and take you to the CLI. This is a great way to learn how to use the CLI.
 
-For more information, please see the Documentation drop down menu at the top, here documentation for all parts of the system is available.
+For more information, open **Documentation** in the left menu and pick a book in the book picker at the top right.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/getting-started/singularity-database>*
 
@@ -665,7 +673,9 @@ For more information, please see the Documentation drop down menu at the top, he
 
 ### SDK Web UI
 
-It is easy to start writing web applications for the Singularity Database, check out the documentation and create an application manifest that you then upload into the Projects section of CloudBackend. Double click on the application icon and it will start execute within the database with the same user privileges and access as the currently logged in database user.
+The SDK for Web UI (XIOS/3) is a separate SDK entirely written in Javascript by the XIOS/3 company with full CloudBackend compatibility. XIOS/3 makes it easy to build rich user interfaces. It manages all data in relation to CloudBackend and in addition it is an entire Edge Application Platform that enables execution of the web application within the browser (device edge). This enables the creation of applications running within a browser that are as fast as installed software. General information is available at [XIOS/3](https://xios3.com/).
+
+It is easy to start writing web applications for the Singularity Database. Create the app with `New app...` or `Upload app...` in a project's [Development](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects) tab, and edit it there or with `Open project in XIDE...`. `Preview app` runs it with the same user privileges and access as the logged in identity, and the project's [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) tab makes it available on its own address.
 
 If multiple users should access the application, just add additional identities using the admin account for the tenant.
 
@@ -680,59 +690,5 @@ It contains packages for Ubuntu Linux on x86 development environments. These inc
 More information in the [SDK releases on GitHub](https://github.com/CloudBackend/SDK_Ubuntu/releases).
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/getting-started/the-sdks>*
-
----
-
-## What kind of database?
-
-### The Singularity Database
-
-CloudBackend is a versatile database delivered as a service, the Singularity Database, that can be configured in many different ways. It is even possible to define a data model that combines some of the features of more than one type of database. The reason for providing all these capabilities is that often a project includes at least two of these database types and in order to have all managed by the service and abstracted by the SDK and Smart Sync, we needed to provide the flexibility to combine all these database types to some extent. Some of these characteristics that can be mimicked, includes a number of features of major database types, e.g.:
-
-- Relational database
-- Graph database
-- Key/Value database
-- Object store
-- Object oriented database
-- XML repository
-- Stream database
-- Identity database
-- File system
-
-
-#### Relational database
-
-A Container represents a table and an Object is a record/row. The object ID represents the primary key and key/values are used to hold the column field values for each row. BLOB columns are managed as streams related to the object. This means that Access Control Lists (ACL) can control access to every row in the table. The table itself can also be controlled by ACL, which includes the ability to share a table across identities or groups. Relations to other tables is done using the container ID or even an object ID, which both can be stored in the key/value data for each object.
-
-
-#### Graph database
-
-The hierarchy of a Graph database is implemented as Containers and Sub-Containers and can be repeated as many times as needed. This can also be achieved with the CloudBackend concept of Groups and Sub-Groups that hold their own databases and containers. Tags and Key/Value pairs is used to label objects.
-
-#### Key/Value database
-
-Key/Value database has features often used in IoT solutions. The meta-data feature can be used to hold Key/Value pairs. When uploading a Stream, the defined datatypes will recognize many of the common meta-types and allow for automatic key/value extraction to be used as meta-data for the stream. Any data that you want to be able to search quickly and have returned in query results should be stored as key/value data, this can for instance be to/from/subject for an e-mail, name of a contact card, invoice number, amount and due date of invoices etc. See the [Object](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/object) section [object data](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/object/object-data) part for a list of mime-types supported.
-
-#### Object store
-
-BLOBs are stored as Streams to Objects and each Stream represents an object in a traditional Object store. When using the database as a document store, unstructured data store, JSON or XML repository, each CloudBackend object will have one stream associated with it, which will represent the document or binary object. For media purposes, multiple streams associated with an object can make up multiple chunks for a movie, different bit-rate qualities for a song, multiple resolutions of a photo. The streams may also be used for complex types like an e-mail, where the body of the e-mail may be the first stream, and any attachments to the e-mail become subsequent streams. Moving an object between different containers means that all streams and key/value data follows the moved object with a single operation.
-
-#### Object oriented database
-
-CloudBackend's combination of hierarchical containers and JSON/XML documents as objects enables representations of internal object/classes/structures in programming, where the XML documents works well to express instances of classes and its member variables. Any object oriented model with classes lends itself to be translated and serialized into a representation of containers and objects with XML.
-
-#### Stream database
-
-The service supports streaming of binary objects represented by data streams that are attached to an object. E.g. one e-mail is represented as an object with meta-data of to/from/cc/subject as key/values, the text body of the e-mail is stored stream 0, and images and files in attachments as stream 1..n. Each stream of the object will have its own size, mime-type etc. Another example is an image, which is represented as an object with stream 0 being original image binary and stream 1, 2, 3 being thumbnails of different resolutions. Moving an object between different containers means that all streams and key/value data follows the moved object with a single operation. When uploading the first Stream, the database will recognize any mime-type or datatype defined in the datatypes configured and if applicable, automatic meta-data extraction into key/values will happen. Automatic meta-data extraction based on datatype will only happen for the first stream, subsequent streams will not overwrite the key/values. Mime-types will be stored as-is for each stream, even if not defined in a specific datatype, these mime-types are stored in the stream objects and not in the key/value meta-data. See the [Object](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/object) section [object data](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/object/object-data) part for a list of mime-types supported.
-
-#### Identity database
-
-The Identity and Group features of CloudBackend is used to authenticate all access to data in the database. Instead of creating your own user table, CloudBackend manages your identities (and users), their personal data, and common data across identities. Each identity holds one or multiple databases, in addition groups and sub-groups can hold one or multiple databases. The database can restrict access to groups for identities and specific identities can be assigned the responsibility to grant access to groups. In addition roles can be used to define generic access to containers and objects and used on Access Control Lists (ACL) for either objects or containers. The identities that are a member of a group can be accessed, identities can also be banned from a group. Groups may also allow any identity to join. CloudBackend works similar to how Identity databases, like LDAP and Active Directory, works.
-
-#### File system and network drives
-
-Databases belonging to an identity or group may be used as virtual hard drives. The containers and objects may be used as folders and documents in the hard drive file system. ACL may be used as permissions on documents, and the properties of documents may be translated into meta-data (key/value) data. This allows one or all of an identity databases to be used as a file system and groups to be used as shared network drives among identities (file servers).
-
-*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/what-kind-of-database>*
 
 ---

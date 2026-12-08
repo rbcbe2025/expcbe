@@ -88,15 +88,12 @@ drop them silently.
 
 ## 5. Lighthouse
 
-Mobile, one route at a time, a fresh profile with no extensions, simulated slow 4G, Lighthouse CLI where a
-shell with Chrome exists (`npx lighthouse <url> --preset=... --output=json`), otherwise the user runs the
-DevTools panel and pastes the scores, marked *user-run*. Record route, preset, profile and date with the
-scores. Two caveats apply to every XIOS/3 app served from a webshare (measured on the developer portal,
-2026-09-27):
-
-- **The Performance score flatters the app.** The runtime renders inside a frame, so Lighthouse's LCP
-  measures the boot page; the honest visual number is Speed Index.
-- **SEO 63 on a path beginning with `xios`** is the host's `robots.txt`, not the app (G18).
+`lighthouse.mjs` (`reports.md`): mobile, one route at a time, a fresh profile, simulated slow 4G; otherwise
+the user runs the DevTools panel and pastes or exports the scores, marked *user-run*. Record route, preset,
+profile and date. Two caveats hold for every XIOS/3 app on a webshare (measured on the developer portal,
+2026-09-27): **the Performance score flatters the app** (the runtime renders inside a frame, so LCP measures
+the boot page; the honest visual number is Speed Index), and **SEO 63 on a path beginning with `xios`** is the
+host's `robots.txt`, not the app (G18).
 
 What moved the portal from 80 to 93: no icon font (3.7 MB for forty icons became 17 KB of SVG), the boot
 script deferred with preloads for the runtime and the stylesheet, a minimum height on the page so the

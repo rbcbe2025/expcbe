@@ -2,8 +2,8 @@
 
 Hand-written, measured 2026-11-26 in the CloudBackend PaaS console's **Projects** section, on a throwaway project.
 Use it when the work goes through the console instead of the plugin's tenant server (Claude Desktop chat,
-claude.ai), or when the owner wants a website and user docs beside the app. Every line here is **console**: a
-click path, no API. Labels are quoted as the console shows them; where a screen differs, the console wins, and the
+claude.ai), or when the owner wants a website and user docs beside the app. Sections 1 to 6 are **console**: a
+click path, no API; section 7 is the same project made by the tenant server's tools. Labels are quoted as the console shows them; where a screen differs, the console wins, and the
 difference goes into the context file's `## Decisions`.
 
 ## Rules for this section
@@ -82,6 +82,14 @@ invented content.** Software product has "10k+ teams", "99.9% uptime", "5 min", 
 - **Preview** is the live page: double-click a text to change it, drag a section or block to move it. Edit one text
   at a time and check it before the next.
 - **Turn off...** leaves the website out of the next deployment; it keeps what is there.
+- **The folder `Resources/Website` is what puts a site at `/`.** The console makes it the first time the Website tab
+  opens, and from then on each **Test as** serves the site at the root and the app under `/app/`, an untouched
+  template included (measured 2026-12-02: projects of the Development kind had one too). Changing the project's kind
+  leaves the folder; **Turn off...**, or the folder renamed before Test as, keeps the site out.
+- **Personas and a fit scorecard reach the site whatever its settings say.** A release adds "Who it's for" and a
+  "Fit scorecard" whenever `Resources/Personas/personas.xml` holds a persona: the site builder ignores
+  `showPersonas` and `showScorecard` (measured 2026-12-03, reported). To keep them off, replace personas.xml with an
+  empty `<personas/>` just before Test as and put the saved file back right after, at every release.
 
 ## 4. Docs
 
@@ -120,8 +128,8 @@ With an app:
   xios3-app-basics design kit keeps its own theme; give the website and docs the matching project theme instead.
 - **Preview app** runs it from Development without publishing.
 
-**One app, one route.** The plugin's tenant server uploads to the account's own drive (`deploy-rules.md`); an app
-made here lives in the project's database. Do not build the same app both ways.
+**One app, one project.** An app built with the plugin's tenant server gets its project and its place in
+Development from the tools in section 7. Do not also make it here with **New app...**.
 
 ## 6. Deployments
 
@@ -134,6 +142,45 @@ live?**; the address stays) › **Connect Domain** (`A` record `83.140.241.4`). 
 customers get the domain. Each card's actions, every dialog and what each click does to the address, measured
 2026-11-27: xios3-app-basics `deployment-pipeline.md`. Each move is the owner's word, and after every one run
 `verify_deployment` or open the address yourself: the badge is the test status, not proof that an address answers.
+
+- **Each Test as freezes everything in Development, and keeps it.** Nothing on the way deletes: `upload_project` and
+  **Replace Project** add and overwrite files and never remove one (measured 2026-12-04), so old scripts are frozen
+  into every version, readable before sign-in. **Remove from Test** and **Remove from Live** keep the frozen copy
+  under Project; only **Delete Frozen Code** removes it, for good. With the owner's yes, delete unused files from My
+  Code and Development before each Test as, and the frozen copies nothing serves. They take storage: when storage ran
+  full (2026-10-30), every app on that tenant answered its signed-in calls with a fast 503 "Server Error #we" until
+  it was cleared, and no change to an app fixes that.
+- **Check the domain after each release and between releases.** A domain is bound to one version's address by name.
+  On 2026-11-19 the platform republished every release under a new address and left a connected domain on the old
+  one, which answered 404 "Webshare not found" with a valid certificate for almost four hours. Connect it again on
+  the Live card (**Move Domain Here** or **Connect Domain**) or with `POST /webshares/domain` (cloudbackend-rest-api).
+
+## 7. The same project from the plugin's tenant server
+
+Measured 2026-12-03 on a live account, with the console's own board code read alongside. Where the tenant server is
+connected, three calls do what sections 1 and 5 and the first card of section 6 do by hand:
+
+| Step | Call | What it leaves |
+| --- | --- | --- |
+| The project | `create_project` with `name` | The project as **New Project** leaves it: a private group with a drive of its own (`p<id>://`), its `Development/` folder, and `Deployments/pipeline.xml` with a Project card at 1.1. A project of that name is reused and a pipeline it has is left as it is. Kind **App**, no description or image: **Edit...** adds them |
+| My Code and its preview | `upload_project`, then `deploy` with `project` | The user's own copy in `home://Applications/<project_name>/`, served at `https://{tenant}-{username}-{name}.cloudbackend.cloud`. In the project's row the copy is the **My Code** card and its address the **Private Preview** card |
+| The project's code | `upload_project` with `project` | The app in `p<id>://Development/<project_name>/`: the **Project** card, the Development tab's files, and what **Test as** freezes. Nothing is published, and it has no address until Test |
+
+- **`create_project` changes the account.** A project takes three groups of the account's group limit (the project
+  and its Owner and Administrator roles, measured 2026-12-03), and its name cannot change. Ask the owner first, with
+  the name. The owner, an administrator or the Developer role may create one.
+- **Without `project` the app has no Project card.** `deploy` then writes a tenant-wide pipeline with a Private
+  Preview card only, and nothing on that board starts Test (measured 2026-12-01).
+- **Upload to the project once the preview is verified, and again before each Test as.** The board freezes what is
+  in Development, not what the preview serves.
+- **One project, one app.** `upload_project` refuses a second app folder in a project, and a Development that holds
+  an `index.xml` or `index.html` at its top: the console starts an app at the top before one in a folder of its own.
+- **Leave My Code › Replace Project alone for a copy the tenant server made** (from the board's code, not provoked):
+  it copies the copy's files, boot page included, to the top of Development, and the console then starts that app,
+  not `Development/<app>/`. `upload_project` with `project` is this route's Replace Project. **Copy to My Code**
+  takes a new folder when the name is taken (`<name>-2`), so it never writes into the tenant server's copy.
+- The console adds `Resources/Settings/project.xml`, with the app recorded, when the project is first opened.
+- `list_projects` names the account's projects and the app in each (`console_projects`).
 
 ## Not measured on 2026-11-26
 

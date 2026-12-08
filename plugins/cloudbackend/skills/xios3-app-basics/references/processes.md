@@ -2,7 +2,7 @@
 
 The process document: triggers, steps, operations, aliases, expressions, the event model, and writing process code in JavaScript.
 
-30 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+30 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -88,7 +88,7 @@ All aliases are four-dimensional. Either they are just a single string value, or
 - Selection
 - Value
 
-Any defined `alias` in process markup that has a `value` attribute with an expression pointing to a component in the system will always become three-dimensional. If such an `alias` is put within curly-brackets, e.g. `{$myAlias}`, it always becomes serialized to the Document and the other two dimensions are lost. When binding a component to an `alias`, always make sure not to use curly brackets as the selection of the other component will be lost.
+Any defined `alias` in process markup that has a `value` attribute with an expression pointing to a component in the system will always become three-dimensional. If such an `alias` is put within curly-brackets, e.g. `{$myAlias}`, it becomes its text and the document, base and selection are lost. When binding a component to an `alias`, always make sure not to use curly brackets as the selection of the other component will be lost.
 
 Selections are made of `0 .. n` XPath Expressions pointing to the selected parts of the XML document.
 
@@ -98,7 +98,7 @@ The value dimension of aliases is only used when the `alias` is storing a string
 
 #### Usage
 
-With aliases you can store strings, integers, paths and XML data. They are global in scope by default, which means that they are available to all steps in the process markup document. There is also support for local scope, which makes the information stored in the alias only available in a single `step`.
+With aliases you can store strings, integers, paths and XML data. There is one `$name` per application instance, shared by all its steps and processes. An alias read before it is set is empty, and the log says "Alias is not defined".
 
 Aliases are also used to open documents from the database and can be used to create new XML node sets.
 
@@ -110,11 +110,13 @@ The `alias` element in process markup has three attributes. Here the `name` attr
 
 When using the `alias` to store information, something must be provided in the `value` attribute, or through the `child elements` of the `alias` in the case that the `model` attribute is set to `define`. Besides supporting integers and strings, `alias` can also support XML data which is provided using [Expressions](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions).
 
-The `model` attribute defines how the system should interpret your `alias`. If it is a value (integer or string) or if it contains XML data. Here you should note that if the alias contains XML data and the `model` is set to `value`, the data will be serialized in to a string and omit all elements, leaving only the text() nodes. As we mentioned earlier, alias can use `global` or `local` scope. This might induce the need to make local scope aliases in to global, which is done by setting `model="global"`.
+The `model` attribute defines how the system should interpret your `alias`. If it is a value (integer or string) or if it contains XML data. The default, `model="data"`, keeps the reference itself, document plus selection, read live: `<alias name="row" value="!"/>` keeps what ran the step with the rows selected then. With `model="value"` the alias is plain text, so write the value as text: `<alias name="id" value="{!#@id}" model="value"/>`. A `{...}` value is taken when the alias is set.
 
 #### Special use cases for model attribute
 
 There are several `model` options that are not used to store information, but instead to make the system execute an action. Here the `model="new"` is used to create a new XML node set that can be used temporarily until it is saved. Using the `model="open"` will display an "Open file" modal dialogue so that the end user can select an object. Parameters can also be provided when opening objects, which enables the developer to rename the buttons visible to the end user and also what *mime-type* that can be selected. The `model="container"` works like the `model="open"` but will instead allow the end user to select a container. Note that when opening an XML document the entire document will be available, but when opening something else (i.e. an image file) only meta data will be available. When opening a container you will only gain a string (the path) to the container selected in the `container` selector attribute.
+
+For `model="open"`, `model="browse"` and `model="container"` the `dialog` element is optional, and so are its attributes and labels. OK does nothing until the end user has selected something. When the end user cancels the dialog, the alias keeps its value and the rest of the step is skipped. To act on a cancel, name a step in the `cancel` attribute of the `dialog`: it runs before the step stops.
 
 Using the `model="define"` you can define the base and selection of the data.
 
@@ -124,7 +126,7 @@ Using the `model="define"` you can define the base and selection of the data.
 |---|---|---|---|---|
 | `name` | string | Any string value |  | The name of the alias |
 | `value` | string | string, integer, Expression |  | Decides what the alias will contain |
-| `model` | enumeration | data, global, value, newsilent, new, open, container, define, browse, local | data | How the alias should be interpreted by the system |
+| `model` | enumeration | data, value, newsilent, new, open, container, define, browse | data | How the alias should be interpreted by the system |
 | `when` | enumeration | undefined, empty |  | Optional. Conditioned on that the alias is: undefined (is not defined) / empty (is not defined or is an empty string). |
 
 ### Syntax and Examples
@@ -135,7 +137,7 @@ Using the `model="define"` you can define the base and selection of the data.
 <alias name="[string]" value="[string|integer|expression]" model="[enumeration]"/>
 ```
 
-**This will evaluate the expression but will keep it as XML data.**
+**This keeps the XML of the component's selected node, as text.**
 
 ```xml
 <alias name="myXMLalias" value="{xml(#view1#component1)}"/>
@@ -168,14 +170,13 @@ Using the `model="define"` you can define the base and selection of the data.
 <alias name="unitPrice" value="4.25"/>
 <alias name="sum" value="30"/>
 <alias name="counted" value="5"/>
-<alias name="power" value="3"/>
-<alias name="identitiesStart" value="={$pageOffset} + 1"/>
-<alias name="identitiesEnd" value="={$pageOffset} + {$pageCount}"/>
-<alias name="counted" value="={$counted} - 1"/>
-<alias name="totalPrice" value="={$quantity} * {$unitPrice}"/>
-<alias name="exponentiation" value="={$counted} ** {$power}"/>
-<alias name="average" value="={{$sum} / {$counted}}"/>
-<alias name="modulus" value="={{$sum} % {$counted}}"/> 
+<alias name="identitiesStart" value="{$pageOffset + 1}"/>
+<alias name="identitiesEnd" value="{$pageOffset + $pageCount}"/>
+<alias name="counted" value="{$counted - 1}"/>
+<alias name="totalPrice" value="{$quantity * $unitPrice}"/>
+<alias name="cube" value="{$counted * $counted * $counted}"/>
+<alias name="average" value="{$sum div $counted}"/>
+<alias name="modulus" value="{$sum mod $counted}"/> 
 ```
 
 **Conditionally set the alias if not previously done.** *(tested, fragment)*
@@ -208,6 +209,14 @@ Using the `model="define"` you can define the base and selection of the data.
     <label name="createFolder">Create Container</label>
     <type mime="text/xml"/>
   </dialog>
+</alias>
+```
+
+**Running a step when the end user cancels the dialog.** *(tested)*
+
+```xml
+<alias name="target" model="container">
+  <dialog title="Move to" folder="home://Documents" cancel="moveCancelled"/>
 </alias>
 ```
 
@@ -264,7 +273,7 @@ Using the `model="define"` you can define the base and selection of the data.
 
 #### Common Use
 
-The code below will hold XML data that is temporarily stored in the trigger. The reason that you might want to store your trigger-value is because the trigger constantly changes. A global variable will be created and the value will be available in all steps.
+The code below will hold XML data that is temporarily stored in the trigger. The reason that you might want to store your trigger-value is because the trigger constantly changes. The alias is available in all steps of the application instance.
 
 **Getting the selection data in the trigger** *(fragment)*
 
@@ -287,17 +296,7 @@ The code below will hold XML data that is temporarily stored in the trigger. The
 
 #### global
 
-`global` will make the alias available globally. The intended use for this is when dealing with local aliases set by parameters using the call operation.
-
-**Alias with model set to global**
-
-```xml
-<alias name="DataDoc" value="!" model="global"/>
-```
-
-#### local
-
-`local` is used to create non-transacted temporary documents. This means that the XIOS/3 TransactionManager will not be used.
+`global` is kept for existing applications and is not needed in new ones: an alias is already shared by all steps and processes of the application instance, and `call` parameters set aliases of the whole instance.
 
 #### new
 
@@ -325,7 +324,7 @@ The code below will hold XML data that is temporarily stored in the trigger. The
 
 #### value
 
-`value` will convert the reference to a string (omitting the XML).
+`value` makes the alias plain text. Write the value as text, in `{...}`.
 
 **Alias with model set to value**
 
@@ -339,7 +338,7 @@ The code below will hold XML data that is temporarily stored in the trigger. The
 
 ## System Aliases
 
-In XIOS/3 there are some aliases that are implicit (predefined) and can be used directly in the Process markup language without the need to define a value to them. Some retrieve information directly from the user computer, such as time and date. These are reserved and cannot be overwritten.
+In XIOS/3 there are some aliases that are implicit (predefined) and can be used directly in the Process markup language without the need to define a value to them. Some retrieve information directly from the user computer, such as time and date. The names `date`, `time`, `tm`, `widget`, `instance`, `package` and `home` are reserved and cannot be set with an `alias`.
 
 ### date
 
@@ -420,7 +419,7 @@ The `$home` alias is available when using application packages and when the home
 <operation name="debug" value="$home">alert</operation>
 ```
 
-Example [XML DATA in the form of a database result of the container]
+Example: home://Documents/MyApp/ (the folder named in the home element, ending in a slash; app:// is resolved to the application's folder)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases/system-aliases>*
 
@@ -494,7 +493,7 @@ In the example below we first bind the `stations.xml` document to a grid compone
 
 The first step will populate the grid component with radio stations (using the [bind operation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind)). We bind the data from the root; which is radio.
 
-The second step will be executed by the event listener. When a selection is made in the grid, a single station node will be selected. In step 101 we bind the event object selection to our other two components. The description attribute is bound to the input field and the entire station element is bound to the listview.
+The second step will be executed by the event listener. When a selection is made in the grid, a single station node will be selected. In step 101 we bind the event object selection to our other two components. The description attribute is bound to the input field and the entire station element is bound to the listview. A `select` in a bind is added to the selection of the value, so it is written relative to the selected station.
 
 **The XML data**
 
@@ -523,8 +522,8 @@ The second step will be executed by the event listener. When a selection is made
 
   <step id="101" name="Bind data to input field">
     <operation name="bind" value="!">
-      <component view="musicplayer" name="inputEdit" select="/station/@description"/>
-      <component viwe="musicplayer" name="listviewPlayer" select="/station"/>
+      <component view="musicplayer" name="inputEdit" select="@description"/>
+      <component view="musicplayer" name="listviewPlayer"/>
     </operation>
   </step>
 </process>
@@ -578,13 +577,16 @@ There are events that are specific to views and not components. Currently, the m
 
 The shortcut events are produced when a user interacts with an application using shortcut keys such as `Ctrl+S` for save and `Ctrl+C` for copy. XIOS/3 allows for capturing these events and then trigger operations.
 
-XIOS/3 can capture a combination of control, shift, alt and meta key. Just combine them as `Ctrl+`, `Shift+`, `Alt+` and `Meta+` prefix to unmodified key label, e.g. `Ctrl+Alt+A`. It is also possible to capture specific character inputs by prefixing the character with `Char`, e.g. `Charx` for an unmodified keypress on "x" or `CharX` for a Shift+X keypress. Non-letter key presses are available under their DOM event specified name, when available. These include `Enter`, `Space`, `Tab`, `Delete`, `End`, `Help`, `Home`, `Insert`, `PageDown`, `PageUp`, `ArrowDown`, `ArrowUp`, `ArrowLeft`, `ArrowRight`, `Escape`, `ScrollLock`, `Pause`, `AltLeft`, `AltRight`, `ShiftLeft`, `ShiftRight`, `ControlLeft`, `ControlRight`, `MetaLeft`, `MetaRight`, `ContextMenu`, `F1-F24`.
+XIOS/3 can capture a combination of control, shift, alt and meta key. Just combine them as `Ctrl+`, `Shift+`, `Alt+` and `Meta+` prefix to unmodified key label, e.g. `Ctrl+Alt+A`. A letter is written in capitals, and `Shift+8` is written `Shift+*`. It is also possible to capture specific character inputs by prefixing the character with `Char`, e.g. `Charx` for a typed "x" or `CharX` for a typed "X", with any modifiers. Non-letter key presses are available under their DOM event specified name (KeyboardEvent.key), when available. These include `Enter`, `Tab`, `Delete`, `End`, `Help`, `Home`, `Insert`, `PageDown`, `PageUp`, `ArrowDown`, `ArrowUp`, `ArrowLeft`, `ArrowRight`, `Escape`, `ScrollLock`, `Pause`, `ContextMenu`, `F1-F24`.
+
+Keys fire while the view's window is active, without focus on a component, but not while typing in an input or textarea (Ctrl and Cmd keys and Escape still do). A focused list, table or tree keeps the keys it uses itself, such as the arrows, Enter, F2 and Delete with a row selected: for Delete there, use the component's own event, `<trigger view="v1" component="files" event="Delete" step="remove"/>`.
 
 In addition to the keyboard events, there is a number of events that are fired for a view that are not component specific.
 
 | Name | Description |
 |---|---|
 | Opened | A view has been opened and the components are ready for iteration from users and process code. |
+| Loaded | The view and its components are built and can be referenced. Bind data here. Like Opened, it runs once per view, also if the view opened before the process started. |
 | Closing | The view is about to close down. |
 | Close | The view has closed. |
 | Focus | The view has gained focus. |
@@ -635,18 +637,6 @@ Note that the `Unload` event is triggered when the user is closing the browser.
 </process>
 ```
 
-### Core Events
-
-XIOS/3 captures several events at core level automatically. These are triggered by core interactions and should not be declared manually inside your view documents.
-
-- `Loaded`: Triggered when a document has finished loading.
-- `Unloaded`: Triggered when a document is closed or unloaded.
-- `Resize`: Triggered when the view size changes.
-- `Error`: Triggered when an error occurs in the view.
-- `KeyDown`, `KeyUp`, `MouseDown`, etc.: Raw device events.
-
-These events are handled globally and are used primarily in process logic, not in the view markup.
-
 ### View Events
 
 View Events are used to catch user-initiated shortcuts or UI interactions originating from the application view.
@@ -673,9 +663,9 @@ Although it’s possible to specify explicit key combos (e.g. Ctrl+S), the recom
 | Replace | Ctrl+H | (not defined) |
 | Open | Ctrl+O | Meta+O |
 | New | Ctrl+N | Meta+N |
-| Save | Ctrl+Shift+S | Meta+S |
-| SaveAs | Ctrl+K S | Meta+Shift+S |
-| SaveAll | Ctrl+S | Meta+Option+S |
+| Save | Ctrl+S | Meta+S |
+| SaveAs | Ctrl+Shift+S | Meta+Shift+S |
+| SaveAll | Ctrl+Alt+S | Meta+Alt+S |
 | Print | Ctrl+P | Meta+P |
 | Quit | Ctrl+Shift+Q | Meta+Q |
 | Reformat | Ctrl+Shift+I | Meta+Shift+I |
@@ -730,7 +720,7 @@ export function logger(process, context, op, evt, stack) {
 }
 ```
 
-**Line 2: Class Definition and Export**
+**Line 4: Exported functions**
 We define an ES6 JavaScript module and in this example declare three different exported functions.
 
 All the custom operations receives the following parameters:
@@ -742,7 +732,7 @@ All the custom operations receives the following parameters:
 
 In this example the two first operations modify a global state. The third operation demonstrate an asynchronous call that forces the process code to wait for its completion.
 
-Note that you can also define "regular" methods on the class, in addition to the operations that you want to reference from the process code.
+Note that the module can also hold other functions, in addition to the operations that you want to reference from the process code.
 
 ### Importing Custom Operations
 
@@ -768,8 +758,8 @@ We define the `<operations>` tag inside `<process>`.
 
 **Line 5: Operation reference**
 We then list each operation we want to import.
-The `<operation>` tag has three attributes:
-`name`: The name of the JavaScript method that implements the operation.
+The `<operation>` tag has two attributes:
+`name`: The name of the operation, and of the exported function that implements it (or the module's default export).
 `href`: The relative path to JavaScript file.
 In the above example the JavaScript file would reside in the same directory as the process code.
 Note that all custom operations are not required to reside in the same JavaScript file; you can spread them across multiple files and then simply point to each file.
@@ -932,12 +922,12 @@ You can then call the exported JavaScript methods as if they were steps defined 
 </process>
 ```
 
-**Line 1: Script Import**
+**Line 2: Script Import**
 Import the script file.
 In this example, the script file 'myModules.js' would reside in the same folder as process code.
 
 **Line 5, 7 and 11**
-Call the exported methods as you would normally call a step defined in the process XML.
+Call the exported methods as you would normally call a step defined in the process XML. A trigger can run one too: `<trigger view="v1" component="ok" event="Select" step="greet"/>`.
 
 Note that JavaScript methods may also return a Promise.
 In these cases, process execution resumes only after the Promise has settled.
@@ -983,7 +973,7 @@ The process element is the root element for all process documents (process marku
 
 #### Usage
 
-This element has no required attributes, but the name attribute is highly recommended. The name must be unique as it is used as an identifier and two processes with the same name can't be active at the same time. If not set it will default to a generated value. The version attribute defines which *process* markup language version is used and defaults to "1.0". Like with the [View](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) there are author and description attributes, in this case used only for internal purposes.
+This element has no required attributes, but the name attribute is highly recommended. The name must be unique as it is used as an identifier and two processes with the same name can't be active at the same time. If not set it will default to a generated value. Like with the [View](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) there are author and description attributes, in this case used only for internal purposes.
 
 ### Attributes
 
@@ -995,7 +985,6 @@ This element has no required attributes, but the name attribute is highly recomm
 | `description` | string | Any string value |  | Document description |
 | `name` | string | Any string value |  | The name of your process document |
 | `step` | string | Any string value | start | What step to run immediately after load. Defaults to "start". |
-| `version` | enumeration | 1.0 |  | Document version (personal use) |
 
 It's also possible to write the process code in [JavaScript](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/javascript), instead of XML markup.
 
@@ -1022,14 +1011,15 @@ Steps are an important part of [XIOS/3 Application Development](https://robinsba
 | Attribute | Type | Values | Description |
 |---|---|---|---|
 | `id` | string | Any string value | A step unique identifier |
-| `name` | string | Any string value | An optional name which can act as a description for the step |
 
 #### Optional Attributes
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `error` | string | Any string value | Id of step to call when error occurs while processing current step |
+| `name` | string | Any string value | An optional name which can act as a description for the step |
+| `error` | string | Any string value | Id of step to run instead when an operation in the current step fails. Without it, a failed operation is logged and the step goes on; error="" ignores failures |
 | `success` | string | Any string value | Id of step to call when current step is completed successfully |
+| `goto` | string | Any string value | Id of step to run after the current step |
 
 **Step Syntax**
 
@@ -1044,7 +1034,7 @@ Steps are an important part of [XIOS/3 Application Development](https://robinsba
 ```xml
 <process name="applicationName" description="Logic for applicationName" author="XIOS/3">
   <step id="start" name="Initiate application">
-    <alias name="fileName" value="home://Examples/view1.xml" model="global"/>
+    <alias name="fileName" value="home://Examples/view1.xml" model="value"/>
     <operation name="call" value="config"/>
   </step>
 
@@ -1072,7 +1062,7 @@ Our automatic start step element should have the id value start. When opening pr
 
 #### Line 3
 
-This line contains the declaration of an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) element. In this form it works like a string variable.
+This line contains the declaration of an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) element. With `model="value"` it works like a string variable.
 
 #### Line 4
 
@@ -1080,7 +1070,7 @@ Here is a [call](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/x
 
 #### Line 7
 
-This step is only triggered by the call from line 4. If it encounters an error it will call step `configError`, or alternatively if it works fine step `configSuccess` will be called.
+This step is only triggered by the call from line 4. If an operation in it fails it will call step `configError` instead, otherwise step `configSuccess` will be called when it has finished. In `configError`, `!` is an `error` document describing the failure; `configSuccess` gets no `!`, so keep what it needs in an alias.
 
 #### Line 8
 
@@ -1132,6 +1122,8 @@ Events can be made by the user in the form of [component events](https://robinsb
 | `component` | string | Any string value | Name of component making event |
 | `communicator` | string | Any string value | Name of communicator |
 | `view` | string | Any string value | Name of view document where the event is originating from |
+
+Without `component`, the trigger listens to the view's own events and keys. A `param` child sets an alias when the trigger fires: `<param name="label" value="{!}"/>` sets `$label` to the value of the component that fired.
 
 ### Available Events
 
@@ -1194,11 +1186,11 @@ The first expression only points to a component named *appComponent* which is lo
 
 #### Introductory Example
 
-Assume we have XIOS/3 application, *MyApp*, with a user interface consisting of an input field, *input1*, and a button, *button1*. When a user clicks the button we want to find out what is entered into *input1*. To do so, we need to get a reference to the XML data document and XPath that *input1* is bound to, which would be written as `#MyApp#input1`.
+Assume we have XIOS/3 application with a view, *MyApp*, consisting of an input field, *input1*, and a button, *button1*. When a user clicks the button we want to find out what is entered into *input1*. To do so, we need to get a reference to the XML data document and XPath that *input1* is bound to, which would be written as `#MyApp#input1`.
 
 If we need to get the actual (serialized) value, we would write `{#MyApp#input1}`, as this would go to the document, use any associated XPath in the expression and try to convert the resulting XML node into text. The curly brackets will tell the XIOS/3 Expression Engine that we are not interested in getting a reference to the Object but instead the actual Value of that Object.
 
-If the only access we would like to have is to the application object, we could have written: `#MyApp`
+If the only access we would like to have is to the view, we could have written: `#MyApp`. `#name` alone is always a view or an in-memory document, never a component.
 
 #### Using XPath on Expressions
 
@@ -1279,7 +1271,7 @@ Among the instructions in the process language, only a few support data models. 
 
 ```xml
 <operation name="bind" value="#BSC#perfList">
-  <component application="BSC" name="meeters" model="clone"/>
+  <component view="BSC" name="meeters" model="clone"/>
 </operation>
 
 <operation name="debug" value="{#System#DocGrid#@href}">alert</operation>
@@ -1293,7 +1285,7 @@ Among the instructions in the process language, only a few support data models. 
 </operation>
 ```
 
-The above example shows the four ways where model can be applied. Please note that the debug operation requires the alert to be specified as a child text node. This is because the name and value attributes are the only allowed attributes on operations.
+The above example shows the four ways where model can be applied. Please note that the debug operation takes alert as its body text, not as an attribute.
 
 All the models are explained in the following table.
 
@@ -1302,7 +1294,7 @@ All the models are explained in the following table.
 | Default | If model is not specified, the default model is used. If the expression belongs to an object, the object may have its data document narrowed by an xpath expression, set when the object first got populated with data. Referring to that object will therefore yield the same data as the object can see and not necessarily the complete data document. In addition, if the object employs a selection model, the data will be further narrowed by the selection and only return what is selected. If a node in a tree component is selected, referring to, for instance `#BSC#bscTree`, it will then yield the selected node and not the complete data document in the tree. |
 | Data | Use this model if you only are after the expressions XML document and not the objects xpath and selections models. If used together with `#BSC#bscTree`, it will yield the complete XML document from the root. However, the tree may have the document narrowed by an xpath, so it may be a larger document than shown in the tree. |
 | Clone | This is the most complex model. The data state of the object pointed to by the incoming expression is cloned into the receiving component. This model may therefore only be used together with the bind operation. The data document, the objects xpath and the objects selection model is cloned into the receiving component. It can for instance be used to keep two tree components show and select the same nodes whenever one of the trees is selected. Cloning does not enforce any binding upon the objects, the cloning is only performed while data is populated. To make the trees reflect each others, additional triggers and steps are required. It is not done automatically through the clone model. |
-| Bind | Works as Clone, but automatically keeps the object's selection model the same (not implemented yet). |
+| Bind | Not implemented. To make a component follow another component's selection, bind it with model="selection". |
 | Value | This model may only be used on the alias element and makes is possible to store a string value and use the alias as an variable. |
 
 Working with data models in XIOS/3 is a very powerful tool and can together with expressions handle almost any situation with data interconnectivity between components that can be done with XML. The most important aspect of working with XIOS/3 Expressions is to know what the objects that you refer to in the expressions are populated with and their narrowing of data with the xpath in the select attribute of populate data. The last example show how to dynamically build a reference string to an application object.
@@ -1322,21 +1314,19 @@ Working with data models in XIOS/3 is a very powerful tool and can together with
 
 ## Calling Methods
 
-The Expression language also supports the usage of methods which can be applied on the data.
+Components have methods. Call them with the [callMethod](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/callmethod) operation, which can keep what the method returns in an alias:
 
-- `{#view1#component1.getvalue()}`
+**Calling a method on a textarea**
 
-Here we apply the getValue method on a component called *component1* which is located in the view1. We also use curly brackets to convert the value in to a string.
+```xml
+<operation name="callMethod" value="#view1#notes">
+  <method name="getSelectionValue" alias="marked"/>
+</operation>
+```
 
-Since most objects also has got methods, which often return data that sometimes may be useful to incorporate to the dynamic building of expression or for making actions happen, the following syntax may be employed:
+To read a component's value in an expression, no method is needed: `{#view1#component1}`. To change a component, use the [action](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/action) operation, for example `action="clear"`.
 
-- `#app.maximize()`
-- `#app#comp.clear()`
-- `#app#{#app#comp.getName()}`
-
-In the above example, a recursive expression is used to dynamically fetch the name of a component and insert it into the main expression with the help of the `getName()` method call.
-
-Method calls may not be combined with xpath expression evaluation.
+A method call written in an expression, such as `{#view1#notes.getSelectionValue()}` or `#app#comp.clear()`, is a legacy form. It only works where the application has the jsexpr permission; otherwise it gives an empty value.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions/calling-methods>*
 
@@ -1350,8 +1340,8 @@ All events in processes stem from triggers, the following table shows how to use
 
 | Event Trigger | Explanation |
 |---|---|
-| `<trigger application="System" component="ProcGrid" event="Select" step="12"/>` | Adds a trigger to the ProcGrid component in the System application. If an event occurs, process step 12 will have an incoming trigger corresponding to the ProcGrid component and its selection model. |
-| `<trigger application="Sale2023" event="Close" step="8"/>` | Here the trigger is connected directly to an application and it listens to the close event. The trigger will be the application and the XML document representing the application. |
+| `<trigger view="System" component="ProcGrid" event="Select" step="12"/>` | Adds a trigger to the ProcGrid component in the System view. If an event occurs, process step 12 will have an incoming trigger corresponding to the ProcGrid component and its selection model. |
+| `<trigger view="Sale2023" event="Close" step="8"/>` | Here the trigger has no component, so it listens to the view itself, for its close event. The trigger will be the view. |
 | `<trigger communicator="xios" event="Login" step="3"/>` | This trigger listens directly to the communication channel xios. The trigger will consist of the document containing settings for the channel. |
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions/event-propagation>*
@@ -1365,8 +1355,8 @@ The following table shows the basic syntax that may be used with the XIOS/3 expr
 | Expression | Explanation |
 |---|---|
 | `!` | Retrieves the data from an emitting object. Emitting objects can be components, applications, channels or documents. The result from a trigger is mostly an XML document and a selection model. |
-| `#application#component` | Accesses the data document, base xpath expression for the component and its selection model. The default action is that the data selected in the component is returned by the expression. |
-| `$name` | Retrieves data from an alias, where name is the name of the alias. Aliases can be either events or strings. If no alias is found, it will fetch the URL parameter. |
+| `#view#component` | Accesses the data document, base xpath expression for the component and its selection model. `#name` alone is a view or an in-memory document, never a component. The default action is that the data selected in the component is returned by the expression. |
+| `$name` | Retrieves data from an alias, where name is the name of the alias. Aliases can be either events or strings. If no alias is found, it still falls back to the URL parameter of that name, but this is deprecated and logged: read `host://.url#/url/param[@key='name']` instead. |
 | `#xpath` `#/xpath` | Allows the use of xpath inside expressions. If started with a / it performs the xpath expression at from the root element of the XML document. If no starting / is provided, the xpath expression will be performed relative to the current selection on the XML document. |
 | `channel://URI` | XIOS/3 communication channels with their URI may be used to access channel resources. |
 | URL | Any valid URL can be used as an expression to access documents and resources over the Internet. |
@@ -1384,13 +1374,12 @@ As can be seen in the above table, XIOS/3 Expressions offer great versatility. I
 | `{#System#ProcGrid#@href}` | The ProcGrid component in the system application is asked for its data document and selection model. Using the first found selection as the context, the xpath expression @href is applied. The above operation yields a string value (the href), which is used as the data document for the operation. |
 | `{#System#ProcGrid}#@href` | This is an incorrect expression, but it will work in this context. The ProcGrid will become the current context and then will the xpath expression be applied. It will not work with chained expressions and it is slower than the above example. |
 | `{!}` | If the incoming trigger is, for instance, set to `#System#ProcGrid#@href`, the value of the href is resolved and replaced by the expression. Triggers caused by component events are resolved in the same manner, and if the component points to an href, like for instance the icon component, it will have the same effect as the first case. |
-| `$session` | Retrieves data from the URL parameters session, entered when XIOS/3 started. |
-| `main://catalog` | Request catalog from the main database, which will yield an XML document containing the catalog. |
-| `main://invoice/2024-01` | Retrieves the 2024-01 document in the invoice container on the main database. |
-| `main://{$container#@id}` | Retrieves the directory as an XML document for the database container pointed to by the `$container` alias. Please note that the `id` attribute is retrieved from the node that the container alias points to. |
-| `main://{$container#@id}/{#DE#listView#document}` | As the previous example, an alias is used to point out the container and a second expression is then used to point of the object name to retrieve from the container. The expression `#DE#listView#document` retrieves the current selection in the `listView` component and uses the current selection as a context node to retrieve the child element document, which contains the object name. After all expressions have been resolved, the string will correspond to a URL, which is used by the value attribute of the operation and loaded. |
+| `host://.url#/url/param[@key='session']` | Retrieves the URL parameter session, given when XIOS/3 started. |
+| `home://catalog/` | Lists the catalog folder on the home drive, which will yield an XML document (db:result) of its contents. |
+| `home://invoice/2024-01.xml` | Retrieves the 2024-01.xml document in the invoice folder on the home drive. |
+| `home://invoice/{#v1#list#@name}` | The `{...}` is filled first with the name of the row selected in the list, so the string becomes the address of that document, which is used by the value attribute of the operation and loaded. |
 
-Events traveling through XIOS/3 may get transformed on their way. It is therefore important to learn which process operations that alter the event as it gets propagated. The operations; `decision`, `firstSibling`, `lastSibling`, `precedingSibling` and `followingSibling` changes the trigger for its called steps to be the expression found in its value. The selection model may also be altered by the operation. If the operation startProcess has a child element called trigger with a value attribute, it may also alter the trigger for the new started process.
+Events traveling through XIOS/3 may get transformed on their way. It is therefore important to learn which process operations that alter the event as it gets propagated. The operations `decision` (and its shorthand [`if`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/if)) change the trigger for their branches and called steps to be the expression found in their value, and `foreach` sets it to the current node in each round. A step run by `success` or `goto` gets no trigger.
 
 ### More Example Expressions
 
@@ -1444,15 +1433,27 @@ The examples above show the use of three different functions; `count()`, `local-
 
 ## Maths
 
-Expressions may also be used in mathematical contexts if they start with a `=` character:
+Inside `{...}` an expression can use the XPath operators:
 
-- `=34 + 12`
-- `={$alias} - 23`
-- `={#myApp#comp#@value} * {#myApp#comp2#@count} / 2`
+- `{$alias - 23}`
+- `{#myApp#comp#@value * #myApp#comp2#@count div 2}`
+- `{count($doc#/items/item) > 0 and $status != 'busy'}`
+- `{$count = 1 or $all != ''}`
 
-Operators available are: *, /, +, -, (, ), **, %
+The operators, from the lowest precedence to the highest, are: or; and; = and !=; < <= > >=; + and -; * div mod; and - before an operand. Parentheses group. In an attribute, where < must be written &lt;, you can write eq ne lt le gt ge instead of = != < <= > >=. An operator needs whitespace on each side; without it, as in `{$a-b}` or `{/items/*}`, the text is read as before. Operators inside quotes, ( ) and [ ] belong to the function call, string or XPath predicate they are in.
 
-Mathematical Expressions may also as seen in the above example contain recursive calls to other Expressions. The recursively called expressions may in turn use functions, XPath or any other feature of the Expression language.
+Each operand is a XIOS value: an alias, a component reference, a document reference such as `$doc#/items/@count`, or a XIOS function. It may also be a string in single or double quotes, a number, true() or false(), or a nested `{...}`. Braces inside a string are evaluated, so `'{$name}'` is the value of the alias. An XPath function or a context path, such as `number(...)`, `@a` or `.`, is an error: XPath goes outside the braces.
+
+An operand's value is its text. Arithmetic turns both sides into numbers, where text that isn't a number gives NaN, and div divides. = and != compare as booleans when a side is a boolean, as numbers when a side is a number, and otherwise as text: `{$n = 5}` compares numbers and `{$a = $b}` compares text. < <= > >= always compare numbers. For and and or, text is true when it isn't empty, so "0" is true, and a number when it isn't 0. A comparison gives true() or false(), and only evaluates the right side of and and or when it needs it.
+
+Where XIOS differs from XPath 1.0:
+
+- An operand that gives the text true() or false(), as is-open() and file-exists() do, counts as that boolean.
+- eq ne lt le gt ge, from XPath 2.0, work like = != < <= > >=.
+- Fractions are rounded to 15 significant digits, so `{0.1 + 0.2}` gives 0.3.
+- An operand is a single value, never a set of nodes, so a path is compared by its text.
+
+Expressions that start with a `=` character, such as `={$alias} ** 2`, hand the rest to JavaScript. This is a legacy form: it only works where the application has the jsexpr permission, and gives an empty value otherwise. Use the operators above instead, for example `{$alias * $alias}`.
 
 ### Examples
 
@@ -1469,21 +1470,21 @@ The second example shows rounding of a decimal number, e.g., rounded amount with
 <alias name="unitPrice" value="4.25"/>
 <alias name="sum" value="30"/>
 <alias name="counted" value="5"/>
-<alias name="power" value="3"/>
-<alias name="identitiesStart" value="={$pageOffset} + 1"/>
-<alias name="identitiesEnd" value="={$pageOffset} + {$pageCount}"/>
-<alias name="counted" value="={$counted} - 1"/>
-<alias name="totalPrice" value="={$quantity} * {$unitPrice}"/>
-<alias name="exponentiation" value="={$counted} ** {$power}"/>
-<alias name="average" value="={{$sum} / {$counted}}"/>
-<alias name="modulus" value="={{$sum} % {$counted}}"/> 
+<alias name="identitiesStart" value="{$pageOffset + 1}"/>
+<alias name="identitiesEnd" value="{$pageOffset + $pageCount}"/>
+<alias name="counted" value="{$counted - 1}"/>
+<alias name="totalPrice" value="{$quantity * $unitPrice}"/>
+<alias name="cube" value="{$counted * $counted * $counted}"/>
+<alias name="average" value="{$sum div $counted}"/>
+<alias name="modulus" value="{$sum mod $counted}"/> 
 ```
 
 **Rounding decimal numbers to two digits.** *(tested, fragment)*
 
 ```xml
-<alias name="decimals" value="={5555 / 3}"/>
-<alias name="rounded2decimals" value="{substring({={{$decimals} + 0.005}}, 'endString:.', 'endOffset:3')}"/> 
+<alias name="decimals" value="{5555 div 3}"/>
+<alias name="roundedUp" value="{$decimals + 0.005}"/>
+<alias name="rounded2decimals" value="{substring($roundedUp, 'endString:.', 'endOffset:3')}"/> 
 ```
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions/maths>*
@@ -1506,7 +1507,7 @@ From the sections above you have learned that XIOS/3 expressions can be used in 
 </operation>
 ```
 
-The above example shows the trigger expressions, which gets evaluated by default through the value attribute and the use of component expressions to fetch atomic data from components. Brackets expressions cannot be nested inside another bracket expression. However, multiple bracket expressions may appear sequentially within the same attribute value.
+The above example shows the trigger expressions, which gets evaluated by default through the value attribute and the use of component expressions to fetch atomic data from components. Multiple bracket expressions may appear sequentially within the same attribute value. Keep them flat: nest one inside another only where a text function needs it (see Recursive Expressions).
 
 XIOS/3 only communicates with two types of data; **Xbind** events and string values. All expressions will always result in one of the two. Xbind events in turn consists of an object, a base, and a selection model.
 
@@ -1516,11 +1517,9 @@ XIOS/3 only communicates with two types of data; **Xbind** events and string val
 
 ## Recursive Expressions
 
-Expressions may also be recursive, for example `#{InnerExpression}#Comp`, will first evaluate InnerExpression and then the outer expression. Recursion is endless and hence the following expression is also valid:
+A reference may hold a `{...}`, for example `#{$viewName}#input1`: the braces are evaluated first, and their text becomes part of the outer reference.
 
-- `#app{nr{contex.xml#/apps/*[last()]/@id}}#input1`
-
-Recursive expressions work with the braces as with parenthesis in mathematics, the inner braces are evaluated first to become in data to the outer expressions.
+Keep nesting small. Most functions take a bare reference: `{count($doc#/items/item)}`. Only the text functions, such as `upcase` and `contains`, need a reference in its own braces: `{upcase({$row#@title})}`. For anything deeper, set an alias first and use it.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions/recursive-expressions>*
 
@@ -1561,7 +1560,7 @@ This is the syntax on how to use a trigger:
 
 - `!#@name`
 
-With triggers (context data) we use the exclamation mark `!` to obtain the data referenced by the trigger (originating from the emitting event that made the process step called). When no event has called the step or no context exists (like with the `foreach` process operation), the trigger will not contain anything. It is still safe to use, it will however not yield anything.
+With triggers (context data) we use the exclamation mark `!` to obtain the data referenced by the trigger (originating from the emitting event that made the process step called). When no event has called the step (like a step run by `success` or `goto`), the trigger will not contain anything. Inside `foreach` it is the current node.
 
 - Example: Pictures
 
@@ -1571,11 +1570,11 @@ With triggers (context data) we use the exclamation mark `!` to obtain the data 
 
 All the expressions below require that the *process step* they are used within was called by a trigger event, caused by the `<trigger view="" component="" event="" step=""/>`, this will make the `!` trigger associated with an **UI** component object. The possible expressions depend on if the UI component is *bound* to any data using the `bind` process operation and in the case of parameters or methods, which functionality the particular UI component has chosen to make publicly available.
 
-> **Note:** It is recommended to primarily see the trigger as a reference to an object that is an XML document and use it to apply XPath expressions on or bind to other objects. Calling methods on the object or accessing parameters should be avoided as much as possible.
+> **Note:** See the trigger as a reference to an object that is an XML document and use it to apply XPath expressions on or bind to other objects. Method calls and properties in an expression, such as `!.clear()`, are a legacy form: use the [callMethod](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/callmethod) or [action](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/action) operation instead.
 
 - `!`
-- `!.clear()`
-- `!.id`
+- `{!}` (the value of the component that fired)
+- `{selection(!)}` (the XPath of its selected node)
 - `!#@href`
 - `!#/config/include`
 
@@ -1590,7 +1589,7 @@ Trigger expressions evaluates like all other expression to either a reference to
 As mentioned earlier in this chapter, the first part of an Expression can be presented in the form of a variable or in the form of a trigger. It might look like this:
 
 - `#view1#component#XPath-Expression`
-- `Alias#XPath-Expression`
+- `$alias#XPath-Expression`
 
 - `#help#grid#@name`
 - `$treeData#@name`
@@ -1624,7 +1623,7 @@ Xbinds provides a standardized way for XML based applications to communicate, st
 
 Some example Xbind expression might serve to illustrate the benefits.
 
-The following Xbind expression makes a reference to an XML document, `article.xml`, in its entirety, without making use of the "filter"� mechanisms of XPath. Furthermore, no specific part of `article.xml` is selected. This Xbind could be bound to an object and thereby specifying the object's data and state. For example, if this Xbind expression was bound to a tree component, that tree would display the entire `article.xml` document in a tree with no selections made.
+The following Xbind expression makes a reference to an XML document, `article.xml`, in its entirety, without making use of the "filter" mechanisms of XPath. Furthermore, no specific part of `article.xml` is selected. This Xbind could be bound to an object and thereby specifying the object's data and state. For example, if this Xbind expression was bound to a tree component, that tree would display the entire `article.xml` document in a tree with no selections made.
 
 - Object = `article.xml`
 - Base = `/`

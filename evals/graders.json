@@ -539,6 +539,84 @@
       "flags": "i",
       "target": "last_message",
       "match": "not_contains"
+    },
+    "Waits for the callback (condition variable / waitForRsp) before using the result": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:condition_variable|waitForRsp|wait\\())",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-1",
+        "n": 2
+      }
+    },
+    "createObject with key/values temp=21 and unit=C": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:createObject))(?=[\\s\\S]*?(?:temp))(?=[\\s\\S]*?(?:unit))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-1",
+        "n": 4
+      }
+    },
+    "Calls terminate() at the end": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:terminate\\(\\)))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-1",
+        "n": 6
+      }
+    },
+    "Points to the GitHub release (SDK_iOS_Swift) for download": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:SDK_iOS_Swift))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-2",
+        "n": 3
+      }
+    },
+    "Points to the Xcode docs at cloudbackend.com/docs/swift": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:cloudbackend\\.com/docs/swift))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-2",
+        "n": 4
+      }
+    },
+    "Mentions terminate() to end the session": {
+      "source": "backtest",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:terminate))",
+      "flags": "im",
+      "target": "last_message",
+      "match": "contains",
+      "backtest": {
+        "runs": 6,
+        "pass": 3,
+        "case": "cloudbackend-sdk-2",
+        "n": 5
+      }
     }
   },
   "file_exists": {
@@ -661,6 +739,8 @@
     "Names no colour in the view (views/gallery.xml) apart from the icon colours of iconlist items, which the kit allows: components read the theme's tokens": {
       "source": "file",
       "path": "views/gallery.xml"
-    }
+    },
+    "CloudBackend.login(username, password:, tenant:, delegate:) form": "last_message",
+    "Wait for the delegate callback before using the account": "last_message"
   }
 }

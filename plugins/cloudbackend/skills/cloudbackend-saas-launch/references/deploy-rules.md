@@ -21,6 +21,9 @@ rules for pushing files by hand. Routes and their order: `build-phases.md` (W0).
 The session lives in a file only the user can read and is never in a tool result; a 401 deletes it, and
 `tenant_signin` starts a new one.
 
+**A new app gets a console Project**, where Test starts: `create_project` (ask first), then `project` on
+`upload_project` and `deploy` (`console-projects.md`, section 7).
+
 Where the sign-in page opens, and never over SSH: `build-phases.md`, W0. Test, Live and a domain are console
 steps on every route.
 
@@ -42,11 +45,11 @@ steps on every route.
 - **A share's description holds 255 characters**; the tenant drops the rest silently (measured 2026-11-30).
   `deploy` shortens the manifest's `<description>` to fit (`share_note`); a cut share is read by its folder
   (`description_cut`): no repair.
-- **The pipeline record.** One per project: `tenant://Settings/Pipelines/<project>/<project>_pipeline`. A
-  record elsewhere is not listed on the Deployments page though the share works. The console's boards save
+- **The pipeline record.** A Project's is `p<id>://Deployments/pipeline.xml`; an app without one has
+  `tenant://Settings/Pipelines/<name>/<name>_pipeline` and no Project card. The console's boards save
   their cached copy whenever they draw: close them before a deploy, which edits only its own card.
-  Test and Live stay console steps; each **Test as** freezes a copy (in a project,
-  `p<project id>://Deployments/Code/<version>_<YYYYMMDDHHMMSS>`) and gives it a new address.
+  Test and Live stay console steps; each **Test as** freezes a copy
+  (`p<id>://Deployments/Code/<version>_<YYYYMMDDHHMMSS>`) at a new address.
 - **A deployed container is public.** Everything in it is readable at the address before the login
   screen; `references/project-layout.md` says what may be there.
 - **The gate can drop.** The login gate is the `<login>` stamp in the served manifest (the 2026-11 board keeps no

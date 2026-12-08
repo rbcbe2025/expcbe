@@ -1,58 +1,67 @@
 # CloudBackend PaaS — the operations console
 
-What an administrator sees and does in the CloudBackend PaaS console: identities, groups, datatypes, the database explorer, clients, deployments, statistics. Top-level pages only; the step-by-step pages for users and roles, price plans, the CRM, datatypes and operations are in their own reference files.
+What an administrator sees and does in the CloudBackend PaaS console: identities, groups, datatypes, the database explorer, clients, deployments, statistics. Top-level pages only; the step-by-step pages for users and roles, the CRM, datatypes and operations are in their own reference files.
 
-17 topics from the published CloudBackend documentation, generated on 2026-11-27. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+17 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
 - [CloudBackend Operations Platform](#cloudbackend-operations-platform)
 - [Account](#account)
+- [Build with Claude](#build-with-claude)
 - [CLI](#cli)
 - [Clients](#clients)
 - [CRM](#crm)
 - [Database Explorer](#database-explorer)
 - [Datatypes](#datatypes)
 - [Deployments](#deployments)
-- [Documentation](#documentation)
 - [Home](#home)
 - [Identities](#identities)
-- [Price plans](#price-plans)
 - [Projects](#projects)
 - [Proxy](#proxy)
 - [Statistics](#statistics)
 - [Support](#support)
+- [Tenant](#tenant)
 - [Webhooks](#webhooks)
 
 ## CloudBackend Operations Platform
 
-Introduction to the left side black menu in the graphical user interface of the CloudBackend Singularity Database.
+This chapter walks through CloudBackend PaaS, the web interface where you run your tenant on the CloudBackend Singularity Database. It follows the black menu on the left, one section per menu item.
 
-There are also examples of how to use the UI, and some comparisons on how to do the equivalent via the CLI vs. in a programs process code with links to the corresponding documentation.
+There are also examples of how to use the interface, and some comparisons on how to do the equivalent via the CLI vs. in a program's process code, with links to the corresponding documentation.
 
+The menu on the left is split into groups. Some items show only to those with the rights for them: `Tenant` and `Statistics` are for the tenant's `Owner` and `Administrator`. The arrow at the top of the menu folds it in and out. The picture under [Home](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/home) shows the whole menu.
 
 - [Home](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/home) - your landing page
-- [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account) information
+- [Tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/tenant) - the tenant's landing page
+- [Support](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/cloudbackend-support) - support tickets you raise to CloudBackend
 
 - [Projects](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects) creation and configuration
 - [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) management
 - [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes) classification
-- [Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer) Explorer
+- [Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer) - the Database Explorer
 - [Proxy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/proxy) configuration
 - [Webhooks](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/webhooks) definition
 
 - [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities) management
-- [Feedback Support](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support) ticketing system
+- [Service Helpdesk](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support) - support tickets from your end-users
 - [Statistics](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/statistics) overview
-- [Clients](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/clients) terminals
+- [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm) - automated e-mails to your users
+- [Clients](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/clients) - the clients used for statistics
 - [CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/cli) - Command Line Interface
 
-- [Documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/documentation) manuals and references
+- **Documentation** - manuals and references
+
+At the bottom of the menu, the profile button shows your name and your role. Click it for `Notifications`, `Account` and `Log out`.
 
 #### More
 
 
-Please note that additional documentation about the SDKs, CLI and more can be found in the documentation toolbar drop down menu here in the upper right.
+Additional documentation about the SDK Web UI, the CLI and more is in other books. Open **Documentation** in the left menu and pick a book in the drop-down menu at the top right of that section.
+
+#### Search
+
+Type a question or a few words in `Ask or search the docs...` at the top of Documentation, such as `how do I make my app live`. The results come as you type, from every book, best first, each with the sentence that answers it. A misspelt word is corrected, and the words people use for a thing find the page that uses another, so `go live` finds Deployments. Click a result, or press Enter to open the first one; Escape clears the search.
 
 
 
@@ -62,39 +71,44 @@ Please note that additional documentation about the SDKs, CLI and more can be fo
 
 ## Account
 
-Displays information about the currently logged in identity of the tenant. This includes information like last login, number of logins, the registered name, e-mail, and active tenant for the account.
+The Account section shows the identity you are logged in with. Open it from `Account` in the menu of the profile button at the bottom of the left menu.
 
 
-The Database block shows space used and fullness for each database.
+The strip at the top shows when you last signed in, from which client, and how many times you have signed in. Below it are these cards:
 
-Please note the URL for **WebDAV**, which is a unique link for every account to be used on a local computer to mount the CloudBackend database as a local hard drive. More information is available under the section [Database Explorer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer) in this documentation.
+- **Profile** - your `Username`, `E-mail` and `Tenant name`. `Your data` has the `Download` button (see User Information below). `Cookies` shows whether analytics cookies are on, with a link to the `Cookie policy`.
+- **Security** - `Multifactor authentication` with `Turn on` or `Turn off`, `Password` with `Change Password`, and `Email Preferences` with `Manage`, which sets which mailing groups reach your e-mail address.
+- **Databases** - a tile per database you have access to, with its free space (see Databases and Roles below).
+- **Danger zone** - `Delete Me` removes your access to this tenant; you get an e-mail with a link to finish it. The tenant's `Owner` also sees `Delete Tenant`, which permanently removes both databases, all identities, projects and deployments. This cannot be undone.
 
-With the account page you can also find the important link to use as a customized login for the tenant identities (located at the bottom of the page). This is a required link to be used by any identity that needs to login to the database.
+The column on the right holds `Plan`, `Your assigned roles`, `Tenant access` and `Legal`, where `EULA` shows the CloudBackend Tenant License Agreement.
+
+`Tenant access` holds the important link to use as a customized login for the tenant identities. This is a required link to be used by any identity that needs to login to the database. `Copy` copies it.
 
 > **Note:** Identities without any assigned role are not allowed to login to the database, this is because the database assumes them to be end-users of a SaaS application built on top of CloudBackend, which naturally should not have any access to the underlying database.
 
 ### User Information
 
-You can view your information by pressing the **My Information** button located in the toolbar.
+To see all the information that is stored about you, press `Download` next to `Your data` in the Profile card. This opens the `User Information` window.
 
 
-This will open a new window with a list containing all the information that is stored about you. This includes, but is not limited to, your name, username, ids, e-mail, country, gender, time of creation and billing information.
+The window lists all the information that is stored about you. This includes, but is not limited to, your name, username, ids, e-mail, country, gender, time of creation and billing information. `Download information` saves a copy.
 
 ### Databases and Roles
 
-Through the Account section, you can see all databases that you have access to. This includes mounted databases for any sub-group that you are a member of. Sometimes a database will not show up here, it is most likely because of the group it belongs to have not yet been mounted.
+The `Databases` card shows all databases that you have access to: your private `home` database, the shared `tenant` database, and the database of each project you are a member of. Each tile shows the space used and how much is free. Sometimes a database will not show up here, it is most likely because of the group it belongs to have not yet been mounted.
 
-> **Tip:** Select a database to get further information about it to the right, double click on a database to explore it in the Database Explorer section.
+> **Tip:** Select a database to get further information about it under the tiles, double click on a database to explore it in the Database Explorer section.
 
-The roles displayed underneath the available databases, tells you which role privileges you have been assigned. Roles give most commonly access to containers and objects within a database, but some roles also give administrative control over the tenant or a sub-group. Each group has its own roles, including the tenant. It is much more convenient to use roles to assign `ACLs` for a container or object, than giving a single identity the permissions. Learn more about identities and the creation of roles under the [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities) section.
+`Your assigned roles`, in the right-hand column, tells you which role privileges you have been assigned. Roles give most commonly access to containers and objects within a database, but some roles also give administrative control over the tenant or a sub-group. Each group has its own roles, including the tenant. It is much more convenient to use roles to assign `ACLs` for a container or object, than giving a single identity the permissions. Learn more about identities and the creation of roles under the [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities) section.
 
 ### Change Password
 
-Click on the change password button to receive a *Password recovery* e-mail, that allows you to change the password of your account.
+Click `Change Password` in the Security card to receive a *Password recovery* e-mail, that allows you to change the password of your account.
 
-### Upgrade Account
+### Manage plan
 
-With this **early access** release of CloudBackend, the ability to purchase different subscriptions is not available. Everyone have a free account with no upgrades available. This will become available during the next couple of months. Check out the *News* section to see when it becomes available. If urgent for your project and you need more space, then please contact CloudBackend through [Support](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support) section.
+The tenant owner has `Manage plan` in the Plan card. It scrolls to the `Billing` card, which shows the current plan, the next charge, what the plan includes, this month's usage and the billing details. From there the owner can change plan and pay with PayPal or Stripe, edit the billing details, or cancel a paid plan, which stays active until the end of the period paid for. `Invoice History` lists every charge with its VAT and its invoice. Other identities see neither the Plan card nor the Billing card.
 
 ### CLI Commands
 
@@ -132,20 +146,104 @@ For more information see:
 
 #### Next
 
-- [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm)
+- [Projects](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account>*
 
 ---
 
+## Build with Claude
+
+Claude can build XIOS/3 apps for you. Connect it to your tenant with the CloudBackend connector and describe the app you want: Claude finds your projects, writes the views and processes, uploads them and checks them against the XIOS/3 schema. It does not deploy. When the app is ready, you take it to Test and Live yourself, on the project's `Deployments` tab.
+
+> **Note:** The tenant's Owner turns on `Sign in with OAuth` once, under `Config` in [Tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/tenant). Until then nobody in the tenant can sign in to the connector.
+
+### What you need
+
+- **Your tenant's name** - the first part of the address you sign in to.
+- **The connector address** - `https://mcp.cloudbackend.com/mcp/<tenant>`, with your tenant's name at the end. Home's `Build with Claude` card shows yours.
+- **The client ID** - `mcp`. Claude asks for it when it signs you in, and nothing else works in its place.
+
+### Claude Code
+
+In the terminal, the Claude desktop app's Code tab, VS Code or JetBrains. Install the CloudBackend PaaS plugin: it adds the connector and teaches Claude the current XIOS/3 components and operations, with a validator for the XML it writes. The quickest way is to paste this sentence, also on Home's `Build with Claude` card, into Claude Code:
+
+**Paste into Claude Code**
+
+```
+Install the cloudbackend-paas plugin from the Claude Code marketplace CloudBackend/Claude_Plugin, ask me for my tenant name, and help me log in.
+```
+
+Or type these yourself:
+
+**In Claude Code**
+
+```sh
+/plugin marketplace add CloudBackend/Claude_Plugin
+/plugin install cloudbackend-paas@cloudbackend
+```
+
+1. Enter your tenant's name when the plugin asks for it, then restart Claude Code.
+2. Type `/mcp`, choose the CloudBackend server and pick `Authenticate`.
+3. Sign in with your CloudBackend account in the browser window that opens.
+
+To add only the connector, without the plugin, run this in a terminal, with your tenant's name in place of `your-tenant`:
+
+**In a terminal**
+
+```sh
+claude mcp add --transport http --client-id mcp cloudbackend https://mcp.cloudbackend.com/mcp/your-tenant
+```
+
+### Claude app: claude.ai, Claude Desktop and mobile
+
+1. Open `Settings`, then `Connectors`, and choose `Add custom connector`.
+2. Name it `CloudBackend` and enter your connector address, `https://mcp.cloudbackend.com/mcp/<tenant>`.
+3. Open `Advanced settings`, enter `mcp` as the `OAuth Client ID` and leave the secret empty. Then choose `Add`.
+4. Choose `Connect` and sign in with your CloudBackend account.
+
+In a chat, check that CloudBackend is turned on in the tools menu. A connector you add on claude.ai or in Claude Desktop is in the mobile app too. On a Team or Enterprise plan, an Owner adds the connector once, in the organisation's settings; then each member connects it and signs in with their own CloudBackend account.
+
+### Try it
+
+- `List my projects`
+- `Build a Hello World app with XIOS/3 in my home folder`
+- `Add a search field to the contacts list in my Contacts project`
+- `Which of my apps are deployed, and where?`
+
+### What Claude does on its own, and what it asks about
+
+Claude reads projects and uploads to the ones you asked it to change without asking: an upload is part of developing and publishes nothing. Claude asks first before it shares a project with the whole tenant, writes in a project you did not name, deletes files, or writes over a project it did not create.
+
+- **Your own projects** - `home://Applications/`, private to you.
+- **The tenant's** - `tenant://Applications/`, shared with everyone in the tenant.
+- **A project's apps** - its Development folder, shared with the project's members. An archived project can not be used until it is reactivated in [Projects](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects).
+
+### If signing in fails
+
+- **Client not found, or an unknown client** - the client ID must be `mcp`. If you connected once before without it, remove the connector and add it again; in Claude Code, clear the server's sign-in in `/mcp` and authenticate again.
+- **Nothing to sign in to** - the tenant has not turned on `Sign in with OAuth` yet. Ask the tenant's Owner.
+
+#### Next
+
+- [Tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/tenant)
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/build-with-claude>*
+
+---
+
 ## CLI
 
-Most of the functionality available visually is available as text commands in the Command Line Interface (CLI) of CloudBackend.
+Most of the functions available visually are also available as text commands in the Command Line Interface (CLI) of CloudBackend. The CLI section opens a console with the prompt `home://>`. Type `help` for usage.
 
 
-Please reference the separate CLI documentation found below.
+Please see the separate CLI documentation below.
 
 - **[CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/cli/command-line-interface)** — Test and verification tool to make it easy to see what you have stored in the database. Used for debugging while building apps. *(Web UI)*
+
+#### Next
+
+- [Tutorials](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/tutorials)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/cli>*
 
@@ -153,19 +251,22 @@ Please reference the separate CLI documentation found below.
 
 ## Clients
 
-The clients section allows the naming of projects built on top of the CloudBackend SDK. The naming is used to keep track of which client a user has logged in with. Knowing the clients allows gathering of statistics like how many users have logged in using iPhone vs Android, perceived latency, and geographical location of client usage. Projects that have multiple types of web user interfaces may use a unique name for each, i.e. a desktop or mobile web user interface.
+The Clients section lets you name the clients that connect to the database, such as apps built on CloudBackend. The name is used to keep track of which client a user has logged in with. Knowing the clients allows gathering of statistics like how many users have logged in using iPhone vs Android, perceived latency, and geographical location of client usage. Projects that have multiple types of web user interfaces may use a unique name for each, for example a desktop or mobile web user interface.
 
-**In order to supply a client name to the SDK, it must first have been defined here.**
+**A client name must be defined here before an app can use it in its login.**
 
-It is suggested to use client naming to symbolize broader product categories like iPhone, iPad or Android in order to gather useful statistics and user behavior. It is possible, but not recommended to have one client setup for different models of a phone like iPhone 12 and iPhone 13. Having too much granularity makes it harder to compare the uptake of users relative different client, for instance iPhone vs Android, but it also complicates the use of the CRM.
+Click `Create Client` in the toolbar at the top right to add a client. While there are none, the card shows "No clients added yet" with a `Client Wizard...` link that does the same. Select a client to edit its `Name`, `Type` (Mobile, Web, Desktop, Cloud or IoT) and `Description` in the properties panel, and click `Save`. `Delete Client` removes the selected client. The client definitions are stored in `tenant://Settings/Clients`.
 
-> **Tip:** Use a short and concise name like `iPhone`, `Android`, or `Web` to name clients. These names will be sent with all login requests to the database.
 
-The defined clients are used by the automated CRM system, which allows you to send out e-mails to users that have logged in using a specified client or have not logged in using it. If a service built on top of CloudBackend has both a web user interface and mobile apps, a rule can be made in the CRM system that keeps track of that a user has not logged in using iPhone or Android, and if so, sends out an automated e-mail suggesting the user to download the app from the app store and try out the mobile app. Similar, if a user signed up using a mobile app, an e-mail can be automatically sent out that tells the user about an available web user interface.
+We suggest naming clients after broader product categories like iPhone, iPad or Android in order to gather useful statistics and user behavior. It is possible, but not recommended, to have one client for each model of a phone, like iPhone 12 and iPhone 13. Too much detail makes it harder to compare the uptake of users between clients, for instance iPhone vs Android, and it also complicates the use of the CRM.
 
-> **Note:** Do not use clients to keep track of marketing campaigns, partners and affiliates, a separate system exists that allow you to also name those, which means that you can both know which partner, affiliate or marketing campaign a user originated from and the clients they have used.
+> **Tip:** Use a short and clear name like `iPhone`, `Android`, or `Web` to name clients. These names are sent with all login requests to the database.
 
-Please note that the automated CRM and affiliate system is not released yet, but is under development.
+The defined clients are used by the automated CRM system, which lets you send e-mails to users that have logged in using a given client or have not logged in using it. If a service built on top of CloudBackend has both a web user interface and mobile apps, a rule can be made in the CRM system that notices that a user has not logged in using iPhone or Android, and then sends an automated e-mail suggesting that the user downloads the app from the app store and tries the mobile app. Likewise, if a user signed up using a mobile app, an e-mail can be sent automatically that tells the user about an available web user interface.
+
+> **Note:** Do not use clients to keep track of marketing campaigns, partners and affiliates. A separate system exists that lets you name those too, which means that you can know both which partner, affiliate or marketing campaign a user came from and the clients they have used.
+
+The partner and affiliate system is not released yet.
 
 ### CLI Commands
 
@@ -203,7 +304,7 @@ For more information see:
 
 #### Next
 
-- [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes)
+- [CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/cli)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/clients>*
 
@@ -211,49 +312,22 @@ For more information see:
 
 ## CRM
 
-The [CRM tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity) of the Singularity Database is a customer relationship management application. The built-in CRM is designed to simplify and automate the contact with the users of a service or application built on the database.
+CRM sends the e-mails your users get automatically: a welcome when they sign up, a new password when they forget theirs, a code when they log in with two factors. You find it under Operations in the left menu. The tenant's Owner and Administrators always have it, and other members do when they may edit the tenant's CRM.
 
-The CRM allows a tenant to create different mails, such as welcome mails, reminders, and campaigns, that are tied to various rules coming from user interactions, such as users signing up, being inactive or canceling their account. The sub sections below will address the different parts of the CRM, which are accessed through the tabs *Mail*, *Rules*, *Templates*, and *Settings* at the top.
+Next to the title, `Scope` chooses whether you work on the tenant's own mails or on one project's. Then there are four tabs:
 
-### Mail Overview
+- `Rules` say which mail goes out on which event, and to whom.
+- `Mail` is where you write the mails, with a preview beside the editor.
+- `Design` gives every mail the same logo, colours, font and footer. A project's mails take their design from the project instead.
+- `Sending` is the mail server the mails go out through, and who they come from.
 
-The Mail tab is the landing page in the CRM, it is used to give an overview of all current active e-mails in the top grid, alongside e-mail subject, sender e-mail address and dates when these were created and last updated. In the toolbar at the top right there are options for deploying e-mails with its rules. More about the deployment will be under sub-section Deploy Emails. There are also options for creating new mails, as well as deleting and renaming the selected mail, alongside a button to access this help section. More about creating e-mails will be talked about in the Create Email sub-section.
+Saving keeps your changes, but your users only see them once you click `Publish`, which you'll find on every tab. You need a mail server set up before you can publish.
 
-If a mail is selected the lower part of the CRM tab will look something like the image below, with a mail editor to the left and a preview of that mail to the right. The preview will update with any changes to the mail content or when switching its e-mail render/layout template. The preview can also be hidden.
-
-#### Mail Editor
-
-
-The Mail Editor is a regular XML editor that allows for inspecting and editing the XML of a mail. The preview is a render component that renders both the e-mail with extra information from the settings tab. the templates that you generate gets both data from the settings and e-mail. The mail data also includes the subject and sender that you can see in the grid above the editor. This data can be used in the template you create for your layout.
-
-> **Note:** All changes to an e-mail has to be done within the `body` element.
-
-> **Note:** All changes that you save through the editors save button will be saving the e-mail document but note it will not push the changes to production only deploy does that.
-
-### Rules Overview
-
-
-Rules are used for tying together an e-mail with specific user events. The Rules tab of the CRM consists of the main grid, listing the various rules, and to the top right buttons for deployment, creating, deleting and renaming rules, as well as a Help button linking to this section.
-
-When a rule is created, or selected in the grid, the options for editing a rule will appear as in the sub section [Create Rule](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/create-rule). From the menus, left to right, a mail is selected for the rule, followed by which user event that should trigger the mail.
-
-### Templates Overview
-
-
-The Templates tab is used to overview and manage various mail templates, i.e. the way a mail should be styled. This tab consists of a grid showing the available templates and buttons to the top right for creating, uploading, downloading, and deleting templates, as well as a Help button linking to this section.
-
-The template which is selected in the grid will be opened in an below editor view. The templates are written in XSLT but the end user only have to think about the html part of this xslt. For more advanced users more details on completely customizing your e-mail through xsl/xslt will be handled in the section: [Create Template](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/create-template).
-
-### Settings Overview
-
-
-The Settings tab is used for managing custom fields of an e-mail, to give it a personal touch. This includes setting the logo at the top of each mail, adjusting footer/disclaimer texts, social media links, and the customizable information box that (if wanted) will appear after the e-mail body defined in the editor and customize your color scheme for Headers, buttons, links and info blocks. It is also possible to change the current render template.
-
-At the bottom right there is a button for saving any changes. This is needed to update the preview in the Mail tab.
+To set it up step by step, from the mail host to the first published mail, see [Send mail with CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/send-mail).
 
 #### Next
 
-- [Getting started](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/getting-started)
+- [Send mail with CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/send-mail)
 
 
 
@@ -263,24 +337,63 @@ At the bottom right there is a button for saving any changes. This is needed to 
 
 ## Database Explorer
 
-This section allows you to browse the entire database for the `tenant`, but also for the logged in `identity`. The tenant is available under `tenant` and the logged in identity under `home`.
+The Database Explorer lets you browse all the databases you have access to. Open **Database** in the left menu under **BUILD**. The page is called **Database Explorer**.
 
-If a tenant has got groups that are `mounted` they are displayed here with their name. Each `group` also has its own private database and can have restriction on which identities that may be a member of the group. If you have created a group and need to access its database, there is a `CLI` available to mount it and it will then show up in the database explorer. When developing code, you use the process operation `mount` to mount it (please see the SDK Web UI documentation for further information).
+On the left, the **Databases** card shows a tree of your databases and the containers inside them. `home` is the private database of the logged in `identity`, and `tenant` is the database shared by the tenant. Each project also has its own database, which is shown with the project's name (for example `Plantly`). A project is a `group` in the tenant, and can limit which identities may be a member of it.
+
+If you need the database of a group that is not shown, you can `mount` it in the `CLI`, and it will then show up in the Database Explorer. In code, use the process operation `mount` (see the SDK Web UI documentation for more information).
+
 
 > **Tip:** You can restrict access to the contents of shared tenant database by setting ACLs on a container or object, or by creating groups that limit access to specified identities, or by using a combination of ACLs and groups.
 
-Right click on `containers` or `objects` for context menus that allow you to query containers, inspect objects, view the schema of a container (desc). When selecting these operations you are taken into the CLI section where the Database Explorer has written the command for you.
+#### Contents
 
-Select an object or container and select `Properties` in the toolbar to inspect `key/value` meta-data for an object or container, to see `streams` belonging to objects, and to alter the `Access Control List (ACL)` for objects and containers.
+On the right, the **Contents** card shows the containers and files in the container you selected. Double-click a container to open it. The path above the list shows where you are; click a part of it to go back. Type in the **Search Database...** box at the top right of the card to search. At the bottom of the card you see the current path and how much storage the database uses.
 
-You can upload new objects to a container by clicking Upload or New Object in the toolbar. Upload and download to a container can also be done using WebDAV (see below). New containers can also be created. Please note that a container unlike a table in a traditional database, may have sub-containers. Containers may also have ACLs that restrict access to the container for identities.
+When a container is open, a bar above the list shows its schema, for example **Database accepts any objects**. Use **Define Schema** or **Select Schema** there to lock the container to a [datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes).
+
+#### Toolbar
+
+The toolbar is at the top right of the page:
+
+- **New Container**, **New File** and **Upload** show when a container is open. New File has a menu to choose the type of file.
+- **Properties** opens and closes the Properties panel for the selected container or file.
+- **Help** opens this page.
+- The view buttons at the far right switch the Contents list between Grid List, Detailed List, Thumbnails and XML View. Point at a button to see its name.
+
+
+You can upload new files to a container with **Upload**, or create one with **New File**. You can also create new containers. Unlike a table in a traditional database, a container may have sub-containers. Containers may also have ACLs that restrict access to the container for identities.
+
+#### Right-click menus
+
+Right-click a container or a file for more actions. For a container, you can for example choose **Open in CLI...**, **View ACL...**, **View Description...** (the schema of the container), **Query Container...**, **Export as CSV...**, **Publish...**, **Copy**, **Rename** and **Delete**. For a file, you can for example choose **Open**, **Edit**, **Preview**, **Inspect File...**, **View Streams...**, **View Meta-Data...**, **Download** and **Publish...**. The actions defined by the file's datatype are also in this menu.
+
+When you choose one of the CLI actions, the CLI section opens with the command already written for you.
+
+#### Drag and drop
+
+Drag a container or a file onto a container in the tree or in the contents, whichever view mode they are in, to move it there. Drop it on the empty part of the contents to move it into the container that is open. A file can also be dragged into another database. A container cannot be moved to another database yet: copy it there, then delete it here. A container cannot be moved into itself or one of its own containers.
+
+> **Tip:** For a container whose files have a datatype with indexed keys, **Grid List** shows a column for each key, read from the index without opening the files, and sorts by a key when you click its heading. See [Keep a list of plants](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/tutorials/keep-a-list-of-plants).
+
+> **Tip:** In a large database, **Query Container...** is the quickest way to find data: its `query` command takes a condition in the query language, for example `-w "+type:text/xml +name:invoice*"`, that finds objects by their key/values. See [Query Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/cli/command-line-interface/container-commands/query-container) and the [Query Language](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/query-language).
+
+#### Properties
+
+Select a container or file and click **Properties** in the toolbar. The Properties panel opens on the right.
+
+- **Key/Value Pairs** shows the `key/value` meta-data. Add one with **New Key...** or remove the selected one with **Delete**.
+- For a container, **Deleted History (Containers and Files)** lists what was deleted in it. Click the refresh icon to update the list, and **Restore...** to bring an item back.
+- For a file, **Version History** lists the earlier versions, with **Restore...**, and **Streams** lists the `streams` of the file, with **Add...**, **View...**, **Download...** and **Delete**.
+- **Manage Container Access** or **Manage Object Access** is the `Access Control List (ACL)`. Each row has Read, Write, Delete and Edit tick boxes. Use **Add User...**, **Add Group...** and **Add Role...** to add a row, and **Delete** to remove the selected row. The rights of the Owner and Administrator roles cannot be changed here. For a container, the ACL also applies to new objects created inside it; **Cascade to Contents...** applies it to what is already there.
+
 
 
 > **Tip:** Read more of how you setup the database and design its data model in this documentation under *Get to know*, [Concepts](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts) and [Designing the data model](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/designing-the-data-model).
 
 #### Next
 
-- [published](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer/de-published)
+- [Published](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer/published)
 
 
 
@@ -290,23 +403,42 @@ You can upload new objects to a container by clicking Upload or New Object in th
 
 ## Datatypes
 
-Datatypes allow you to customize what indexed key data to automatically extract from objects you store in the database. It also defines an objects displayed icon and default actions for the object like; [`open`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/reference/operations/open), `edit`, `preview`, and how the item may be displayed in some user interface components.
+Datatypes let you choose which indexed key data the database extracts automatically from the objects you store in it. A datatype also sets the icon of an object, its default actions like [`open`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/reference/operations/open), `edit` and `preview`, and how the object may be displayed in some user interface components.
 
-Having `indexed key/values` is key to be able to search for information in a container by just querying the container (instead of having to open every object and peak inside). This both affects performance and the convenience of writing code, thus designing the data model to allow efficient generation of automatically extracted key/values is very important.
+`Indexed key/values` let you search for information in a container by querying the container, instead of opening every object and looking inside. This affects both performance and how easy the code is to write, so design the data model so that the key/values can be extracted efficiently.
 
-> **Note:** Information that should be displayed repeatedly in lists should always be indexed. This allows a single query to a container to provide all information required to populate the list.
+> **Note:** Information that is shown again and again in lists should always be indexed. Then a single query to a container gives all the information needed to fill the list.
 
-The datatypes section lets you visually create a new datatype. You can also upload and download custom datatypes affecting stored objects.
+#### The Datatypes Editor
+
+Open **Datatypes** in the left menu under **BUILD**. The page is called **Datatypes Editor**. **Help** at the top right opens this page. The page has three cards:
+
+- **My datatypes** (top left) shows the datatypes that are active in your tenant. Click **Upload** to add a datatype file from your computer, or **Create** to make a new one. Select a datatype to edit it in the Properties panel. Right-click it for **Download**, **Edit**, **View in CLI...** and **Delete**. Double-click it to show it in the CLI.
+- **System datatypes** (bottom left) is a table of the datatypes built in to the platform, with Name, Mime and Description. Type in the **Filter by name…** box above the table to show only the ones whose name contains that text. Select one to view it, then click **Activate** at the bottom of the Properties panel to activate a copy of it in your tenant.
+- **Library** (right) lists predefined datatypes for common file formats, such as images, audio, movies and office documents. Drag one over to My datatypes to activate it. **Activate All** under the list activates all of them after you confirm, but only activate the ones you need.
+
+
+When you select a datatype, the Properties panel opens on the right. Close it with the **✕** in its top right corner. At the top are **Download** and **Delete**. Below them are these parts:
+
+- **General**: Title, Icon, Mime, Element, Namespace and Description.
+- **Actions**: pick Open, Edit or Preview in **Select action** to set the application used for that action.
+- **Matching**: the file extensions and the secondary mime types that match the datatype, each with **New...** and **Delete**.
+- **Indexing**: the key/value used in search, and the table of keys to extract automatically, with Key, XPath and an **Indexed** tick box, and **New...** and **Delete**.
+
+For a datatype in My datatypes, click **Save** at the bottom of the panel to store your changes. For a system datatype or a Library datatype the fields are read-only, and the button at the bottom is **Activate**.
+
+
+**Create** opens the **Create Datatype** dialog (Datatype Setup). It asks for the same information as the Properties panel: Basics, Actions, Matching and Indexing. Move between the pages with **Next** and **Previous**, and click **Create** to save the datatype. The title may hold letters, digits, spaces and `- _ . ( )`, here and in the Properties panel, and **Next** stays on the first page until it does.
 
 > **Note:** Creating a new Datatype requires write access to `tenant://Settings/Datatypes` which the Administrator role has by default.
 
-The datatype relates to how the database should interpret objects that you store in the database (from binary to XML documents). If you right click on a datatype, you may also edit the datatype document directly as XML for additional configuration.
+The datatype tells the database how to interpret the objects that you store in it (from binary files to XML documents). Right-click a datatype in My datatypes and choose **Edit** to edit the datatype document directly as XML for more settings.
 
 > **Warning:** Try to avoid creating a catch-all datatype for any mime-type, unless you want to override pre-defined datatypes or system datatypes, for example, creating a datatype for "text/xml" without defining any namespace or element will override the built-in system datatype for XML Documents.
 
 > **Tip:** If you have created a new XML language to store XML documents in the database as objects and need information from within the documents to show up in container listings (`db:result`), then use the `index` feature. `Index` allows you to use *XPath* expressions to select information to extract as key/value meta-data from XML documents automatically.
 
-A datatype is also possible to lock to a container and thereby acts as the database schema for a container. A datatype stored here will affect how the database extracts information from objects. Datatypes are automatically loaded for any end-user of the tenant logging in to the database or service built on top of the database.
+A datatype can also be locked to a container, and then acts as the database schema for that container. A datatype stored here affects how the database extracts information from objects. Datatypes are loaded automatically for every end-user of the tenant who logs in to the database or to a service built on top of the database.
 
 #### Automatic key/value indexing
 
@@ -345,11 +477,11 @@ Any information contained in the XML document, either on attributes or as text n
 
 The above is a list of keys that may **not** be used as keys. They are reserved by the system for other purposes. All other names on a key is allowed, as long as the key does not have any spaces in the name. The key names are case sensitive, hence an uppercase variation could be an option. Key names must start with a letter or underscore. Any name that is allowed to be used as the name of an element in XML (tag name), may be used as the name of the key. The `:` character is not allowed in the key name as it is reserved for defining a namespace prefix in XML.
 
-Add the attribute `@index="false"`) to any key that you do not want to be indexed, but still kept as key/value meta-data for the object. Indexed searchable keys take up more space than non-indexed, but choose them if you need to query a container using a key. If you just need information to show in a list, use non-indexed keys.
+Add the attribute `@index="false"` to any key that you do not want to be indexed, but still kept as key/value meta-data for the object. Indexed searchable keys take up more space than non-indexed, but choose them if you need to query a container using a key. If you only need information to show in a list, use non-indexed keys.
 
 ### CLI Commands
 
-The Datatypes are stored in `tenant://Settings/Datatypes`. To list the tenant groups datatype objects do:
+The Datatypes are stored in `tenant://Settings/Datatypes`. To list the tenant group's datatype objects do:
 
 **CLI Syntax**
 
@@ -396,11 +528,11 @@ Example for creating a Datatype in the process language.
 For more information see:
 
 - [Function datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/reference/functions/datatype)
-- [Tutorial example datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/tutorials/notice-tutorial)
+- [Tutorial example datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/tutorials/notice-tutorial/datatype)
 
 #### Further reading for developers
 
-There is more information about using datatypes in the below SDK documentation under `CloudBackend Database -> Managing Datatypes`. Here advanced information is available about datatypes that only affect a single user, making it possible to have different datatypes available depending who is logged in. These datatypes will not affect database extraction, for it to happen, the datatype needs to be stored in `tenant://Settings/Datatypes` and thereby available for all users of the tenant.
+There is more information about using datatypes in the SDK Web UI documentation under [CloudBackend Database -> Managing Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/cloudbackend-database/managing-datatypes). Here advanced information is available about datatypes that only affect a single user, making it possible to have different datatypes available depending who is logged in. These datatypes will not affect database extraction, for it to happen, the datatype needs to be stored in `tenant://Settings/Datatypes` and thereby available for all users of the tenant.
 
 The entire XML document format for datatypes is further explained here: [XML format](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format). Editing the native XML will open up all available features of datatypes.
 
@@ -422,25 +554,48 @@ The XML documentation contains related information for advanced developers.
 
 ## Deployments
 
-You can publish an application to be possible to use from an external domain by choosing to deploy the application. Deployments are done using the `Deploy Wizard`, which is used from the `Projects` section. Any deployed application will show up under the `Deployments` section.
+Deploy a project to make it available on its own address or domain. `Deployments` in the left menu shows a board with a lane for each project, and a project's own `Deployments` tab shows the same board for that project only. Each lane has five columns, and a card moves from left to right as the work goes from your own copy to what your users see:
+
+- `My Code`: your own copy of the project's code, in your `home://Applications`. Only you see it.
+- `Private Preview`: your copy running on an address only you can sign in to.
+- `Project`: the project's main version, the code in its `Development` folder that everyone in the project works on. It is code, not published.
+- `Test`: frozen versions being tested, each on its own address.
+- `Live`: tested versions your users see, with the project's domains.
+
+#### Moving a card
+
+Drag a card to another column, or click it and use the buttons under it. A click selects the card and opens `Properties`, with its version, address, history and files; a drag does not. While a card moves it shows what it is doing, such as `Building the version` or `Copying file 120 of 800`.
+
+- `Copy to My Code` on the Project card, or dragging it to `My Code`, makes your own copy.
+- `Private Preview` on your copy runs it on your private address; `Stop Preview` takes that address down.
+- `Replace Project`, from your copy or your preview, replaces the project's code with yours. The code it replaces is kept first, so a copy that stops part way is put back.
+- `Test as` on the Project card freezes the project as the next version and puts it in Test. The version holds the app from `Development` and, when the project has them, its website and docs.
+- `Make Live` on a Test card puts that same version live; nothing is copied again. Its files are checked first, and a version that was changed after it went to Test is refused.
+
+Versions are numbered `major.minor`. Each version sent to Test takes the next minor number; `New Major Version` on the Project card starts the next major. Mark a Test version `Verified`, `Broken` or `Unchecked` as you test it. A version can go Live without being verified, or straight from Project, after a question that says so.
+
+Only one change runs in a project at a time. When someone else is moving a card in the same project, the board says who and since when; try again when they are done. A window that was closed in the middle frees the project within 3 minutes. A move that fails is undone, and the board says what went wrong.
+
+#### Addresses and domains
+
+Each Test and Live version, and each Private Preview, is published on its own address with a random name, so it cannot be guessed or worked out from another one. `Copy Link` copies it. To use your own domain, add an A record for it pointing to `83.140.241.4` at your DNS provider, then use `Connect Domain` on a Live card. HTTPS is set up when you connect it; a domain whose certificate could not be issued yet says why under the card's address. `Move Domain Here` moves a domain to another Live version, and `Disconnect Domain` takes it off. A card with a domain cannot be removed until the domain is disconnected.
+
+#### Going back and removing
+
+Older versions of a Live card are listed under `Versions` in `Properties`; select one and press `Restore This Version` to make it live again, with the card's domains. Going back only changes which version runs; data the newer version wrote stays where it is. `Remove from Test` and `Remove from Live` take a version's address offline and then take the card off the board. If the address cannot be taken offline, the card stays.
+
+The code each version was frozen from is kept in the project's database, under `Deployments/Code`. Only the newest few versions stay in Test and Live; an older one is taken offline when a new one comes, and its frozen code is kept as the project's history.
+
+A version leaves out what the `.gitignore` at the top of the project lists, such as tools, caches, dependencies and keys. Its sign-in page comes with the code: set it in the project's `Development` tab. A version in Test or Live is locked: nobody can write to it without first changing its rights, but it can be read and removed.
 
 > **Note:** Deployed projects are accessible from anyone on the Internet, please make sure you have a proper login page for users to login to for any deployed application.
 
+Versions are published under the project's group, so their addresses use the project's group id:
 
-> **Tip:** Deploying an app will by default be locked to a specific XIOS software release. Optionally it can use the latest release.
-
-Deployed projects are available externally through the links shown when you click on a deployed application. These links are URLs in the following formats
-
-**Deployed application Home domain**
+**Test or Live version**
 
 ```console
-https://[tenant]-[username]-[deployment_name].cloudbackend.cloud
-```
-
-**Deployed application Group domain**
-
-```console
-https://[tenant]-[groupId]-[deployment_name].cloudbackend.cloud
+https://[tenant]-[groupId]-[random name].cloudbackend.cloud
 ```
 
 - **[How Deployment Works](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment)** — More information about how to deploy XIOS/3 applications can be found in the XIOS/3 documentation, here. *(XIOS/3 Documentation)*
@@ -451,6 +606,8 @@ https://[tenant]-[groupId]-[deployment_name].cloudbackend.cloud
 
 You can enable the ability for users to sign-up to your published application from the login page. Any created user from your published application will show up as a new identity under the Identities section. If you do not want new users to be able to sign-up, please disable the sign-up capabilities for your application.
 
+The login editor's `Verify` tab has `New users must verify their email before they can sign in`. When it is on, the login screen turns away a user who has not opened the link in the verification email yet, with the tab's message, which also shows after a new account is created. The link opens the app on its verify page, with the tab's title, description and button once the email is verified. Without a mail host of the tenant's own, CloudBackend sends the verification email; with one, switch on `New users must verify their email` in the project's `Mail` tab as well, which sends a verification email of its own next to the welcome email.
+
 Users that have self-onboarded and signed up for your application will belong to your tenant, and legally be the responsibility of you.
 
 > **Note:** It is highly recommended that you create an End-user License Agreement (EULA) that regulates the relationship between your tenant/organization and the end-user.
@@ -459,44 +616,17 @@ Users that have self-onboarded and signed up for your application will belong to
 
 Published application must follow copyright laws and not publish any content stored in the database that makes a copyright or trademark infringement to any third party. It is the publisher of the application that is solely responsible for any infringements.
 
-### Tutorials
-
-- **[Deployment Tutorials](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/tutorials/tutorials/application-deployment)** — A practical tutorial for how to deploy your project can be found here. *(Learn to Deploy)*
-
 ### CLI Commands
 
-To publish do:
-
-**CLI Syntax**
-
-```console
-publish [container path] [name] -p [password] -v [public] -a [read] -d [description] 
-```
-
-To unpublish do:
-
-**CLI Syntax**
-
-```console
-cat tenant://Groups/.published
-unpublish [publication id] -g [group id] 
-```
-
-To see your home publications do:
-
-**CLI Syntax**
-
-```console
-published
-```
-
-To see your tenant publications do:
+Each address of a deployment is a publication of its live version, the same kind of publication as a [published container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer/published), but private and served as a running app on its own address. That is why deployments are listed among the tenant's publications:
 
 **CLI Syntax**
 
 ```console
 published -g/-t
 ```
+
+> **Note:** Manage deployments in the Deployments section. Unpublishing a deployment's publication by hand takes its address down, and publishing a container by hand does not make a deployment: it opens in the published file viewer, not as an app.
 
 For more information see:
 
@@ -523,80 +653,32 @@ For more information see:
 
 #### Next
 
-- [Documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/documentation)
+- [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments>*
 
 ---
 
-## Documentation
-
-> **Tip:** Use the Open button to have the documentation in different browser tabs and use one for reading documentation and the other one for working with the database.
-
-
-A you can search for keywords in the viewed volume.
-
-The documentation section of the CloudBackend contains the following volumes:
-
-- Database
-- SDK Mobile, IoT & Cloud
-- SDK Web UI (XIOS/3)
-- XML Development
-- CLI
-- Help Authoring
-- News archive
-
-> **Note:** The `Search Help` function is performed on the current volume.
-
-You can switch the volume you are viewing at the combobox in the toolbar. There are also some links in the documentation that take you between the documentation volumes.
-
-> **Tip:** To send a link to someone, use the URL Copy button to copy it.
-
-> **Tip:** Use the tabs to have multiple things you are reading open at the same time.
-
-Please note that the XML Development documentation is included as it is useful to have some basic understanding of XML (with XPath etc.) to use the database, the datatype feature, and the supplied SDK Web UI.
-
-### CLI Commands
-
-To open the developer documentation in its own window, type:
-
-**CLI Syntax**
-
-```console
-dev 
-```
-
-To open the CLI documentation in its own window, type:
-
-**CLI Syntax**
-
-```console
-hlp 
-```
-
-#### Next
-
-- [AI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/documentation/ai)
-
-
-
-*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/documentation>*
-
----
-
 ## Home
 
-Home is your landing page for CloudBackend, allowing you to select what you want to do next from the box choices in the menu to the left, and find any relevant news as well as recent projects at the bottom.
+Home is your landing page in CloudBackend. It shows your projects and, for each one, the next step to take and why, so you can pick up where you left off. The menu on the left takes you to every other section.
 
-The CloudBackend Database enables you to quickly launch your next project on a secure and scalable virtual database, the CloudBackend Singularity Database, where multiple identities can communicate and selectively share data in the cloud, while at the same time keep important data private. Our SDKs for Web, Mobile, and IoT then allows for rapid app development with ready-made connections to The Singularity Database.
 
-- **[Start Introduction Guide](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity)** — Have a look at our introduction to setting up your database, query your database, and build applications. *(Get Started)*
+CloudBackend PaaS enables you to quickly launch your next project on a secure and scalable virtual database, the CloudBackend Singularity Database, where multiple identities can communicate and selectively share data in the cloud, while at the same time keep important data private. Our SDKs for Web, Mobile, and IoT then allow for rapid app development with ready-made connections to The Singularity Database. Our SDK Web UI (XIOS/3) then allows for rapid app development with ready-made connections to The Singularity Database.
 
-- **[Launch Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity)** — Quickly get started with application development right here in the database. *(Get Started)*
+### What is on the page
+
+- **Toolbar** - at the top right. `What's new` opens the news and changelogs, and a count on it tells you there is news you have not seen. `Invite friends`, for the tenant's Owner, gives a friend an owner account of their own. `Help` opens Support.
+- **Your projects** - a card per project you are a member of. Under its name, the card shows the project's next step and why: `Add an app`, `Add a login screen`, `Take it to Test` or `Take it live`. The step opens the project's tab where you take it; the rest of the card opens the project. A live project has no next step. The project you were last in comes first, marked `Continue here`; if it is live, or you haven't opened one yet, the mark goes to the project deployed most recently that still has a next step. `New project` starts a project.
+- **Overview** - how many projects the tenant has, how many are live and the last deploy. The Owner and Administrators also see this month's API calls against the plan's limit.
+- **Next steps** - a few things that fit where the tenant is: before anything is live, setting up data, deciding who gets in, building the app with Claude and adding people to a project; once something is live, statistics, the next version, the Service Helpdesk, roles and webhooks.
+- **No project yet** - `Start your first project`, then other ways to start: `Build with Claude` gives a sentence to paste into Claude Code and your tenant's connector address for the Claude app (see [Build with Claude](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/build-with-claude)), `Try a demo` makes a small app and its data in your private `home://` database, `Invite your team` (for the Owner), `Explore your database` and `Need a hand?`.
+- **Getting started** - on the first visits, until your first app is on the web, Home shows `Let’s get your first app live` instead of the cards above. The Owner and Administrators see it while the tenant has no project and nothing live, and pick a path: `Build with Claude` (add the CloudBackend plugin to Claude, then describe your app and ask Claude to build it) or `Build in the console` (create a project, add an app from a template, deploy to Test). Each step ticks off when it is done. The console path's `Deploy to Test` opens the project's `Deployments` tab and moves the app to Test for you, without asking. Other users get three steps: open a project they are in, run its app, and see what is on the web. Once the app is on the web, Home shows its address and a few next steps. `Skip for now` or `Hide getting started` puts the cards back for good.
 
 #### Next
 
-- [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account)
+- [Build with Claude](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/build-with-claude)
+- [Tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/tenant)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/home>*
 
@@ -604,19 +686,31 @@ The CloudBackend Database enables you to quickly launch your next project on a s
 
 ## Identities
 
-Using the Identities section, you can manage the identities and roles for the tenant. Functionality include creating and deleting new `identities` and `roles`, and assigning roles to identities. All identities are members of the tenant, but will not automatically be a member of any additional groups (including their databases) that are created. Using ACLs set on the identity or a role the identity have, you control what data each identity have the rights to view, create, or delete.
+In the Identities section you manage the identities and roles of the tenant and of its projects. Here you create and delete `identities` and `roles`, and give roles to identities. All identities are members of the tenant, but they are not automatically members of the projects (groups) that are created, or of their databases. With the ACLs set on an identity, or on a role the identity has, you control what data each identity may view, create or delete.
 
-Following sections will display `identity` and `role` creation and deletion, and further on assigning, removing and handling access management by using roles.
+The section has three parts:
+
+- The toolbar at the top right: `New group...`, `Create...`, `Roles...` and `Help`.
+- The `Projects` card on the left: a tree with `Tenant` at the top and the tenant's projects under it. The buttons under the tree act on what you select.
+- The `Identities` card on the right: the identities of what you selected in the tree.
+
+
+With `Tenant` selected, the right card lists the tenant's identities. Pick `Active` or `Deleted` at the top right of the card to see the active or the deleted identities, and type in `Search identities…` to find one by name, username or e-mail. Under the tree, `Tenant Settings...` opens the tenant's settings and `Explore...` opens the tenant's database in the [Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer) section.
+
+The tenant's `Owner` and `Administrator` see an `API access` card in an identity's `Details` panel. `Block User` asks you to confirm and then blocks the identity's API calls, and `Unblock User` allows them again. The card is not shown for the tenant's Owner or for yourself. The `Blocked` tab, next to `Identities`, lists the blocked identities; select one there to open its `Details`, where `Unblock User` allows its API calls again.
+
+With a project selected, for example *Plantly*, the right card shows the project's `Members` and `Bans` tabs, and `Filter this project…` narrows the lists. The buttons under the tree are then `Project Settings...`, `Explore...`, `Details...` and `Delete...`. If you are a member of the project but not its owner, `Leave Project...` is shown as well. See [Manage Groups](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups).
+
 
 ### Super User - Owner
 
-Best Practice: The *Owner* or root account is unique since it is not an `identity` of the tenant. It is the owner of the `tenant` and is only a member of the tenant, not an identity exclusively created under the `tenant` like all other identities. The Owner account is thereby the only account that can **delete** the tenant and further approve upgrades of the tenant to different subscription plans.
+Best Practice: The *Owner* or root account is unique since it is not an `identity` of the tenant. It is the owner of the `tenant` and is only a member of the tenant, not an identity created under the `tenant` like all other identities. The Owner account is the only account that can **delete** the tenant and approve upgrades of the tenant to other subscription plans.
 
-> **Note:** This account should therefore be locked away for security reasons, and additional identities should preferable be made for day to day work and development on the database (e-mail for creating tenant owner account may be reused once). Create a super user by first creating a new `identity` and then assign the *Administration* role to that identity.
+> **Note:** Keep this account locked away for security reasons, and make other identities for day to day work and development on the database (the e-mail used for the tenant owner account may be reused once). To make a super user, first create a new `identity` and then give it the *Administrator* role.
 
-You can manually use the *Identities* section to create a few test users to try out applications while you build them in the database. If they should login using a deployed project, do not assign them any role, and subsequently, if you want them to try your application from inside the database and the *Projects* section, assign them a role so they can login, for instance "Tester".
+You can use the *Identities* section to create a few test users to try out applications while you build them in the database. If they should log in through a deployed project, do not give them a role. If you want them to try your application from inside the database and the *Projects* section, give them a role so they can log in, for instance "Tester".
 
-> **Note:** Identities with a role assigned to them need to use a different login page than the owner of the tenant, their login page is: `https://{tenant-name}.db.cloudbackend.com`. Make sure to let any identity that you want to be able to login to the database know this link. In the link above, `{tenant-name}` is replaced with your given tenant name, as displayed on the Account section.
+> **Note:** Identities with a role log in on a different page than the owner of the tenant. Their login page is: `https://{tenant-name}.db.cloudbackend.com`. The blue bar at the bottom of the Identities section shows this link for your tenant under "Access the tenant dbPaaS using this link"; right-click it to copy it. Let every identity that should log in to the database know this link. In the link above, `{tenant-name}` is your tenant name, as shown in the Account section.
 
 ### CLI Commands
 
@@ -652,6 +746,8 @@ Example searching for group members.
 - [Role ACLs](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/role-acls)
 - [Manage Roles](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-roles)
 - [Remove Role](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/remove-role)
+- [Remove Identity](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/remove-identity)
+- [Manage Groups](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups)
 
 
 
@@ -659,55 +755,92 @@ Example searching for group members.
 
 ---
 
-## Price plans
-
-The Price Plans section allows the tenant owner to define and manage price plans available to end users. It provides an overview of all existing price plans and makes it easy to create, edit, or remove them as needed. Each price plan represents a subscribable product within the tenant and defines how that product is priced and offered to users. The section also allows the tenant owner to configure where subscription revenue is sent.
-
-
-
-*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans>*
-
----
-
 ## Projects
 
-The database supports the ability to create, upload and run custom applications. Every application must be created within a project folder to be able to deploy them as SaaS and make them available to external users. These projects operate and run as the current logged in user and are able to retrieve and change data in the database.
+A project is a [group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/get-to-know/concepts/group) directly under the tenant group, with its own members and its own database. Only its members can see it. The `Projects` section shows the projects you are a member of as cards, with their image, short description and stage: `Beta`, `Idea` or `Paused`, and no tag for an active project. Click a card to open the project; `Projects` in the header above it takes you back.
 
-> **Note:** Custom applications can be used to extend the functionality of the database. Ensure you have first created a project folder using the Project Wizard before attempting to initialize a new application. Or choose "New Project" in the application wizard when standing in the tenant or home folder or the Projects Section.
 
-Applications are developed using the web development SDK for CloudBackend made by XIOS/3. The full development documentation for XIOS/3 is found as a separate manual in the link below. To quickly get started, first create a project and then use the Application Wizard.
+### New Project
 
-- **[Launch Project Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity)** — Get started with application development by making a project folder. *(Get Started)*
+`New Project` in the toolbar at the top right, or `New Project...` when there are no projects yet, first asks what kind of project it is. The kind decides which tabs the project gets, and it can be changed at any time from the selector next to the project's name, where the kinds are called `App`, `Database` and `Development`; nothing entered is lost when switching.
 
-- **[Launch Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity)** — Quickly get started with application development inside an existing Project. *(Get Started)*
+
+| Kind | For | Tabs |
+|---|---|---|
+| **SaaS or App** | A product with users, pricing and go-to-market. | All tabs. `Website`, `Docs` and `Design` are there, and `Deployments` deploys the landing page, the docs and the app. |
+| **Database and Analytics** | A managed database and analytics workspace. | `Overview`, `Docs`, `Design`, `Deployments` for the docs and `Files`. |
+| **Development** | A code or component project, or an internal tool. | All tabs but `Personas`. `Docs` and `Design` are there, and `Deployments` deploys the docs and the app. |
+
+Then give the project a name and the alias you will have in it. It may hold the letters a-z and A-Z, digits, spaces and hyphens, and cannot be the tenant's, or that of a project you already have.
+
+The details are optional: the project's image (an icon from `Icon...`, an image already in a database from `From database...`, one from your computer with `Upload...`, or an address), a short description, shown on its card, and a long description, shown on its overview. `From database...` and `Upload...` take a PNG, JPEG, GIF or WebP image, and only the tenant's owners and administrators have them; everyone else picks an icon or types an address. `Write with AI` next to the long description has AI write it from the name and what the short and long descriptions already say, which are all it sends, to Claude Haiku through CloudBackend's AI service. Write a line about what the product does first; it needs that to build on. `Create` makes the project, mounts its database and opens it. You become its `Owner`. The database is mounted under the drive name configured for the project, or else the project's name, with the spaces taken out. When another database already has that name, a number is added: `MyProject2`, `MyProject3` and so on.
+
+### The project page
+
+The top of the page shows the project's image, name, kind and stage, and its long description. The project's `Owner` and `Administrator` can change the stage in the selector next to the kind: `Active`, `Beta`, `Idea` or `Paused`. The buttons at the top right are `Download`, `Archive...` and `Edit...`. `Edit...` opens the project's details, its image and descriptions. `Download` saves the project's settings as one XML file: its details, roadmap, personas, design, docs and website. Images and other files are not included.
+
+`Archive...` hides the project from the list; nothing in it is deleted, and you can reactivate it at any time. An archived project still shows in the Identities tree, under Databases in Account and in the Database Explorer. `Show archived projects`, at the top right of the list, lists the archived ones, and opening one offers `Reactivate`, which shows it again, and `Delete...`. Only an archived project can be deleted: its database and everything in it are deleted, and its members lose access. This cannot be undone. Archive, reactivate and delete are for the project's `Owner` and `Administrator`.
+
+The project's database holds a `Development` folder for the app's source, a `Resources` folder for what the tabs keep, such as `Resources/Roadmaps/roadmap.xml`, `Resources/Personas/personas.xml` and the website, docs and design, and a `Deployments` folder for the builds that are deployed. They are made when someone who may write to the database opens the project. A tab that needs the database says so when it is not mounted.
+
+### Overview
+
+
+The `Overview` tab sums the project up: tiles with the signals that matter for its kind, such as `Roadmap shipped`, `Personas that fit well`, `Docs published` and when the `Website` was last updated, or for a database project its storage; `Next up`, the roadmap items not yet shipped in priority order; `What needs attention`, such as an empty roadmap or no personas yet; the persona the product fits worst; and for a database project the name its database is mounted under.
+
+### Development
+
+
+The `Development` tab shows the source of the project's app, kept in the project's database. Keep the app's data outside `Development`, in containers of its own at the top of the project's database, as the tutorial's `Plants`. `Replace Project` empties `Development` before it copies new code in, and a version is built from it and write-locked, so data kept there would be lost or frozen with the code. A project has one app: the tree shows its folder under `Development`, the first folder there with an `index.xml`, which the project then keeps as its app even when other folders are added. Select a file in the tree on the left to edit it beside the tree, one file at a time: `Save` (Ctrl+S), `Find` (Ctrl+F; the arrow at its start shows a Replace row, Ctrl+H), `Go to line` (Ctrl+G) and `Format` (Ctrl+Shift+F) to indent XML and JSON. Selecting a folder leaves the open file as it is. `Open in Codepad...` opens the file in CodePad, `Download` saves a copy and `Delete...` deletes it for good, as a project has no trashcan. Right-click a file or folder to make a new file or folder, upload files or a whole folder with its subfolders, rename or delete it; new files and uploads go into that folder, or the folder of that file. Right-click the empty space below the files to add to the app's own folder. `New file`, `New folder`, `Upload files...` and `Upload folder...` under the tree do the same for the selected folder, or the folder of the selected file, and for the app's own folder while nothing is selected. A new file or folder appears in the tree, selected, with its name ready to type. Files can also be dropped on the tree. While the project has no app, members who may change the project get `New app...`, which asks for a name and a template, `Empty app` or `Hello World`, and creates the app in a folder of its own under `Development`; the name can have letters, digits, spaces and `_ . -` in it. Its `Import app...` card instead copies an app's folder from any drive into `Development` as the project's app. `Upload app...` instead uploads an app's folder, with its subfolders, as the project's app, and `Open project in XIDE...` opens the app in the XIDE application builder, with XIDE's own ways to create projects and apps hidden. It needs the project to have an app, and one you can change.
+
+When the open file has changes that are not saved and you pick another one, you are asked to `Save`, `Discard changes` or `Keep editing`; closing the question keeps editing. Opening another project or section does not ask: the changes stay until you pick the file again.
+
+An image shows in place of the editor, on a checkerboard; `White` and `Black` change it, so a white or a black icon stays visible. An SVG shows as a picture, and `Code` opens its source in the editor; `Picture` shows it with your changes, saved or not. Other files can only be downloaded.
+
+The switch above the tree picks which code the tab shows, in the order the Deployments board moves it. Under `Private`, `My Code` lists your own copies, made with `Copy to My Code` on the board and kept in your `home://Applications`; only you see them, and you can edit them. With a copy open, `Delete this copy...` deletes it for good, with its record on the board. Under `Shared`, `Project` is the project's code, which members who may change the project edit, followed by the versions on `Test` and `Live`, newest first. `Older versions`, under `History`, lists the earlier versions the board still keeps; it is greyed out until there are any. A version from Test, Live or Older versions opens read-only: its files can be read, validated and downloaded, and `Preview` runs that version, but the tab offers nothing that changes it, and Find and Go to line are off in its files. Only versions kept in the project's own drive or in the tenant's Deployments are listed. Switching keeps the picked file selected when the other version has it, and the switch follows copies and moves made on the board without a reload.
+
+The buttons at the top, beside `Open project in XIDE...`, are for the app, and the heading of the files names it and says `Login screen` or `No login screen`. `Add login screen...` opens the Login Configurator, which writes the login screen into the app's `index.xml`, so the app asks for a sign in before it opens; `Edit login screen...` changes it, and `Remove login screen` in the configurator takes it out again. People who create an account on the login screen join the project as members. The theme picker shows the theme the app runs with, its colours and its name; members who may change the project click it to pick `Its own theme` or one of the project's themes made under [Design](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/design), and keeps it in step when that theme is saved, and `Edit in Design` under the themes opens the one in use there. A click outside the themes or Escape closes them. An app that has a theme of its own is asked about first; its own theme is kept in `theme.own.xml` and comes back when you pick `Its own theme` again. `Validate` checks the app's applications, views and processes and lists what is broken, file by file, without deploying anything. `Preview app` opens the app in a tab of its own, as it runs when deployed; allow pop-ups for the site if the browser blocks it. The app's code runs in your browser with your session and can act as you, so the first time an app of the project runs, here or with `Run app` in the Design preview, you are asked whether you trust the project. The browser remembers that for you and that project, and does not ask again until its site data is cleared.
+
+### Website, Docs, Design and Roadmap
+
+The `Website`, `Docs` and `Design` tabs hold the project's [Website](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/website), its [Docs](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/docs) and the [Design](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/design) they share; `Preview` in each opens the live preview, and the [Roadmap](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/roadmap) tab plans the work.
+
+### Personas
+
+
+The `Personas` tab describes who you build for. `New Persona...` asks for a name, a role or context, their core need, how well the product fits them today in percent, their biggest gap and a colour. Open a persona to change it or delete it with `Delete` in the dialog, or right-click it to edit or delete it. Roadmap items can be tagged with the personas they serve, and the website can show the personas and their fit.
+
+`Suggest with AI` has AI suggest personas the project does not have yet, and `Re-score with AI` has it propose a new fit and gap for the ones there are; it shows once the project has a persona. Both send the project's name and description, its personas, the website's copy and the app's source; `Re-score with AI` also sends the roadmap's items. The suggestions open in a list: tick the ones to add and click `Add`, or type a direction and click `Suggest again`. A fit from AI is its estimate on a fixed scale, rounded to steps of 5, and a re-score keeps a fit that would move by less than 10. Only one of the two runs at a time. The AI requests below go to Claude Haiku through CloudBackend's AI service. Where a request sends the app's source, that is up to 40,000 characters of the text files in Development (.xml, .js, .mjs, .css, .json, .md, .txt, .xsl and .html). Files and folders named like config or secrets, such as .env, config, keys, secrets, credentials, tokens or private, are left out, but a key written into any other file goes too.
+
+### Files
+
+
+The `Files` tab shows everything stored in the project's database. The tiles at the top show its `Storage`, `Utilization` and how many `Containers` and `Objects` it holds. Click a folder to open it, double-click a file to download it, and right-click a file or folder and choose `Delete...` to delete it for good. The project's own folders, `Development`, `Resources` with its stores, `Deployments` and `ProjectImage`, and what is in them, cannot be deleted; what you make in `Development` or next to them can. `Upload files...` and `Upload folder...`, at the top right, upload into the selected folder, and files or folders dropped on the list are uploaded too.
+
+### Deployments
+
+The `Deployments` tab shows the project's lane of the Deployments board: your own copy, your private preview, the project's code, and the versions in Test and Live. Each version holds the app and, when the project has them, its website and docs. See [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments).
+
+### Mail
+
+The `Mail` tab sets what the project sends by e-mail. It shows only to the tenant's `Owner` and `Administrator`, unless their right to write to the tenant's CRM has been taken away. The mails are sent through the mail host set up in the `Sending` tab of the [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm).
+
+The `Welcome mail` is sent when someone joins the project. The `Sign-up mail` is sent to an account made on the project's app, and people who sign up there get it instead of the tenant's sign-up mail. Switch each on with `On`. In the subject and the message, `[firstname]` and `[project]` are filled in, and `[app]` is the project's published app.
+
+With `New users must verify their email` under `Email verification`, an account made on the project's app also gets a verification mail, apart from the sign-up mail: `Verify your email for` the project, one line and a `Verify your email` button to `[app]/?verify=` and a code, which opens the app's verify page. It is sent as a standard mail, which a user can't switch off, in the layout of the CRM's standard mails, but with the colours, font, copyright and logo of the project's Design tab, like the other two: the standard mails' layout gives a mail from a project the design of that project, and the tenant's own mails, and those of a project without a design, the tenant's. Only the CRM's **Publish** writes that layout, since every password, MFA and verification mail uses it: after a change to a project's Design tab, or the first time a project's verification mail is switched on, publish the CRM once for the verification mail to carry the project's design. A project that is removed goes back to the tenant's design at the next Publish. It needs the project's published app; without one it stays out, and Save says so. The project's mails on sign-up take the place of the tenant's, so with it off, people who sign up on the app get no verification mail, and with only it on, they get no sign-up mail. The app turns away a user who has not verified only when its login screen says so: switch on `New users must verify their email before they can sign in` on the `Verify` tab of the app's login screen as well. The two are set apart, the one for the project and the other for each app.
+
+The mails go out from the `Sender name` and `Sender address` at the top, at first the sender of the CRM. The address must be a verified sender on your mail host. The preview shows the mail picked under `Mail` in the project's `Layout`, with the colours, font, copyright and logo of the project's Design tab. Without a logo address there, the mails show the project's image when it has an https address, and a logo that isn't https is left out. `Save` publishes the project's mails at once, the backend sends them also when nobody from your team is signed in, and `Send me a test` sends you the saved welcome mail. `Rules and other events: open in CRM` opens the project's scope in the CRM.
 
 - **SDK Web UI** — For developing web applications in Javascript and HTML with database connection. See code examples and tutorials. *(Javascript and HTML)*
 
-### CLI Commands
-
-To list do:
-
-**CLI Syntax**
-
-```console
-cd Applications
-ls
-codepad applist.xml
-load applist.xml 
-```
-
-For more information see:
-
-- [Load Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/cli/command-line-interface/development-commands/load-application)
-
 ### Process Development Information
 
-Example running an application from a project directory:
+A project's database is mounted under the drive name configured for the project, or else the project's name, with the spaces taken out and a number added when another database already has that name, such as `MyProject2`. An application in its `Development` folder is opened by that name:
 
 **Process Syntax**
 
 ```xml
-<operation name="open" value="home://Projects/MyProject/applist.xml"/> 
+<operation name="open" value="MyProject://Development/MyApp/index.xml"/> 
 ```
 
 For more information see:
@@ -716,7 +849,9 @@ For more information see:
 
 #### Next
 
-- [Clients](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/clients)
+- [Website](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects/website)
+
+
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects>*
 
@@ -724,11 +859,24 @@ For more information see:
 
 ## Proxy
 
-A `Proxy Service` defines how to connect to an external API endpoint that requires authentication. The proxy object specifies the target domain, headers, and other settings required to securely make requests. In most cases, the proxy is created automatically through the UI in a simplified form and stored in `tenant://Settings/Proxy`.
+A `Proxy Service` defines how to connect to an external API endpoint that requires authentication. The proxy object specifies the target domain, headers, and other settings required to make requests securely. You usually create a proxy in the [Create Proxy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/proxy/web-ui) dialog, which makes a simple proxy and stores it in `tenant://Settings/Proxy`.
+
+#### The API Proxy Configurator
+
+Open **Proxy** in the left menu under **BUILD**. The page is called **API Proxy Configurator**. The **Proxies** card shows one icon per proxy. The toolbar at the top right has:
+
+- **Upload**: add a proxy file (.cbc) from your computer.
+- **Download**: save the selected proxy to your computer.
+- **Create**: open the Create Proxy dialog.
+- **Delete**: delete the selected proxy.
+- **Help**: open this page.
+
+
+Select a proxy to open its Properties panel on the right. Close it with the **✕** in its top right corner. The panel shows the **Name of proxy (used in channel operation)**, the **API Access Control List** (see [Proxy Setup (Web UI)](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/proxy/web-ui)), a code example for calling the proxy, and **Advanced Options...**, which opens the proxy XML in CodePad. Right-click a proxy for **Download**, **Edit**, **View in CLI...** and **Delete**.
 
 #### Minimal proxy definition
 
-When created through the UI, a proxy object may look like this:
+When created through the Create Proxy dialog, a proxy object may look like this:
 
 **Minimal Proxy XML**
 
@@ -782,14 +930,16 @@ The XML documentation contains related information for advanced developers.
 
 ## Statistics
 
-The statistics section provides and overview of connecting identities and usage patterns of the Singularity Database.
+The Statistics section, `Tenant Statistics`, gives an overview of the identities that connect and how the Singularity Database is used: real-time statistics of tenant usage of data, groups, and identities. Only the Owner and Administrators have it in their menu.
 
-At the top there is a switch for turning on simulated demo data.
+The tiles and charts show, for example, the number of users, the monthly active users, the daily signups and the revenue (MRR). Switch between the `Master` and `Conversion` views at the top right.
+
+The `Demo Data` switch at the top left turns on simulated demo data. `Edit` next to it lets you change the tiles, with `Add Widget`; click `Done` when you are finished.
 
 
 #### Next
 
-- [Projects](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/projects)
+- [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/statistics>*
 
@@ -797,31 +947,36 @@ At the top there is a switch for turning on simulated demo data.
 
 ## Support
 
-### Feedback / Support - Tickets
+### Service Helpdesk - Tickets
 
-Support tool for your account in order to:
+This section describes the `Service Helpdesk`, in the *Operations* part of the menu. It holds the feedback and support tickets from the users of your tenant's service. Here you can:
 
 - Create new tickets or feedback
-- Edit comments and clarifications
-- Delete a ticket
+- Write messages and clarifications on a ticket
+- Close or delete a ticket
 
-The Support section has different views and functionality depending on the user role. The role is determined at account login.
+Tickets that you send to CloudBackend are not handled here, but in `Support` at the top of the menu. See [CloudBackend Support](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/cloudbackend-support).
 
-Buttons without text will show a brief description when hovering above them.
+The `Tickets` card lists the tickets. Type in `Filter tickets by subject, status, area, user…` to narrow the list, and use the tabs above the table: `All`, and one tab per ticket type, for example `Feedback` and `Product`. `Refresh` at the top right of the card reloads the list.
 
-> **Warning:** The support system needs to be configured with at least one category `Section`.
+The Service Helpdesk has different views and functions depending on your role. The role is determined at login. The Owner and Administrators answer tickets; other members create them.
 
-By adding multiple categories it will be easier to sort and divide the tickets between specialized people in the support organization.
+Hover over a button to see a brief description of what it does.
 
-> **Tip:** By right clicking on a row, a smaller menu opens.
+> **Warning:** The support system needs at least one `Ticket type`, and every ticket type needs at least one `Area`.
 
-> **Tip:** To Create Support tickets, the Member requires an Identity Role with at least **Identities** with **read** permission.
+With several ticket types and areas it is easier to sort the tickets and divide them between specialized people in the support organization.
+
+> **Tip:** Right-click a ticket to open a small menu.
+
+> **Tip:** To create support tickets, the member needs an identity role with at least **Identities** with **read** permission.
 
 #### Next
 
 - [Owner](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/owner)
 - [Member](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/member)
 - [Administrator](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/administrator)
+- [CloudBackend Support](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/support/cloudbackend-support)
 
 
 
@@ -829,65 +984,71 @@ By adding multiple categories it will be easier to sort and divide the tickets b
 
 ---
 
+## Tenant
+
+Tenant is where you look after the tenant as a whole. Only its `Owner` and `Administrators` see it in the menu. Its three cards take you to the three things you do here:
+
+- **Create an identity** opens [Create Identity](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/create-identity) in [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities), so you can give each person on your team an identity with the roles they need.
+- **Publications** lets you see and stop what people have published.
+- **Settings** is the tenant's branding, configuration and legal text.
+
+### Manage Publications
+
+If someone has published something that shouldn't be out there, you can block it. Under `Block a publication`, give the publication's name and its owner's username or user ID and click `Block`; if you have the link, `Add from URL...` fills in the fields for you. Blocked publications are listed below, and `Unblock` lets one be opened again.
+
+The tenant owner also has an `All publications` tab. It lists everything published on your `home://`, on `tenant://` and on the drive of every project you are a member of: its name, what it is, and whether it is public or private. Select one to see its folder. Other members' own publications are not listed. `Unpublish...` takes down the selected publication, and `Unpublish all but protected...` everything in the list except the protected ones: the tenant's settings, which the login page reads, and its project images. A deployment's card leaves the [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) board and its domains are disconnected.
+
+> **Warning:** Unpublishing can't be undone: the links stop working for everyone who has them.
+
+### Settings
+
+Settings has three tabs.
+
+- `Login Screen` is how your login page looks: the logo and background image, the messages people see before and after they sign in, and the colours. Turn on `Apply branding on external pages` to use the same look on published pages. `Preview Login` shows the result before you save.
+- `Config` holds the tenant's display name and your own configuration keys, next to the standard ones, which you can read but not change. Here you can also require `Proof of work on sign-up`: the browser then solves a short puzzle before anyone signs up to your apps, which slows down bots. You choose how hard the puzzle is; owners and administrators adding identities skip it. With `Verified email to sign in` set to `Require`, identities who haven't verified their email address can't sign in to CloudBackend PaaS until they do, and are sent a link when they try; your apps and the API are not affected, and the tenant's `Owner` always can sign in. Turn it on only once the tenant has a mail host and the CRM's verification mail, or nobody gets the link. `Sign in with OAuth` sets up Keycloak for the tenant, which the CloudBackend MCP connector for Claude needs to sign your users in.
+- `Legal` is the EULA. Edit it here, and choose whether new users see it the first time they sign in and whether it shows on the login screen of your deployments.
+
+#### Next
+
+- [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account)
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/tenant>*
+
+---
+
 ## Webhooks
 
 ### Understanding inbound webhooks
 
-Webhooks will let external services, like computers, apps and IoT appliances, send data directly into CloudBackend to be stored in specific containers.
+Webhooks let external services, like computers, apps and IoT appliances, send data directly into CloudBackend to be stored in specific containers.
 
-When triggered, a webhook will store the received POST request in the container and object you specify.
+When triggered, a webhook stores the received POST request in the container and object you specify.
+
+#### The Webhooks Configurator
+
+Open **Webhooks** in the left menu under **BUILD**. The page is called **Webhooks Configurator**. The **Webhooks** card shows the webhook definitions stored in `tenant://Settings/Webhooks`, one icon each. The toolbar at the top right has **Upload**, **Download**, **Create**, **Delete** and **Help**. Download and Delete work on the selected webhook.
+
 
 #### Create the webhook definition
 
+1. Click **Create** in the toolbar. (When there are no webhooks yet, you can also click the **Create** link in the Webhooks card.)
+2. In the **Create Webhook** dialog, enter a **Name**. Use letters, numbers, dot, dash and underscore.
+3. Tick **Save API secret** if you want to be able to look up the secrets of the webhook's API keys later. The secrets are then stored in plain text in the webhook's configuration file, and you can see them with **View...** in the Properties panel.
+4. Click **Create**.
 
-- Click create.
-- In the popup enter a name of the new definition.
-- Click the "Save API secret" to include them in the definition and be able to look up secrets later on.
-- If not choosing it to be saved, it becomes your responsibility to store a 45 character long secret somewhere else.
 
 #### Set the properties
 
+Select the webhook to open its Properties panel on the right. Close it with the **✕** in its top right corner.
 
-- 
-- 
-- 
-- Select the container where incoming data should be stored.
-- 
-- Define the output object name, file ending, and whether it should be overwritten when the next arrives.
-- Select a file ending that represents the data type, e.g., `.xml`, `.json`, `.txt`, `.jpg`, `.png`
-- 
-- If `Overwrite object?` is not selected, names will get a trailing timestamp to be unique.
-- 
-- Optionally store incoming HTTP headers in the result.
-- 
-- Generate API key by clicking API key Add.
-
-
-#### Make a note of the API key
-
-
-- The secret will be needed in the next step: `API-KEY-SECRET`
-- It must end with the character: =
-- If "Save API secret" was selected when creating the webhook, a secret can be Viewed when needed.
-
-#### View the properties
-
-
-- 
-- 
-- The webhook URL can be copied from the top of the Properties panel.
-- 
-- 
-- 
-- 
-- 
-- 
-- 
-- 
-- 
-- 
-- 
-- If "Save API secret" was selected when creating the webhook, a secret can be selected and Viewed with a click.
+- **Webhook URL** at the top is the address that external services call. Click the copy icon next to it to copy it, or click the address to open it in a new browser tab.
+- Under **Received data**, click **Receiving container** to choose the container where incoming data is stored.
+- Enter the **File name** and pick the **Extension**. Pick an extension that matches the data type, e.g., `.xml`, `.json`, `.txt`, `.jpg`, `.png`.
+- If **Overwrite file?** is ticked, each new request replaces the file. If it is not ticked, names get a trailing timestamp to be unique.
+- Under **Stored HTTP headers (optional)**, click **Add...** and enter the name of an incoming HTTP header to store it in the result. **Remove** removes the selected header.
+- Under **API keys (required)**, click **Add...**. In the **Create API Key** dialog, enter a **Key name** and click **OK**. A secret is generated for the key, and the key is listed with its name and id. A webhook needs at least one key.
+- If **Save API secret** was ticked when the webhook was created, select a key and click **View...**. The **Key Secret** window shows the secret; click it to copy it.
+- **Revoke** removes the selected key, so callers that use it are no longer let in.
 
 #### Data model matching a Datatype for automation of meta data extraction
 
@@ -901,12 +1062,12 @@ Once a webhook is created, external services can be configured to send their out
 
 The external service must be set up with:
 
-- Paste in your 45 character secret instead of the: `<API-KEY-SECRET>` in the calling script.
+- Your 45 character secret, pasted in place of `<API-KEY-SECRET>` in the calling script.
 - A `Content-Type` header matching the file ending defined in the webhook’s `object` element
   (e.g., `application/json`, `text/xml`, `text/plain`, `image/jpeg`, `image/png`)
 - The payload data, which will be stored in the tenant database according to the webhook definition
 - Incoming data will be written into a document defined by the `object` element.
-- The webhook URL: `https://api.cloudbackend.com/v1/hook/{tenantName}/{webhook_name}/` can be copied from the Properties panel.
+- The webhook URL: `https://api.cloudbackend.com/v1/hook/{tenantName}/{webhook_name}/`, which you can copy from the Properties panel.
 
 #### Code examples in bash
 
@@ -1010,9 +1171,9 @@ The incoming XML payload will be stored in the container and object defined by t
 
 > **Tip:** The [Notice Tutorial - e5](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/tutorials/notice-tutorial/webhook) under exercise 5 provides further practical training on Webhook usage with instant displaying of the incoming data feed.
 
-#### Advanced: Edit right click option
+#### Advanced: edit the webhook XML
 
-There is a right click menu option to edit the webhook object directly in `CodePad` for more advanced setups, if needed.
+Right-click a webhook and choose **Edit** to edit the webhook object directly in `CodePad` for more advanced setups, if needed. The same menu has **Download**, **View in CLI...** and **Delete**.
 
 The webhook is stored as XML in your tenant database under `tenant://Settings/Webhooks/`.
 

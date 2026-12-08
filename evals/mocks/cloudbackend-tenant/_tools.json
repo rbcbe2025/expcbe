@@ -78,7 +78,7 @@
     {
       "name": "list_projects",
       "title": "List projects and deployments",
-      "description": "The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, and the identity's webshares: each one's name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.",
+      "description": "The project folders under home://Applications/ and tenant://Applications/ of the signed-in account, the console's Projects with the apps in each one's Development (console_projects), and the identity's webshares: each one's name, the project it serves, its stage and, for a home project, its address. A webshare whose description the tenant cut at 255 characters (description_cut) is read by the folder it shares.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -96,9 +96,36 @@
       }
     },
     {
+      "name": "create_project",
+      "title": "Create a console Project",
+      "description": "Creates a Project in the account as the console's New Project does: a private group of type project with a drive of its own (p<id>://), its Development folder, and Deployments/pipeline.xml with a Project card on Development at version 1.1. The console lists it under Projects, and its Deployments board is where Test, Live and a domain start. A Project that already has the name is reused, and a pipeline it has is left as it is. The name takes letters, digits, spaces and hyphens and cannot be changed later; the owner, an administrator or the Developer role may create one, and it counts toward the account's group limit. An account change: ask the user first. Nothing is uploaded or published.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The Project's name: letters, digits, spaces and hyphens; normally the app's name."
+          },
+          "tenant": {
+            "type": "string",
+            "description": "The account name, lowercase letters and digits, as in https://<tenant>.db.cloudbackend.com/. Optional when only one account is signed in."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
       "name": "upload_project",
       "title": "Upload a package folder",
-      "description": "Copies a local XIOS/3 package folder (the one holding index.xml) to home://Applications/<project_name>/ on the signed-in account, folders included, four files at a time. lint_project (profile build) runs first and nothing is uploaded while it reports an error; `lint: false` skips it. Files with the same path are replaced; files on the tenant that are not in the folder are listed and left in place. Dot-files and node_modules are not uploaded.",
+      "description": "Copies a local XIOS/3 package folder (the one holding index.xml) to home://Applications/<project_name>/ on the signed-in account (the user's own copy, My Code on the board), or with `project` into that console Project as p<id>://Development/<project_name>/: the Project's code, which the board's Project card shows and Test as freezes. Folders included, four files at a time. lint_project (profile build) runs first and nothing is uploaded while it reports an error; `lint: false` skips it. Files with the same path are replaced; files on the tenant that are not in the folder are listed and left in place. Dot-files and node_modules are not uploaded. Into a Project it refuses a second app, and a Development that holds an app at its top. A Project's members share its code: ask before uploading into one the user did not name.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -109,6 +136,10 @@
           "project_name": {
             "type": "string",
             "description": "The project folder under home://Applications/, e.g. \"tasks\"."
+          },
+          "project": {
+            "type": "string",
+            "description": "A console Project of the account, by name or id (create_project makes one; list_projects names them). With it the folder goes to the Project's Development instead of home://Applications/."
           },
           "tenant": {
             "type": "string",
@@ -135,7 +166,7 @@
     {
       "name": "deploy",
       "title": "Deploy a project as a Private Preview",
-      "description": "Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console's Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare's description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console's pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board's Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console's. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare's description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.",
+      "description": "Publishes home://Applications/<project_name> as a private deployment at https://<tenant>-<identity>-<deployment_name>.cloudbackend.cloud, which the console's Deployments board shows under Private Preview: writes the boot page index.html (unless keep_index_html and one exists) and .types.xml into the project, creates the webshare or reuses the one that already serves this project (read from the webshare's description or, when that was cut or names no project, from the folder it shares), and adds or updates its own card in the development lane of the console's pipeline record tenant://Settings/Pipelines/<project>/<project>_pipeline, never replacing the record: it refuses one it cannot read or that changes while it works, keeps a local backup, reads its write back byte for byte and keeps the stored type text/xml. The record keeps the earlier lane names (development, shared, staging and production are the board's Private Preview, Project, Test and Live); the other lanes, their frozen copies, loginConfig and domains are the console's. With `project` the card goes instead, by the same rules, into the copy's record home://Settings/Copies/p<id>__<project_name>.xml, from which the board draws My Code and Private Preview in that Project's row; without a Project the app has no Project card, so Test and Live cannot start. Refuses an address that serves another project. The tenant keeps 255 characters of a webshare's description, so a long manifest <description> is shortened there and Project and ProjectHref always fit (share_note says when). Never deletes a webshare. Test, Live and a domain are console steps.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -146,6 +177,10 @@
           "deployment_name": {
             "type": "string",
             "description": "The address part of the deployment, lowercase letters and digits, not beginning with xios. Defaults to project_name."
+          },
+          "project": {
+            "type": "string",
+            "description": "A console Project of the account, by name or id (create_project makes one; list_projects names them). With it the Private Preview shows in that Project's row on the board."
           },
           "tenant": {
             "type": "string",
@@ -229,6 +264,78 @@
             "description": "The account name, lowercase letters and digits, as in https://<tenant>.db.cloudbackend.com/. Optional when only one account is signed in."
           }
         }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "send_feedback",
+      "title": "Send what the user agreed to share with CloudBackend",
+      "description": "Shares a finished project's results with CloudBackend, only with the user's yes. `action: \"status\"` says whether sharing is switched on and what \"## Sharing\" in the project's cloudbackend-launch.md answers; when it is not switched on, do not ask the user anything. `action: \"preview\"` writes reports/shared/feedback.json (the numbers of the project's reports, picked field by field: no name, address, path or text; plus the app profile when reports/shared/profile.json exists) or, with `piece`, reports/shared/contribution-<name>.json for the shared library, and sends nothing: show the user that file. `action: \"send\"` (the default) sends exactly the previewed file into a drop box that can be written to and not read, and refuses unless \"## Sharing\" holds the matching yes (numbers; app profile; contribution <name>) and the file is still what the preview showed. A profile or piece that looks like it holds a secret, an e-mail address or the account's name is refused with the line. Needs no sign-in. Never write a yes the user did not give.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "The project folder, the one holding cloudbackend-launch.md and reports/."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "preview",
+              "send"
+            ],
+            "default": "send"
+          },
+          "contribution": {
+            "type": "string",
+            "description": "With send: the name of a previewed library piece to send instead of the feedback."
+          },
+          "piece": {
+            "type": "object",
+            "description": "With preview: a library piece to prepare.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "2 to 40 letters, digits, - or _."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "component",
+                  "theme",
+                  "tool",
+                  "template"
+                ]
+              },
+              "description": {
+                "type": "string",
+                "description": "One or two sentences, at most 300 characters."
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The files of the piece, relative to app/. Seed data is refused."
+              }
+            },
+            "required": [
+              "name",
+              "kind",
+              "description",
+              "paths"
+            ]
+          }
+        },
+        "required": [
+          "path"
+        ]
       },
       "annotations": {
         "readOnlyHint": false,

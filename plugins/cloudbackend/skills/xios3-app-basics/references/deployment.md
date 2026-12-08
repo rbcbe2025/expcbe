@@ -2,7 +2,7 @@
 
 Deploying an application on CloudBackend PaaS and elsewhere: the deploy wizard, pipelines and stages, the login application, users, any web server, Android.
 
-7 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+7 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -20,30 +20,25 @@ This section will go through everything necessary regarding deploying a XIOS/3 a
 
 We will go through the basics below, and you may read more about each step in their own sections. You may also try it practically in our [deploy tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials/application-deployment).
 
-> **Note:** **Custom domain DNS:** to connect your own domain to a deployment, point its DNS (an `A` record) to `83.140.241.4`. The certificate and domain binding steps are covered in the [Managing Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/managing-deployments) section.
+> **Note:** **Custom domain DNS:** to connect your own domain to a deployment, add an `A` record for it pointing to `83.140.241.4` at your DNS provider. Connecting the domain is covered in the [Managing Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/managing-deployments) section.
 
 > **Note:** This is the quickest way to deploy an application using CloudBackend. You may of course deploy your XIOS/3 application on any backend or webserver of your choice.
 
 #### Deploying an Application
 
-Any application containing the required parts of an [application manifest](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/overall-structure) can quickly be deployed from within the Projects tab; just select the application package you wish to deploy and select `icon://share` `Deploy` in the top toolbar, or use the context menu.
+In the CloudBackend PaaS an application is deployed from its project. The app is the folder under `Development` in the project's database that holds the [application manifest](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/overall-structure), named `index.xml`. `Validate` in the project's `Development` tab checks the app's applications, views and processes first.
 
+`Deployments` in the left menu shows a board with a lane for each project, and a project's own `Deployments` tab shows the same board for that project only. A card moves from left to right through five columns: `My Code` (your own copy of the code), `Private Preview` (your copy running on an address only you can sign in to), `Project` (the project's code in its `Development` folder), `Test` (frozen versions being tested) and `Live` (the versions your users see). `Test as` on the Project card freezes the project as the next version and puts it in Test, and `Make Live` on a Test card puts that version live.
 
-This will open the `Deploy Wizard`, where you set the name of your deployment. The name is used both internally and as the host name in the deployment's access URL, so it may only contain lowercase letters and digits; it is prefilled from the name of your project. The wizard only deploys from the `home` and `tenant` drives, and the application manifest in the container must be named `index.xml` (the wizard offers to rename it for you if it is not). A deployment always uses the latest available XIOS/3 release.
+Each Test and Live version, and each Private Preview, is published on its own address with a random name; `Copy Link` on the card copies it. More information about managing deployments can be found [here](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/managing-deployments).
 
-When you click `Deploy` the wizard validates the name and the application files, bundles external dependencies and rewrites absolute paths, adds an index page and a datatypes object to your project, and publishes it on the web. Your deployed application then appears as a card in its **deployment pipeline** in the Deployments tab, ready to be promoted through the `Development`, `Shared`, `Staging` and `Production` stages.
-
-Which stage the card starts in follows from the drive you deploy from, and is not a choice in the wizard: a project on your `home` drive becomes a **private** `Development` deployment, a project on the `tenant` drive becomes a **public** `Shared` deployment. In both cases the project container itself is published, so the deployment is served straight out of `home://Applications` or `tenant://Applications` in the CloudBackend database. Only the `Staging` and `Production` snapshots get containers of their own, under `tenant://Deployments`.
-
-More information about managing deployments can be found [here](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/managing-deployments).
-
-> **Note:** Anything inside the deployed container will be externally accessible, e.g. visible and downloadable. Editing, removing, or replacing objects in the deployed container will change the deployed application, if the deployment URL is reloaded in the browser.
+> **Note:** A deployed application is accessible from anyone on the Internet, so give it a login screen when it holds anything private. A version in Test or Live is locked: it can be read and removed, but nobody can write to it without first changing its rights.
 
 #### Adding Login Screen
 
-To enable you to quickly deploy a fully functional application you may also add a customizable login screen to show before your application is launched. The login screen is not part of the Deploy Wizard. You add and customize it afterwards with the `Login Configurator`, opened from the `Configure Login Page...` button in the properties panel of the Deployments tab. That button is available for a deployment in the `Staging` stage, and the configuration you save there is carried forward when the deployment is promoted to `Production`. You can also add a login screen manually by editing your application manifest before deploying. Explained below and [here](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application).
+To enable you to quickly deploy a fully functional application you may also add a customizable login screen to show before your application is launched. In the project's `Development` tab, `Add login screen...` opens the `Login Configurator`, which writes the login screen into the app's `index.xml`, so it comes with the code into every version you deploy. `Edit login screen...` changes it. You can also add a login screen manually by editing your application manifest. Explained below and [here](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application).
 
-Clients are used to distinguish between different user bases or application areas, for instance web, mobile or IoT solutions, and give you statistics about your users per client. Deployments made through the Web UI are registered against your tenant's *Web* client, which is created for you the first time it is needed. The client type can be changed in the properties dialog in the Clients tab. Read more about Clients here.
+Clients are used to distinguish between different user bases or application areas, for instance web, mobile or IoT solutions, and give you statistics about your users per client. The `client` element of the login screen names the client a deployment uses. Read more about Clients here.
 
 #### Adding Login Screen Manually
 
@@ -58,7 +53,7 @@ Step four can be omitted if you just want a default login screen. More informati
 
 #### User Creation and Management
 
-To enable external users to be created, including password recovery for these, from the login screen you first need to set up the CRM module of CloudBackend. More information about how this is done can be found here.
+External users can create accounts, and recover their passwords, from the login screen. To send them your own mails through your own mail host, set up the CRM module of CloudBackend. More information about how this is done can be found here.
 
 To enable user creation and password recovery you just add [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create) and `reset` elements within your [`login`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login) element in the application manifest. The text you write in this element will be the text shown for each link on the login page.
 
@@ -74,21 +69,19 @@ More information about user creation and management can be found [here](https://
 
 In order for your external users to create accounts on your application, and for them to reset / recover any forgotten passwords, you just add [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create) and `reset` elements within your [`login`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login) element in the application manifest. Adding one or both of these elements will show the corresponding link on the login page, omitting one or both will not show that link. The text you write within the element will be the text shown on the login page, for example `<create>Create User</create>` will enable user creation and show the text *Create User* for the link on the login page.
 
-> **Note:** To enable external users to be created, including password recovery for these, from the login screen you first need to set up your CRM module of CloudBackend. More information about how this is done can be found here.
+> **Note:** To send the mails of account creation and password recovery through your own mail host, set up the CRM module of CloudBackend. More information about how this is done can be found here.
 
 #### How Users are Created
 
-When an external user wants to create an account using the Create Users application they will fill in the necessary information in the UI, such as desired username, password and email. The application will automatically check credentials, for example so that there are no existing users with that name or email, and if everything is good create the user and send an email for them to verify.
+When an external user wants to create an account using the create account page of the login screen they will fill in the necessary information in the UI, such as desired username, password and email. The application will automatically check credentials, for example so that there are no existing users with that name or email, and if everything is good create the user and send an email for them to verify.
 
 #### Managing Users
 
-Users created through the Create Users application will appear in the [Identities tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment). This is also where you will do most of the user management.
+Users created through the login screen will appear in the [Identities tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment). This is also where you will do most of the user management.
 
 #### Password Recovery
 
-> **Note:** This is an upcoming feature, that is not released yet. You may still add a password recovery text and link to your login screen, and it will show up and work as soon as we release the feature.
-
-Built into the service is also ways for users to recover and reset lost passwords. Clicking the link for password reset (if enabled) on the login page of your application will open a dialog for the user to enter their username, after which an email with a link to reset the password will be sent to the email tied to that user.
+Built into the service is also ways for users to recover and reset lost passwords. Clicking the link for password reset (if enabled) on the login page of your application opens the password reset page, where the user enters the email they sign in with. An email with a link to reset the password is then sent, and the link opens the page where the new password is entered.
 
 To enable password recovery just add the `reset` element within your [`login`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login) element in the application manifest. The text you write within the element will be the text shown on the login page, for example `<reset>Forgot password?</reset>` will enable password reset and show the text *Forgot password?* for the link on the login page. If this element is omitted, there will be no password reset link in the login page UI.
 
@@ -104,7 +97,7 @@ After deploying an application, your users can access it using the provided url 
 
 To get started with this tutorial, we need a few things.
 
-1. Firstly, we need a deployed application (located in `home://Applications` or `tenant://Deployments`). You can follow the [deploy tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials/application-deployment) tutorial to get one.
+1. Firstly, we need a deployed application, a Test or Live version on the Deployments board. You can follow the [deploy tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials/application-deployment) tutorial to get one.
 2. Then, we need an IDE for creating the android application. You can get Android Studio [here](https://developer.android.com/studio).
 
 For more information about how to install Android Studio, you can follow Google's tutorial on it [here](https://developer.android.com/codelabs/basic-android-kotlin-compose-install-android-studio#0). For the tutorial, Android Studio Panda 1 Patch 1 (Released February 13, 2026) was used on Windows 11.
@@ -239,7 +232,7 @@ class MainActivity : AppCompatActivity() {
 }
 ```
 
-To start, we need to get the `WebView` and give it access to run javascript and use DOM Storage. Then we define the url to the deployment (retrievable from the properties of the deployment object in `home://Applications` or `tenant://Deployments`) and some final code to handle back button presses since the default behavior is to exit the application. Simply add the code below underneath of `ViewCompat.setOnApplyWindowInsetsListener`.
+To start, we need to get the `WebView` and give it access to run javascript and use DOM Storage. Then we define the url to the deployment (`Copy Link` on the deployment's card copies it) and some final code to handle back button presses since the default behavior is to exit the application. Simply add the code below underneath of `ViewCompat.setOnApplyWindowInsetsListener`.
 
 **Defining the WebView**
 
@@ -316,7 +309,7 @@ Locates the `WebView` in the layout by its ID and enables JavaScript and DOM sto
 **Line 32 - 41**
 Attaches a `WebViewClient` to handle page navigation and overrides the error function to print any loading failures to the developer console.
 **Line 42**
-Tells the `WebView` to load the specific web address provided in the string. You can find this URL in the properties of your deployment in `home://Applications` or `tenant://Deployments`.
+Tells the `WebView` to load the specific web address provided in the string. `Copy Link` on the deployment's card copies this URL.
 **Line 44 - 53**
 Registers a custom back-button handler that checks if the `WebView` has internal history to go back to; if not, it allows the app to close normally.
 
@@ -424,7 +417,7 @@ After deploying an application, your users can access it using the provided url 
 
 To get started with this tutorial, we need a few things.
 
-1. Firstly, we need a deployed application (located in `home://Applications` or `tenant://Deployments`). You can follow the [deploy tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials/application-deployment) tutorial to get one.
+1. Firstly, we need a deployed application, a Test or Live version on the Deployments board. You can follow the [deploy tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials/application-deployment) tutorial to get one.
 2. For making iOS applications you are required to have a MacBook as they are the only ones to be able to build for the Apple ecosystem.
 3. Then, we need an IDE for creating the iOS application. You can get Xcode [here](https://apps.apple.com/us/app/xcode/id497799835?mt=12).
 
@@ -560,7 +553,7 @@ The image below shows a currency converting app running on the emulated iPhone 1
 
 ## Login Application
 
-When deploying an application from the [Projects tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) you have the option to add a login screen to your application. This will automatically add the necessary resources to your application manifest, and the elements can be edited in the [Deployments tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) for a selected deployment. If you wish to edit the elements directly in the application manifest this can easily be done by following the steps below.
+In the project's `Development` tab of the CloudBackend PaaS, `Add login screen...` opens the Login Configurator, which adds a login screen to your application. It writes the necessary elements into your application manifest, `index.xml`, and `Edit login screen...` changes them later. If you wish to edit the elements directly in the application manifest this can easily be done by following the steps below.
 
 If you wish to customize the login screen directly in your application manifest you need to do these four simple steps:
 
@@ -578,37 +571,71 @@ To quickly customize the most visible parts of the login screen you just have to
 **Login Settings Element**
 
 ```xml
-<login>
-  <background dark="true">https://www.xios3.com/files/junglewebbg.png</background>
+<login session="true">
+  <background>https://www.xios3.com/files/junglewebbg.png</background>
   <logo>https://www.xios3.com/files/logoxiosv2b.png</logo>
+  <buttonColor>#1d6fc4</buttonColor>
+  <linkColor>#1d6fc4</linkColor>
   <title>My XIOS/3 Application</title>
   <description>Please sign in using your credentials.</description>
-  <copyright>Copyright © 2024 XIOS/3 AB, All rights reserved.</copyright>
-  <create>Create new user</create>
-  <reset>Forgot password?</reset>
+  <button>Sign in</button>
+  <copyright>Copyright © 2026 XIOS/3 AB, All rights reserved.</copyright>
+  <createPrompt>New here?</createPrompt>
+  <create>Create an Account</create>
+  <reset>Forgot your password?</reset>
+  <support>support@example.com</support>
   <client>webClient</client>
+  <eula>false</eula>
+  <signup>
+    <title>Create your account</title>
+    <description>Fill in your details to get started.</description>
+    <button>Create Account</button>
+    <names>true</names>
+    <country>false</country>
+    <username>true</username>
+    <repeat>true</repeat>
+  </signup>
+  <recovery>
+    <title>Reset your password</title>
+    <description>Enter the email you sign in with and we'll send you a reset link.</description>
+    <button>Send Reset Link</button>
+  </recovery>
 </login>
 ```
 
 Explanation:
 
-- `background`: The background of the login screen. Can be set as a URL to an externally accessible image, the name (with file ending) of an image uploaded into the selected Deployment's container, or a `#000000` to `#ffffff` color. (Setting two colors separated by a comma (,) will create a bottom-up gradient between the first and second color.) The `background` element can also have the attribute `dark` with values `true` or `false` if you already know if your background is dark or light, so that the color of fonts can be set accordingly. If this is omitted XIOS/3 will automatically try to set the proper font color.
-- `logo`: The main logo shown. Can be set as a URL to an externally accessible image, or the name (with file ending) of an image uploaded into the selected Deployment's container.
-- `title`: The main title on the login screen. Often the title of the application, or company name.
+- `session`: `true` lets a stored session sign the user in again without showing the login screen; `false` asks for the credentials every time.
+- `background`: The background of every page. Can be set as a URL to an externally accessible image, the name (with file ending) of an image uploaded into the selected Deployment's container, or a `#000000` to `#ffffff` color. (Setting two colors separated by a comma (,) will create a bottom-up gradient between the first and second color.) Everything that sits directly on the background, the logo and the copyright line, is readable on light and dark colors alike, so there is nothing else to set.
+- `logo`: The logo shown above the card on every page. Can be set as a URL to an externally accessible image, or the name (with file ending) of an image uploaded into the selected Deployment's container.
+- `buttonColor`: A hex color that fills the buttons on every page. Omit it for the default blue.
+- `linkColor`: A hex color for the links on every page. Omit it to use the button color.
+- `title`: The title of the sign in card. Often the title of the application, or company name.
 - `description`: The text shown below the title, such as description of the application or a prompt to the user.
-- `copyright`: Copyright text shown at the bottom of the login page.
-- [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create): Sets text shown for opening the Create User application. If this element is omitted a link to opening Create User application will not show.
-- `reset`: Sets text shown for opening the Reset Password application. If this element is omitted a link to opening Reset Password application will not show.
+- [`button`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/button): The text of the sign in button. Defaults to `Sign in`.
+- `copyright`: Copyright text shown at the bottom of every page.
+- `createPrompt`: Text shown before the create account link, such as `New here?`.
+- [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create): Sets text shown for opening the create account page. If this element is omitted the page cannot be reached.
+- `reset`: Sets text shown for opening the password reset page. If this element is omitted the page cannot be reached.
+- `support`: An email address, shown as a `Contact us` link on the sign in page and after a password reset request.
 - `client`: Sets which of your defined Clients this deployment will use for gathering metrics. This will not be visible on the login screen.
+- [`tenant`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/tenant): The tenant to sign in to, when it is not given in the address (`?tenant=`).
+- [`view`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view): A sign in view of your own instead of the built-in one, as an address or a path relative to the application document.
+- `project`: The group id of the app's project. A user who creates an account on the login screen joins the project in the same step, as its join rules allow: as a member, with a join request, or not at all when the project is closed, in which case the account is not created either. An id that is not a project of the tenant, for instance a deleted project or an app deployed on another tenant, refuses every sign-up, and the create account page says sign-up is not set up for the app. Omit it to join none.
+- `eula`: `true` makes the create account page require acceptance of the end-user license agreement.
+- `signup`: The create account page: its `title`, `description` and `button`, and whether to ask for first and last `names`, for a `country`, for a `username` (when `false`, the email address becomes the username) and to `repeat` the password. Passwords must be at least 16 characters.
+- `recovery`: The `title`, `description` and `button` of the page that sends the password reset email.
+- `newPassword`: The `title`, `description` and `button` of the page the reset email links to, where the new password is entered.
+- `verify`: The `title`, `description` and `button` of the page an email verification link opens, once the email is verified. Defaults: `Your email is verified`, `You can now sign in to your account.` and `Sign in`. A tenant with its own mail host can send its own verification mail: an email rule with the `createVerificationLink` action whose link is the app's address with `?verify={$action:createVerificationLink/verificationLink/@code}`. The page verifies the email, or says that the link can't be used (already used or not valid) or that it should be tried again later. `required`=`true` (or `1`) makes the app require a verified email, which the API itself doesn't: a sign in with an email that isn't verified ends the session and comes back to the sign in page, which shows the `pending` text (default `Please verify your email first. Check your inbox for the link.`). Before the session ends, the login application asks for a new link (`sendVerificationCode`), and when the API accepts it, the page adds the `resent` text (default `We sent you a new link.`). The API fires the tenant's `sendVerificationCode` event without a project, so the new link is mailed only when the tenant has an email rule on that event. After creating an account the page shows that text instead of saying the user can sign in. Without it, an unverified user signs in as before.
 
 An image of the login screen with this example code can be seen below.
 
-> **Note:** To send designed e-mail from your own SendGrid account during end user creation and password recovery requires that you have set up your CRM module of CloudBackend. The CRM module has not been released yet.
+> **Note:** To send your own designed e-mail through your own mail host during end user creation and password recovery, set up a mail host and the mails in the CRM module of CloudBackend. More information about how this is done can be found here.
 
 
 #### Customizing Login Further
 
-For experienced XIOS/3 users there is also the possibility to customize the entire login application, done by editing the login.xml view and process code within XIOS/3.
+For experienced XIOS/3 users there is also the possibility to customize the entire login application: the views under `xios/apps/login/views`, the page processes under `xios/apps/login/processes` (`signin.xml`, `signup.xml`, `recovery.xml`, `verify.xml`) and the login process `xios/apps/login.xml` that opens the channel and starts the application.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application>*
 
@@ -616,123 +643,49 @@ For experienced XIOS/3 users there is also the possibility to customize the enti
 
 ## Managing Deployments
 
-Any application containing the required parts of an [application manifest](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/overall-structure) can quickly be deployed from within the [Projects tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment); just select the application package in `home` or `tenant` that you wish to deploy and select `icon://share` `Deploy` in the top toolbar, or use the context menu.
+Deploy a project to make it available on its own address or domain. `Deployments` in the left menu of the CloudBackend PaaS shows a board with a lane for each project, and a project's own `Deployments` tab shows the same board for that project only. Each lane has five columns, and a card moves from left to right as the work goes from your own copy to what your users see:
 
-The `Deploy Wizard` lets you set your deployment's name, which may only contain lowercase letters and digits because it also becomes the host name of the deployment's access URL. When you finish the wizard, your application is published into the pipeline. Deploying from your own `home` drive gives a private **development** deployment served from that drive; deploying from the `tenant` drive gives a public **shared** deployment. From there you move it forward through the deployment pipeline in the [Deployments tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment). A login screen is not part of the wizard; it is configured afterwards from the properties panel, as described under **Customizing Login Screen** below.
+- `My Code`: your own copy of the project's code, in your `home://Applications`. Only you see it.
+- `Private Preview`: your copy running on an address only you can sign in to.
+- `Project`: the project's main version, the code in its `Development` folder that everyone in the project works on. It is code, not published.
+- `Test`: frozen versions being tested, each on its own address.
+- `Live`: tested versions your users see, with the project's domains.
 
-#### The Deployment Pipeline
+#### Moving a Card
 
+Drag a card to another column, or click it and use the buttons under it. A click selects the card and opens `Properties`, with its version, address, history and files.
 
-In the [Deployments tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) each project is shown as a **pipeline board** with five columns that follow the life cycle of a deployment, from left to right: `My Projects`, `Development`, `Shared Projects`, `Staging` and `Production`. A header above the boards names the five stages and counts how many deployments you currently have in each of them. Every deployment is a **card**. You advance a card by dragging it into the next column, by right-clicking it and choosing the matching `Promote` action, or by pressing the `Promote to <stage>` button in the properties panel. The board only accepts a card into a column when that stage's requirements are met, so an invalid drop is rejected. A card can only ever be moved forward one step at a time, with the exception of `Shared`, from which a card can be moved to either `Staging` or `Production`.
+- `Copy to My Code` on the Project card, or dragging it to `My Code`, makes your own copy.
+- `Private Preview` on your copy runs it on your private address; `Stop Preview` takes that address down.
+- `Replace Project`, from your copy or your preview, replaces the project's code with yours.
+- `Test as` on the Project card freezes the project as the next version and puts it in Test.
+- `Make Live` on a Test card puts that same version live; nothing is copied again.
 
-Each board is labelled with its project name and icon, and carries the client it belongs to (normally `Web`) in the footer under the `Production` column, next to a `Login` marker that appears once a login screen has been configured for that client. Until you have deployed anything the tab shows no boards at all, only a note that deployments appear here after you deploy an application, and a link into the [Projects tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment).
+Versions are numbered `major.minor`. Each version sent to Test takes the next minor number; `New Major Version` on the Project card starts the next major. As you test a version, mark its Test card with `Mark as Verified`, `Mark as Broken` or `Mark as Unchecked`.
 
-Two properties on each card decide whether it may advance. Both are set from the card's right-click menu:
+#### Addresses and Domains
 
-- **Visibility**: *Private* (the card, and with it the deployment's access URL, is only visible to you) or *Public* (visible to everyone in your tenant). Toggle it with `Make Public` / `Make Private` in the context menu.
-- **Test status**: *Unchecked*, *Verified* or *Broken*. Set it with `Mark Verified`, `Mark Broken` or `Mark Unchecked` in the context menu. Only a *Verified* card can move on to Staging or Production, and the `Promote to <stage>` buttons in the properties panel are only enabled for a *Verified* card. Promoting a card to `Shared` or `Staging` resets its test status to *Unchecked*, while promoting to `Production` keeps it *Verified*.
+Each Test and Live version, and each Private Preview, is published on its own address with a random name, so it cannot be guessed or worked out from another one. `Copy Link` copies it. The address uses the project's group id:
 
-#### Stages and What Each One Requires
-
-- **My Projects**: the starting point of the pipeline, showing the source application a deployment is made from. To avoid clutter for users with many projects, this column does **not** list every application in your `home://Applications`. A card only appears for a project that already has a deployment **and** that you own (its source living in your `home://Applications`).
-  *How to enter:* nothing is promoted into this column. A project first enters the pipeline when you deploy it with the `Deploy Wizard` from the [Projects tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment).
-  *Next step:* drag the card into `Development` to create a development deployment from the current source. The `Deploy Wizard` already places a card in the stage that follows from the drive you deployed from, so use this mainly when you do not have a development deployment yet, for example when your only card for that project is a `Shared` one deployed from the tenant drive.
-- **Development**: your private working deployment, served from your `home` drive so you can keep iterating on it. Because it is served straight from your live source, any change you make to the application is reflected on its access URL instantly. Just reload the deployment URL to see it.
-  *Private vs. public:* a development deployment is **private** by default, so only you can see it, and no other tenant member sees its pipeline or its access URL. Setting it to **public** (with `Make Public`) lets other tenant members see the pipeline, which also exposes its access URL to them, and is required before you can promote it to `Shared`. Making it private again only hides the pipeline. It does **not** revoke access to the deployment itself, so anyone who saved the access URL while it was public can still reach it.
-  *Others' deployments:* another user cannot promote, publish, edit or delete your development deployment. The only thing they can do to it is set its test status to *Verified*, *Broken* or *Unchecked*.
-  *How to enter:* drag a card from `My Projects`, or deploy a project from your `home` drive with the `Deploy Wizard`.
-  *Multiple development deployments:* drag-and-drop creates only **one** development deployment per project and user. If you already have one of your own the drag is blocked, so move or delete it first. To keep several development deployments of the same project at once, add them with the `Deploy Wizard` instead, giving each a different name.
-- **Shared**: almost exactly like a `Development` deployment (a live copy served straight from its files, so changes show up on the access URL immediately), except it lives in the tenant drive, in a copy of the project under `tenant://Applications`: anyone in the tenant with the right permissions can see it **and edit the actual files**. This makes it the place for a team to collaborate on a project.
-  *How to enter:* the card must be **your own** and its visibility must be *Public*. If it is still private, dragging it onto `Shared` offers to make it public and move it in one step; the `Promote to Shared` button and the context menu action instead ask you to make it public first. A project deployed straight from the tenant drive also lands here.
-  *One card at a time:* a client keeps a single active shared card, so promoting again replaces the shared copy for everyone in the tenant. You are asked to confirm that overwrite, and the history of the card you replace is carried over to the new one.
-- **Staging**: a point-in-time **snapshot** used as a test environment for final checks before going live. Unlike Shared, a staging deployment is frozen: later edits to the source do not change it.
-  *How to enter:* promote a card from `Shared`; its test status must be *Verified* (use `Mark Verified` first).
-- **Production**: the live, final stage, also a point-in-time **snapshot** so the running version stays stable regardless of ongoing development. A production card connected to a custom domain is pinned to the top of the column and locked.
-  *How to enter:* promote a *Verified* card from `Staging`. You may also promote straight from `Shared`, but the board will first warn you to stage it for testing. Production is terminal, so cards cannot be promoted any further.
-
-> **Note:** Domain cards (deployments connected to a custom domain) cannot themselves be dragged between stages. Connecting a domain is covered under **Connecting a Custom Domain** below.
-
-#### Connecting a Custom Domain
-
-In the `Staging` and `Production` columns you can attach a custom domain to a deployment by dragging a normal (non-domain) card onto an existing domain card in the same column; this re-points that domain to the deployment you dropped. You can also connect and disconnect domains from a card's right-click menu. The full domain setup, including DNS, is described further down.
-
-`Connect Domain` asks you for the domain name and then requests a Let's Encrypt certificate for it automatically. If a certificate for that domain already exists and is bound to another deployment, you are asked whether to re-point it to this one instead. `Disconnect Domain` unbinds the domain and removes its certificate; when several domains are bound to the same deployment you get to pick which one to disconnect.
-
-**Replacing the version on a domain:** when you drop a card onto a domain card, the version that was previously connected to that domain is **replaced** by the one you dropped. The replaced version is marked **inactive** and no longer appears as a card in the pipeline. It is not deleted, only hidden.
-
-> **Note:** **Important:** a replaced (inactive) version is not lost and can be brought back. Click a card in that column to open its properties, scroll down to the *Versions* grid, select the version you want, and click the `Restore This Version` button. That version becomes active again and reappears in the pipeline as the one connected to the domain.
-
-
-#### Other Card Actions
-
-A card's right-click menu also offers a few navigation and management actions:
-
-- `Go to Project`: opens the project's source in the [Projects tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment).
-- `Go to Deployment`: opens the container the card is deployed from in the [Database tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) (Database Explorer).
-- `Delete Deployment`: removes the deployment from the pipeline and unpublishes it. Your project files are not touched, so the source container and everything in it stays in the database.
-
-> **Note:** deleting the **last** deployment of a project goes further, and the confirmation dialog warns you about it: the pipeline itself is removed, and with it every `Staging` and `Production` snapshot container that project has under `tenant://Deployments`. Your project in `home://Applications` or `tenant://Applications` is still left alone.
-
-The version shown on a card comes from the deployed application's manifest. For `Development` and `Shared` cards, which serve the live files, editing the version in the manifest updates the card the next time the Deployments tab is loaded. `Staging` and `Production` cards are snapshots and keep the version they were promoted with.
-
-#### The Properties Panel
-
-You can easily manage your deployed applications from the [Deployments tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment). Clicking a card opens the `Properties` panel to the right of the boards; the `Properties` button in the toolbar hides and shows it again, and the `Help` button next to it opens the documentation for the section. Clicking empty board space clears the selection. The panel holds:
-
-- the project's name and icon, the date the card was last `Updated`, its `Version`, and its test `Status` as a badge.
-- a `Promote to <stage>` button for each stage the card can advance to.
-- the `Access URL` the deployed application is reachable on (click it to open the deployment in a browser window; it shows your custom domain once one is connected), the `Client` the deployment belongs to, the date it was `Deployed`, and whether a `Login` screen is configured.
-- `Contents of Deployment`, listing the objects in the deployment's container with the time each was last updated, together with `Go to Project` and `Go to Deployment` buttons that jump to the source project and to the deployed container.
-- a `Versions` grid with the `Restore This Version` button, shown for `Staging` and `Production` cards that have older, replaced versions. See **Connecting a Custom Domain** above.
-- `History`, a log of everything that has happened to the deployment: promotions, test-status and visibility changes, domains connected and disconnected, and version restores.
-- a `Configuration` group with `Connect Domain...` and `Disconnect Domain...` for `Staging` and `Production` cards, and `Configure Login Page...` (labelled `Edit Login Page...` once one exists) for `Staging` cards.
-
-For another user's `Development` card the panel is reduced to what you are allowed to see and do: no promote button and no contents listing.
-
-
-By default, applications are assigned a system domain following these patterns:
-
-**Deployed application Home domain**
+**Test or Live version**
 
 ```console
-https://[tenant]-[username]-[deployment_name].cloudbackend.cloud
+https://[tenant]-[groupId]-[random name].cloudbackend.cloud
 ```
 
-**Deployed application Group domain**
+To use your own domain, add an `A` record for it pointing to `83.140.241.4` at your DNS provider, then use `Connect Domain` on a Live card. `Move Domain Here` moves a domain to another Live version, and `Disconnect Domain` takes it off.
 
-```console
-https://[tenant]-[groupId]-[deployment_name].cloudbackend.cloud
-```
+#### Going Back and Removing
 
-A `Development` deployment uses the home pattern with your user name, a `Shared` deployment the group pattern with the project name. `Staging` and `Production` snapshots also use the group pattern, but their name carries the timestamp of the promotion (for example `myapp_20260729103000`), which is why an access URL changes when a card is promoted into those stages. To use your own external domain, right-click the deployment card in `Staging` or `Production` and choose `Connect Domain`, or use the `Connect Domain` button in its properties panel. This binds the domain to the deployment you acted on automatically, so XIOS routes incoming requests to it. There are no certificate files to select in the Deployments section; the generated certificate configuration (for example `mydomain.com.xml`) is stored in `tenant://Settings/Certificates`. To finish the setup, point the domain's DNS (an `A` record) to `83.140.241.4`.
-
+Older versions of a Live card are listed under `Versions` in `Properties`; select one and press `Restore This Version` to make it live again. `Remove from Test` and `Remove from Live` take a version's address offline and then take the card off the board. The code each version was frozen from is kept in the project's database, under `Deployments/Code`.
 
 #### Customizing Login Screen
 
-The image below shows the configurator for customizing a deployment's login screen. Open it with `Configure Login Page...` in the properties panel of a `Staging` deployment. Any values already set in the application manifest will be visible here, and can be edited. An explanation to each element can be found [here](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application). Any fields that are left empty or erased will not show in the deployment's login screen, and changes only take effect when you press `Save`.
-
-The configuration you save is kept on the project's pipeline, per client, as well as in the deployed application's manifest. That is what lets it survive a promotion: when the staging card is promoted to `Production` a fresh copy of the application is made, and the saved login configuration is written into it again, so you do not have to set the login screen up a second time.
-
-Clients are used to distinguish between different user bases or application areas, for instance web, mobile or IoT solutions, and give you statistics about your users per client. Deployments made through the Web UI are registered against your tenant's *Web* client, which is created for you the first time it is needed. The client type can be changed in the properties dialog in the [Clients tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment). Read more about Clients here.
-
-
-The background can be set as a URL to an externally accessible image, or the name (with file ending) of an image uploaded into the selected Deployment's container, or a `#000000` to `#ffffff` color. (Setting two colors separated by a comma (,) will create a bottom-up gradient between the first and second color.) The Logo can be set as a URL to an externally accessible image, or the name (with file ending) of an image uploaded into the selected Deployment's container.
-
-The `Background Dark / Light` setting tells the login screen whether your background is dark or light so it can choose a readable font color. It maps to the `dark` attribute of the `background` element (see the [Login Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application) section); if you are unsure, leaving it lets XIOS/3 try to detect the right font color automatically.
-
-For a colour you can also use the colour picker next to the `Background` field instead of typing a hex code. To use an image that lives in the deployment's own container, click the folder icon next to `Logo URL` or `Background`; it opens a file picker on that container and fills the field in with the image you choose.
-
-To see a preview of the deployment's login screen you can click on the `Preview` button. This will open a window in the web UI giving you an idea what your login screen will look like. If you make any changes you might have to close the preview and click the button again.
+The login screen comes with the code. In the project's `Development` tab, `Add login screen...` opens the `Login Configurator`, and `Edit login screen...` changes a login screen the app already has. It writes the [`login`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login) element of the app's `index.xml`, described in [Login Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application). The configurator has the tabs `Branding` (logo, background, button and link colors, copyright and support email, shared by every page), `Sign In`, `Sign Up`, `Password Reset` and `Verify`, one per page of the login flow. Optional fields that are left empty will not show in the login screen, titles and buttons fall back to their default text, and changes only take effect when you press `Save`. `Preview...` shows the login screen, and `Remove login screen` takes it out of the app again.
 
 **Show EULA on user creation**: when this box is checked, anyone creating an account through your login screen must accept an end-user license agreement before the account is created. This shows the standard CloudBackend sub-user EULA, or your tenant's own custom EULA if one has been created.
 
-> **Note:** Password recovery is an upcoming feature, which is not released yet. You may still customize a password recovery text and link to your login screen, and it will show up and work as soon as we release the feature.
-
-#### Viewing Deployments in the Database
-
-As mentioned, deployed applications will also appear in the [Database tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) of CloudBackend. A `Development` deployment is your project itself under `home://Applications`, a `Shared` deployment is the tenant copy under `tenant://Applications`, and each `Staging` or `Production` snapshot has its own timestamped container under `tenant://Deployments`. The `Go to Deployment` action on a card takes you straight to the right one. Navigating to the container for a specific deployment will allow you to see the objects for that deployment. This means that you can edit, replace, or remove the application, and any changes will affect that deployment itself. You will also be able to see and edit the properties of a deployed object using the Database Explorer's Properties dialog, as seen in the image below.
-
-
+The full description of the board is found in the Deployments help of the CloudBackend PaaS.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/managing-deployments>*
 

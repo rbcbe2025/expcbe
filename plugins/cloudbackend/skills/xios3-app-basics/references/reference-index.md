@@ -2,12 +2,12 @@
 
 Every component, process operation, event, function, action and method, one line each. Open the linked page for attributes, children and examples.
 
-Every entry links to its reference page on the XIOS/3 developer portal (https://robinsbackend-robinsbackend-portal.cloudbackend.cloud). Generated 2026-12-01.
+Every entry links to its reference page on the XIOS/3 developer portal (https://robinsbackend-robinsbackend-portal.cloudbackend.cloud). Generated 2026-12-08.
 
-## Components (55)
+## Components (56)
 
 - **[Accordion](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/accordion)** — This component defines a set of vertical sliding panels resembling an accordion.
-- **[App](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/app)** — This component allows an application to run as a component within another application.
+- **[App](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/app)** — Runs a whole application inside a view of another application.
 - **[Boxlist](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/boxlist)** — Defines an boxlist plate component that gives a searchable overview of a list of some sort.
 - **[Breadcrumbs](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/breadcrumbs)** — Creates a clickable path into a structure, like a path to an Object.
 - **[Bush](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/bush)** — Defines a bush, which is a tree type of component that uses lazy loading to build the tree and expands the tree when the user click on branches.
@@ -17,54 +17,56 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[Carousel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/carousel)** — The carousel component shows one child panel at a time and lets the user move between panels as slides.
 - **[CheckBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/checkbox)** — Defines a checkbox that changes its state from checked to unchecked when clicked and then vice versa when clicked again.
 - **[Clock](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/clock)** — Defines a clock component that shows an analog or digital clock.
-- **[CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor)** — The CodeEditor component is a specialized XML editing interface designed for structured markup validation and editing.
+- **[CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor)** — A text editor for code, bound to a document: XML, HTML, CSS, JavaScript, JSON or plain text, with line numbers, syntax highlighting, validation as you type…
 - **[Color](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/color)** — Defines a visual color picker and/or an inputfield for entering colors in hexadecimal format and the picker.
 - **[ColorPicker](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/colorpicker)** — An OKLCH color picker bound two-way to a color node.
 - **[ComboBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox)** — A text field with a dropdown list of choices.
 - **[Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/container)** — Use the container component if you want to create a repeating list of something by building up the design of each list item with ordinary UI components and…
-- **[DataItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/dataitem)** — Defines a component that creates data-dependent menu items.
+- **[DataItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/dataitem)** — Part of Menu: a dataitem in a menu builds menu items from data.
 - **[Date](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/date)** — Defines a date component that is used to format and display date values.
-- **[Divider](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/divider)** — Defines a divider component, which is a simple component that is used to separate item elements in the Menu component.
+- **[Divider](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/divider)** — Part of Menu: a divider is a line between the items of a menu, to group them.
 - **[Dummy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/dummy)** — The dummy component acts as a component placeholder to avoid warnings about non-existing components.
 - **[FileList](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/filelist)** — If you are going to display content from the Data Virtualization Layer with information organized as a filesystem abstraction with Databases, Containers, and…
 - **[Form](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/form)** — Defines a form component that is used to stack and populate traditional form components such as Input, ComboBox and TextArea.
 - **[Grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid)** — Presents data in rows and cells, one row per matched node and one column per cell.
-- **[Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/group)** — Defines a group Container component that will group several components and let them share behavior.
+- **[Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/group)** — Makes its children one set, so that they share a choice: radio buttons where one is picked, buttons where one is pressed, or panels where one is shown.
 - **[HTML](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/html)** — Defines a html
 - **[IconList](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/iconlist)** — The iconlist component is used to visualize lists of things with an icon and a text label describing the icon.
 - **[Identity](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/identity)** — Defines an identity plate component that gives an overview of identities.
-- **[Image](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/image)** — The image component displays an image or icon in the user interface with various options for how to show it under different conditions.
+- **[Image](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/image)** — Shows a picture or an icon: any image format the browser can show, such as PNG, JPEG, GIF and SVG, from a URL or from the theme's icon set through the icon://…
 - **[Input](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/input)** — A single-line, editable text field.
 - **[Item](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/item)** — The item is not a stand-alone component, rather it defines item child elements for the list, menu, and plate components.
-- **[Label](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/label)** — A read-only piece of text - a caption, a value display, a formatted timestamp, or (with look="link") a clickable line of text.
+- **[Label](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/label)** — A read-only piece of text - a caption, a heading, a value display or a formatted timestamp.
+- **[Legacy Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/legacytree)** — Defines a tree view.
 - **[List](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list)** — Shows the items of a document as rows.
 - **[ListView](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/listview)** — Defines a very flexible component that is driven by an XSLT document as well as data, which means in order for the component to work you need to have a…
 - **[Map](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/map)** — Defines a map component utilizing Google Maps.
-- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu)** — Defines a menu plate that contains item elements, which are defined as child elements called Menu Items.
-- **[Menu Item](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu-item)** — Defines static menu items in application menus.
+- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu)** — A popup menu: a plate of items, with dividers between them and data items for items made from data.
+- **[Menu Item](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu-item)** — One entry in a menu: a line of text with an icon, a tick or a radio dot on its left, and hotkey text or a submenu arrow on its right.
 - **[MenuBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar)** — Defines a menubar that is filled with menu component elements.
-- **[Panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel)** — The fundamental layout building block - almost every other layout-bearing component (tabstrip, accordion, and panel itself when nested) renders through the…
-- **[Plate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/plate)** — Defines a plate component that serves as a Container for Plate Item elements.
-- **[Plate Item](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/plate-item)** — Defines static items in the Plate component.
-- **[QR](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/qr)** — Defines a QR code, in the form of a scannable QR code.
+- **[Panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel)** — The fundamental layout building block: a view's content sits in panels, nested as deep as the layout needs, and each tab of a tabstrip is a panel too.
+- **[Plate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/plate)** — The dropdown list of a combobox.
+- **[QR](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/qr)** — Shows a QR code that a phone camera can scan: of a text, such as a link, or of a Wi-Fi network, so a phone can join it without typing the password.
 - **[Radio](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/radio)** — Defines a radio button, in the form of a clickable circle with an optional text label.
 - **[Render](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/render)** — The Render component is used to display a single XML document using an XSLT document and requires that you bind data to the component.
 - **[RichText](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/richtext)** — Defines a Rich Text Editor that makes it possible for end users to style and format text.
 - **[Shell](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/shell)** — Defines a text-based command line interface.
 - **[Slider](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/slider)** — The slider component allow the selection of any value between the min and max values or if the slider has a plate component as a child element, the selection…
+- **[Table](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/table)** — Shows the items of a document as rows with columns.
 - **[TabStrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip)** — A row of tabs, each showing one child panel at a time.
-- **[TextArea](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/textarea)** — A multi-line, editable text field.
-- **[Toggle](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toggle)** — A toggle is a switch between two mutually exclusive states — typically on/off, enabled/disabled, or active/inactive.
+- **[TextArea](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/textarea)** — A multi-line, editable text field for plain text.
+- **[Toggle](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toggle)** — A switch that is on or off: a track with a knob that slides across when it is on.
 - **[ToolBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar)** — The toolbar component is a Container for a specific set of child components.
-- **[Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)** — Defines a tree view.
-- **[Upload](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/upload)** — Allows for uploads from the user's computer or device.
+- **[Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)** — Shows a document's hierarchy as rows that open and close.
+- **[Upload](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/upload)** — Uploads files from the user's computer or device into a drive.
 - **[Video](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/video)** — A simple player for video streams.
 - **[View](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view)** — The view element is the root element for all view documents (UI markup files) that represents the V in the MVC (Model View Controller) design pattern.
 - **[WidgetPane](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/widgetpane)** — A widgetpane is a container that arranges a group of widgets on a grid.
 
-## Operations (29)
+## Operations (35)
 
 - **[action](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/action)** — This operation enables the developer to perform a number of actions on components.
+- **[async](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/async)** — Runs the operations inside it at the same time and ends when all of them have ended.
 - **[bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind)** — This operation enables users to bind data to components, thus utilizing the strength with XIOS/3 to have UI components intelligently bound to data models.
 - **[call](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/call)** — This operation is used to call other steps.
 - **[callMethod](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/callmethod)** — This operation will is used to execute methods on components and even to send parameters to them.
@@ -77,24 +79,29 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/database)** — This operation offers various ways of handling database instructions.
 - **[debug](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/debug)** — This operation is used to debug applications when developing for XIOS/3.
 - **[decision](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/decision)** — This operation defines a switch-statement which is used to test conditions.
-- **[foreach](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/foreach)** — This operation allows you to iterate (loop) using a counter similar to a for( let i = 0; i < 10; i++ ) { } construct.
+- **[download](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/download)** — Downloads a file to the user's computer through the browser.
+- **[foreach](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/foreach)** — This operation allows you to iterate (loop) using a counter similar to a for( let i = 0; i <= 10; i++ ) { } construct.
 - **[friends](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/friends)** — This operation allows you to perform actions on friends or friend groups in the #Friends document (the user's list of friends).
 - **[groups](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/groups)** — This operation allows you to perform action and receive information from groups.
+- **[if](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/if)** — This operation executes the operations inside it when an XPath condition holds.
 - **[login](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login)** — This operation allows you to connect to password protected web services.
 - **[navigate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/navigate)** — This operation is used to navigate in the selection relative to XML documents.
 - **[open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/open)** — This operation is used to open process, view and application documents.
+- **[pow](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/pow)** — This operation solves the API's proof-of-work challenge for signing up, so the createUser instruction of the tenant operation can send it.
 - **[print](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/print)** — This operation is used to print documents.
 - **[rollBack](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/rollback)** — This operation is used to rollback transactions.
 - **[save](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/save)** — This operation is used to save XML documents.
+- **[scroll](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/scroll)** — This operation scrolls a component into view.
 - **[search](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/search)** — This operation makes the text content within an XML document searchable.
 - **[setSelection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/setselection)** — This operation is used to set selections on components that are already bound to data.
 - **[share](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/share)** — This operation is used for actions related to Window Sharing and Gesture Based Collaboration.
 - **[split](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/split)** — This operation is used to split a string into an XML node-set
 - **[stats](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/stats)** — The stats operation turns a raw XML feed into a chart-ready XML document, declaratively.
+- **[system](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/system)** — Does one thing for the whole system: signs the user out, copies a text to the clipboard, or restarts.
 - **[tenant](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/tenant)** — The tenant operation defines operations related to the tenant e.g users and statistics.
 - **[test](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/test)** — This operation runs a test suite given to it.
 
-## Events (76)
+## Events (79)
 
 - **[Add](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/add)** — This event occurs when the add tab (+) button is clicked.
 - **[AddColumn](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/addcolumn)** — This event occurs when the button to add a column is clicked in the grid.
@@ -110,7 +117,7 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[Authorized](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/authorized)** — This event occurs when the channel or login operation successfully has authorized a login.
 - **[BGColorRelease](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/bgcolorrelease)** — This event occurs when text that has background color is released.
 - **[BGColorSelect](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/bgcolorselect)** — This event occurs when text that has background color is selected.
-- **[Blur](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/blur)** — This event occurs the user clicks outside the component after having set focus to it.
+- **[Blur](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/blur)** — This event occurs when the user leaves the component after having set focus to it.
 - **[BoldRelease](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/boldrelease)** — This event occurs when text that is bold is released.
 - **[BoldSelect](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/boldselect)** — This event occurs when text that is bold is selected.
 - **[BulletListRelease](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/bulletlistrelease)** — This event occurs when a bullet list has been released (unselected) inside a component that allows rich text editing.
@@ -129,12 +136,14 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[Drop](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/drop)** — This event occurs when something is dropped onto the component.
 - **[Edit](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/edit)** — This event occurs after editing has been performed on data in the component.
 - **[EditEnd](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/editend)** — This event occurs after the editfield is closed no matter if changes have been made.
-- **[Empty](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/empty)** — This event occurs when the component is emptied.
+- **[Empty](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/empty)** — This event occurred when the component was emptied.
 - **[Enabled](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/enabled)** — This event occurs when a component is enabled, e.g. from the action enable.
 - **[Enter](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/enter)** — This event occurs when hitting the Enter key while the component is selected.
 - **[Escape](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/escape)** — This event occurs when the ESCAPE key is hit on the keyboard while the component is selected.
 - **[FGColorRelease](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fgcolorrelease)** — This event occurs when text that has foreground color has been released.
 - **[FGColorSelect](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fgcolorselect)** — This event occurs when text that has foreground color has been selected.
+- **[FileUploadComplete](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fileuploadcomplete)** — This event occurs when an upload is over, whether it finished, failed or was cancelled.
+- **[FileUploadStarted](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fileuploadstarted)** — This event occurs when the picked or dropped files have been handed to the upload.
 - **[Focus](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/focus)** — This event occurs when focus has been set on the component.
 - **[FontFamilyRelease](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fontfamilyrelease)** — This event occurs when text that has font-family style has been released.
 - **[FontFamilySelect](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/fontfamilyselect)** — This event occurs when text that has font-family style has been selected.
@@ -153,17 +162,18 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[Loaded](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/loaded)** — This event is triggered by the view when the entire view with its components is setup and ready, i.e. loaded.
 - **[Login](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/login)** — This event occurs when the channel operation requires a login to continue and open the channel.
 - **[LoginFailure](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/loginfailure)** — This event occurs when the login operation has failed to authorize a login.
-- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/menu)** — This event is fired from two different components in two different ways.
+- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/menu)** — This event is fired from different components in different ways.
 - **[Move](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/move)** — This event occurs when the content of the component has been moved.
 - **[MoveItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/moveitem)** — This event occurs when the end user drags a selected item.
 - **[NumberListSelect](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/numberlistselect)** — This event occurs when a numbered list has been selected inside a RichText editor.
+- **[Open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/open)** — This event occurs when the component opens something, which differs with the component: a plate shows its list, and a list, table or tree opens the row the…
 - **[Opened](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/opened)** — This event is triggered by the view when the entire view with its components is visible.
 - **[Paste](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/paste)** — This event will occur when the user clicks on Ctrl+V. It will result in the paste-node being the trigger.
 - **[ReadOnly](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/readonly)** — This event occurs when a component is made read only, e.g. from the action readonly.
 - **[ReadWrite](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/readwrite)** — This event occurs when a component is made read/write, e.g. from the action readwrite.
 - **[Ready](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/ready)** — This event occurs when a component with external dependencies has been loaded and can accept interaction.
 - **[Release](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/release)** — This event occurs on mouse up or when something is deselected depending on the specific component.
-- **[Saved](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/saved)** — This event occurs then the data bound to the component has been saved.
+- **[Saved](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/saved)** — This event occurs when the data bound to the component has been saved, or its changes have been undone.
 - **[Select](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/select)** — This event occurs when the component has been selected.
 - **[SelectedDate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/selecteddate)** — This event occurs when a date is selected and displayed in the Calendar.
 - **[SelectedMore](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/selectedmore)** — This event occurs when an event has been extended from a single day to two or more while in single day view.
@@ -173,9 +183,10 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[Tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/tab)** — This event occurs when the tab button is hit.
 - **[TriggerEvent](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/events/triggerevent)** — This event allows you to catch your own defined events from the ListView and Render components.
 
-## Functions (53)
+## Functions (58)
 
 - **[absolute-path](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/absolute-path)** — A function that resolves a relative path to a document.
+- **[acl-rights](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/acl-rights)** — A function that returns the rights the logged in user holds on a Container or Object, from its ACL: the names read, write, delete and changeACL run together…
 - **[apply-locale](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/apply-locale)** — A function that applies language localization to any XML document.
 - **[capitalize](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/capitalize)** — A function that returns the passed string as capitalized.
 - **[changedate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/changedate)** — A function that allows to add or subtract time for a given date and/or time.
@@ -187,9 +198,12 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[count](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/count)** — A function that returns the number of elements matching your XPath.
 - **[count-selection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/count-selection)** — A function that returns the length of a selection.
 - **[datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/datatype)** — A function that returns the datatype XML of the passed Object.
+- **[decode-uri](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/decode-uri)** — Decodes the percent-escapes in a string, like JavaScript decodeURI.
 - **[document](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/document)** — A function that returns the name of a document without Object extensions (eg. .xml) or Container path.
 - **[downcase](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/downcase)** — A function that returns the passed string in lowercase.
-- **[emitter](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/emitter)** — Returns the id of the emitting component for the event.
+- **[emitter](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/emitter)** — Returns the id of the component that emitted the current event.
+- **[encode-for-uri](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/encode-for-uri)** — Percent-encodes a string for use as one part of a URL, such as a path segment or a query parameter value.
+- **[encode-uri](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/encode-uri)** — Percent-encodes a whole URL, like JavaScript encodeURI.
 - **[escape-string](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/escape-string)** — A function that escapes strings for inclusion in expressions and JSON literals.
 - **[file-exists](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/file-exists)** — A function that returns either true or false depending if an Object (file) exists when passed an Object path.
 - **[filename](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/filename)** — A function that returns the name of the Object (file) from the URL given to it.
@@ -202,7 +216,7 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[get-label](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/get-label)** — A function that returns the locale (localized language version) value of the passed label.
 - **[index-of](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/index-of)** — A function that returns the index of a specific string.
 - **[is-alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-alias)** — A function that checks if an alias has been defined and returns either true() if set or false() it the alias has not been set.
-- **[is-color](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-color)** — A function that returns true() if the supplied parameter is a hex color in the format #fff, #ffffff, or #000,#fff for color ranges.
+- **[is-color](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-color)** — A function that returns true() if the supplied parameter is a color name of the view's theme, or a hex color in the format #fff, #ffffff (also without the #)…
 - **[is-open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-open)** — A function that returns true() or false() depending if a view is open or not.
 - **[is-running](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-running)** — A function that returns the number of instances running of an application.
 - **[is-text-type](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/is-text-type)** — A function that returns true() or false() depending on if a mime-type is a text based type or not.
@@ -214,30 +228,31 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[parsedate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/parsedate)** — A function that parses a string that represents a date and returns it in the requested format.
 - **[position](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/position)** — A function that returns the position of the element requested by the XPath parameter.
 - **[random](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/random)** — A function that returns a random number between x and y.
-- **[read](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/read)** — A function that returns a read-only version of the passed document.
+- **[read](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/read)** — A function that returns the text of the passed expression.
 - **[replace](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/replace)** — A function that returns a string where a substring has been replaced.
 - **[screen](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/screen)** — Evaluates a given media query string using the browser native function window.matchMedia().
 - **[selected-text](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/selected-text)** — A function that returns the user selected text in the currently active view.
 - **[selection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/selection)** — A function that returns the XPath selection of the event object or alias.
 - **[substring](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/substring)** — A function that returns a substring as requested by the parameters passed.
-- **[substring-after](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/substring-after)** — A function that returns the reminder of the string after the pattern in the second parameter.
-- **[substring-before](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/substring-before)** — A function that returns the reminder of the string before the pattern in the second parameter.
+- **[substring-after](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/substring-after)** — A function that returns the remainder of the string after the first match of the second parameter, or an empty string when there is none.
+- **[substring-before](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/substring-before)** — A function that returns the part of the string before the first match of the second parameter, or an empty string when there is none.
 - **[text-selection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/text-selection)** — A function that returns the XPath selection of the event object or alias.
 - **[translate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/translate)** — The translate function returns the first argument string with occurrences of characters in the second argument string replaced by the character at the…
 - **[trim](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/trim)** — A function that returns a string where all whitespace characters in the front and back of the string are removed.
 - **[upcase](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/upcase)** — A function that returns the passed string in uppercase.
-- **[xml](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/xml)** — A function that returns a string that contains XML-like contents into XML.
+- **[wrap-braces](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/wrap-braces)** — Returns the value wrapped in braces, as text.
+- **[xml](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/xml)** — A function that returns the passed expression as XML instead of text.
 - **[xpath-escape](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/functions/xpath-escape)** — Whenever you are expanding expressions within XPath, literals escaping single and double quotes becomes a problem.
 
-## Actions (19)
+## Actions (20)
 
 - **[activate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/activate)** — The activate action is used to set a component to be the active component in a page.
 - **[add](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/add)** — The add action is used to dynamically create (add) components inside other components.
-- **[busy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/busy)** — The busy action will set the component component in a busy, non-responsive state.
-- **[clear](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/clear)** — The clear action clears the value inside Input fields and Textarea.
+- **[busy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/busy)** — The busy action will set the component in a busy, non-responsive state.
+- **[clear](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/clear)** — The clear action clears the value inside Input fields and Textarea, and also clears a ComboBox and a Label (a label also lets go of its bound data).
 - **[disable](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/disable)** — The disable action will make a component grayed out in the GUI and disable all end user interaction to the component.
 - **[enable](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/enable)** — The enable action is the opposite of the disable action and will return the component to its original state.
-- **[error](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/error)** — The error action sets the component in an error state that the component may visualize.
+- **[error](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/error)** — The error action puts a component in the error state; the valid action turns it back.
 - **[focus](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/focus)** — This action will give focus to a component, e.g. an input field.
 - **[hide](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/hide)** — The hide action will make a component disappear from the GUI until it is visualized again using the show action.
 - **[open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/open)** — The open action is used to open ContextMenus.
@@ -245,11 +260,12 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[readwrite](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/readwrite)** — The readwrite action sets the component in write enabled mode, meaning that it accepts user input that would modify the bound data.
 - **[release](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/release)** — The release action is used when simulating an end user interaction with the GUI, performing an event which deselects a component in the GUI without end user…
 - **[select](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/select)** — The select action is used when simulating an end user interaction with the GUI, performing an event which selects a component in the GUI without end user…
-- **[set](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/set)** — The set action sets a simple string value to a component.
+- **[set](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/set)** — The set action sets a simple string value to a component: the text inside the component element, with its {...} expressions filled in.
 - **[show](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/show)** — The show action is the opposite of the hide action and will return the component to its original state, making it visible and interactive for end user events.
+- **[success](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/success)** — The success action puts a component in the success state; the valid action turns it back.
 - **[unbind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/unbind)** — The unbind action is used to unbind data that has been bound to a component using the bind operation.
-- **[valid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/valid)** — The valid action sets the component to a valid (non-error) state that the component may visualize.
-- **[warning](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/warning)** — The warning action sets the component to a warning state that the component may visualize.
+- **[valid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/valid)** — The valid action takes a component out of the error, warning or success state: the border, the class and the message for screen readers go.
+- **[warning](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/actions/warning)** — The warning action puts a component in the warning state; the valid action turns it back.
 
 ## Action Urls (5)
 
@@ -259,7 +275,7 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[searchUser](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/action-urls/searchuser)** — An actionURL that returns an XML node-set of information about a user, including id and alias.
 - **[tap](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/action-urls/tap)** — An actionURL that enables one to tap into a container on a different database, if they're given the corresponding container-id (cid).
 
-## Methods (109)
+## Methods (110)
 
 - **[activate](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/activate)** — The activate-method is used to set focus to a component.
 - **[addWidget](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/addwidget)** — The addWidget-method adds a new widget to a widgetpane while it is running, without the widget having to be listed in the XML up front.
@@ -277,7 +293,7 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[enableAutoSpellcheck](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/enableautospellcheck)** — The enableAutoSpellcheck method is used to enable automatic spellchecking in the RichText component.
 - **[execCommand](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/execcommand)** — The execCommand method is used to perform a command to a component.
 - **[executeCommand](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/executecommand)** — The executeCommand method is used to pass a command to the RichText component.
-- **[flashTab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/flashtab)** — The flashTab method is used to create that appearance that a tab is flashing by switching the selected and unselected visual mode of a tab.
+- **[flashTab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/flashtab)** — The flashTab method is no longer available: the TabStrip component does not have it.
 - **[focus](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/focus)** — The focus-method is used to set focus on windows.
 - **[focusItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/focusitem)** — The focusItem method focuses the selection on an item in the listview.
 - **[focusSelection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/focusselection)** — The focusSelection-method is used to set focus on single selection inside the component.
@@ -332,9 +348,10 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[resetSelection](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/resetselection)** — The resetSelection method is used to reset the selecion in a component.
 - **[restore](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/restore)** — The restore method is used to restore a view (application) window to the desktop.
 - **[restoreAppDlg](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/restoreappdlg)** — Restores the application window from the application toolbar to the desktop.
+- **[runStep](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/runstep)** — The runStep method runs a step of the embedded application, as that application's own trigger would.
 - **[saveChanges](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/savechanges)** — The saveChanges-method saves the layout edits made in a widgetpane to storage.
 - **[search](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/search)** — The search method allows you to search within a document.
-- **[searchMap](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/searchmap)** — The searchMap method allows you to search for a location in a map.
+- **[searchMap](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/searchmap)** — The searchMap method is no longer available: the Map component does not have it.
 - **[selectAll](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/selectall)** — The selectAll method is used to select all rows.
 - **[selectFirstRow](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/selectfirstrow)** — The selectFirstRow method is used to set selection to the first item in the grid
 - **[selectLastRow](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/selectlastrow)** — The selectLastRow method is used to set selection to the last item in the grid
@@ -346,7 +363,7 @@ Every entry links to its reference page on the XIOS/3 developer portal (https://
 - **[setFont](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setfont)** — The setFont methods will set a new font on the component.
 - **[setIcon](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/seticon)** — The setIcon method allows the developer to set a new icon for a view window, by passing a parameter containing the URL to the new icon.
 - **[setImage](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setimage)** — The setImage-method allows the developer to set a background image on a view.
-- **[setLabel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setlabel)** — The setLabel method allows the developer to change the label set for input fields.
+- **[setLabel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setlabel)** — The setLabel method is no longer available: the Input component does not have it.
 - **[setLineIndent](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setlineindent)** — The setLineIndent method allows the developer to set an indentation in pixels in a richtext component.
 - **[setLineMargin](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setlinemargin)** — The setLineMargin method allows the developer to change the line height in a richtext component.
 - **[setParam](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/methods/setparam)** — This is used on the listview-component to send a parameter to the XSLT.

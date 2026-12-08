@@ -2,7 +2,7 @@
 
 The proxy guide (configuration and process code) and the chatbot tutorial's proxy and process pages. references/ai-and-integrations-via-proxy.md builds on these; the code concept for binding a component to an external API is in xios3-app-basics references/recipes.md.
 
-5 topics from the published XIOS/3 documentation, generated on 2026-11-30. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+5 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -26,7 +26,7 @@ In this section we will describe how to setup and use an API proxy. Specifically
 
 To configure an API we need two things.
 
-Firstly, a file within the tenant://Settings/Proxy container. This is easily configurable from the Proxy section by simply creating one and editing it through the properties sidepanel. The resulting file is an xml-type file with a root-element named proxy. For advanced users you could edit the file directly, however editing throught the UI is the recommended way.
+Firstly, a file within the tenant://Settings/Proxy container. This is easily configurable from the Proxy section of the CloudBackend PaaS by clicking `Create` and editing it in the `Properties` panel. The resulting file is an xml-type file with a root-element named proxy. For advanced users you could edit the file directly, however editing throught the UI is the recommended way.
 
 ```xml
 <?xml version="1.0"?>
@@ -43,7 +43,7 @@ Firstly, a file within the tenant://Settings/Proxy container. This is easily con
 </proxy>
 ```
 
-Secondly, a key needs to be setup. To do so press the keyring button in the proxy section. This will launch an application where you can choose which group and wether to create, edit or delete this key for the chosen group. The key **needs to match the service name given.** It can also include some descriptive information and if needed any volatile information (e.g. authentication tokens).
+Secondly, a key needs to be set up. To do so open the [Keyring](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/proxy) application, where you can choose which group and whether to create, edit or delete this key for the chosen group. The key **needs to match the service name given.** It can also include some descriptive information and if needed any volatile information (e.g. authentication tokens).
 
 #### Secrets
 
@@ -71,23 +71,20 @@ The first is a `channel` operation which gives you the protocol to access your p
 ```xml
 <operation name="channel" value="proxy_name">
   <name>channel_name</name>
-  <protocol>APIProxy</protocol>
+  <protocol>PROXY</protocol>
   <adapter path="/" type="CompactJSON"/>
 </operation>
 ```
 
-In the example above proxy_name would be whatever name you've given your proxy, channel_name can be what makes sense to you, APIProxy is the neccessary protocol to use when handling proxies and CompactJSON is one of the adapters that we require to handle the incoming data. In the case of CompactJSON it will take the entire response and convert it into a xml-structure to be easier handled when developing an application.
+In the example above proxy_name would be whatever name you've given your proxy, channel_name can be what makes sense to you, PROXY is the protocol to use when handling proxies and CompactJSON is the adapter that handles the incoming data. In the case of CompactJSON it will take the entire JSON response and convert it into an XML structure to be easier handled when developing an application.
 
 ```xml
-<operation name="callService" value="channel_name://">
-  <body>
-    <method>GET</method>
-    <http-path>/path/to/my/api</http-path>
-  </body>
+<operation name="callService" value="channel_name://path/to/my/api">
+  <method>GET</method>
 </operation>
 ```
 
-Here we simply call the api with the name we gave it when creating the channel. Depending on how it was configured in the initial proxy-file we can also pass override parameters in the body-element.
+Here we simply call the API with the channel name we gave it when creating the channel. The path after `channel_name://` is sent as the `http-path`, query parameters (`param` elements, or `?` in the address) as `http-append-params`, and the `method` as the HTTP method. A `body` element is sent as the `http-data` of a `POST` or `PUT`; without `method`, a call with a body is a POST.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/proxy/process-code>*
 
@@ -150,7 +147,7 @@ The things that our process code need to do are the following:
           <component view="chatbotView" name="chat"/>
         </operation>
       </step>
-  </proccess>
+  </process>
 ```
 
 The first step for our process is setting up a [channel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/channel). This allows us to use the proxy we defined earlier, with our secret API key. We use this channel on in our [callService](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/callservice) operation, which allows us to make direct API calls to a specific endpoint.
@@ -185,7 +182,7 @@ Finally we declare the `conversationDoc` [alias](https://robinsbackend-robinsbac
   <id>ag_019c478f9cf875f7b3f851ed86ea5c76</id>
   <version>0</version>
   <created_at>2026-02-10T12:38:40.143930Z</created_at>
-  <updated_at>2026-02-10T12:38:40.143932Z</updated_at>S
+  <updated_at>2026-02-10T12:38:40.143932Z</updated_at>
   <deployment_chat>false</deployment_chat>
   <source>api</source>
 </_X30_>
@@ -312,7 +309,7 @@ The following code is the full code for handling messaging with our chatbot. It 
 
 </step>
 
-<step id="disableChat">'
+<step id="disableChat">
   <operation name="action" value="#chatbotView">
     <component name="aiInput" action="clear"/>
     <component name="aiInput" action="disable"/>
@@ -358,7 +355,7 @@ Author: Pontus Grandin
 
 ## Setting up a proxy
 
-In this tutorial we will learn how to set up an AI chatbot, which could be used for answering questions about products or provided services. Just like in the [User Actions](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/useractions-tutorial) tutorial we will be creating an [application component](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/types), which are components that are practically applications in their own right. In this tutorial we will learn how to set up an AI chatbot using [Mistral's free API tier](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key), but this process should be similar for other API providers.
+In this tutorial we will learn how to set up an AI chatbot, which could be used for answering questions about products or provided services. In this tutorial we will learn how to set up an AI chatbot using [Mistral's free API tier](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key), but this process should be similar for other API providers.
 
 ### Configuring the proxy
 
@@ -371,24 +368,24 @@ Following is a short explanation of the necessary fields and the best practices 
 
 **Necessary fields:**
 
-1. Proxy Name
-2. API Domain
+1. Proxy name
+2. API domain
 3. Authorization method
-4. HTTP Header
-5. Header Value
-6. API Key
+4. HTTP header
+5. Header value
+6. Secret API key
 
-The `Proxy Name` field is self-explanatory and is the name of the proxy as it's seen in the dashboard. It's also what will be used to reference the proxy inside XIOS/3 process code. It carries signifance for the naming scheme of the `Header Value` field as will be seen later. Best practice is to keep the name in lowercase.
+The `Proxy name` field is self-explanatory and is the name of the proxy as it's seen in the dashboard. It's also what will be used to reference the proxy inside XIOS/3 process code. It carries signifance for the naming scheme of the `Header value` field as will be seen later. Best practice is to keep the name in lowercase.
 
-The `API Domain` field is the URL that the proxy will point to. In some cases it may be useful to have the proxy point to a single endpoint, however in our case we will add the endpoints in the XIOS/3 process code.
+The `API domain` field is the URL that the proxy will point to. In some cases it may be useful to have the proxy point to a single endpoint, however in our case we will add the endpoints in the XIOS/3 process code.
 
-The `Authorization Method` field is the way the proxy will send the authorization to the endpoint. Our endpoint takes the API key as a header so we have the `Add http-header` selected.
+The `Authorization method` field is the way the proxy will send the authorization to the endpoint. Our endpoint takes the API key as a header so we have the `Add http-header` selected.
 
-The `HTTP Header` field is the header in which the API key will be sent. The Mistral API accepts the key in the `Authorization` header.
+The `HTTP header` field is the header in which the API key will be sent. The Mistral API accepts the key in the `Authorization` header.
 
-The `Header Value` field and dropdown selection is the value that thg:\AI tutorial\proxyACL.pngce `HTTP Header` takes when sent to the API. Take care here as the input field must be written in the following format: `${proxyName_key}`. In our case that will be `${chatbot_key}`. The dropdown selection is the prefix to the value, in our case Bearer. Some API's take another prefix, such as AWS.
+The `Header value` field and dropdown selection is the value that the `HTTP header` takes when sent to the API. Take care here as the input field must be written in the following format: `${proxyName_key}`. In our case that will be `${chatbot_key}`. The dropdown selection is the prefix to the value, in our case Bearer. Some API's take another prefix, such as AWS.
 
-The `API Key` field is your private API Key which will be used to authenticate the request to the server. This should be replaced with **your** key. If you plan to follow along with the tutorial I recommend getting a free API key from [Mistral](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key) from their experimental API tier.
+The `Secret API key` field is your private API Key which will be used to authenticate the request to the server. This should be replaced with **your** key. If you plan to follow along with the tutorial I recommend getting a free API key from [Mistral](https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key) from their experimental API tier.
 
 #### Setting up proxy rights
 

@@ -27,7 +27,7 @@ export const START_PATHS = ['reference/components/button.md', 'cli/command-line-
 
 /** Corpus id -> the URL segment its routes live under (src/routes.js; the XIOS/3 corpus id is
  *  "xios", its URL segment "xios3"). Duplicated here to keep this module dependency-free. */
-export const urlPrefix = { xios: 'xios3', cloudbackend: 'cloudbackend' };
+export const urlPrefix = { xios: 'xios3', cloudbackend: 'cloudbackend', cloudtop: 'cloudtop' };
 export const routePrefix = (corpus) => urlPrefix[corpus] || corpus;
 
 /** The query as search words: lower case, split on white space. */

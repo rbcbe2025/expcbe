@@ -89,6 +89,24 @@ where the two releases differ. The webshare items are the host's behaviour and w
   more than halved the time to a warm page. On 2026.9.0 they are still reused: the design kit's example
   made 12 requests with or without the preloads, none twice, and listed its records in 373 ms against
   667 ms at 40 ms a response.
+- **A name is used once in a view, an `<item>`'s included.** The runtime compares every named node under the
+  view: a navigation `<item name="items">` beside a list named `items` logs `Name "items" of node ... is the
+  same as on ...` many times on every load (2026.9.0 and 2026.11.0, measured 2026-12-04). Prefix the names of
+  navigation items (`navItems`); `designkit.py check app` fails on a repeated name.
+- **A tag the runtime does not register draws nothing, and says nothing.** The hosted runtime builds a
+  component only for the tags in its `config/system.xml` (and the app's own `<components>`). Any other tag in a
+  view leaves no element and no console line, and `getComponent` still returns an object for it, so nothing
+  fails. The view schema names 31 tags the runtime does not register, among them `progressbar`, `rating`,
+  `shape`, `spinner`, `info`, `expander`, `player`, `chart`, `movie` and `icongrid`: all 31 drew nothing in a
+  panel on 2026.9.0, and all but `music` on 2026.11.0 (measured 2026-12-04 and 05). Components inside such a tag
+  are drawn as if it were not there, without their `label=` text. `<row>` is the exception: it is the row of a
+  `table` or `form` panel, and those two types draw only what is inside a `<row>`. In a flow, columns or rows
+  panel the components inside a `<row>` fail to initialize, and so does a component placed straight into a
+  table or form panel; the console says so both times (all five types, both releases, 2026-12-06).
+  `lint_project` warns on 29 of the names under a panel and on a filled `<row>` outside a table or form panel
+  (G05; not `music`), and passes any other unknown tag. Use a tag only when
+  `xios3_lookup` has its card, inside the parent the card names (a `divider` draws only in a `menu`); for a
+  progress bar take the library's `progress` piece (`xios3_library`).
 - **Test with network latency**, not only on your own machine — for example a local server that
   delays each response by 250 ms. Ordering problems between documents and scripts only show up there.
 - **Test drag and drop with the button held.** The runtime starts a drag only once the mouse button

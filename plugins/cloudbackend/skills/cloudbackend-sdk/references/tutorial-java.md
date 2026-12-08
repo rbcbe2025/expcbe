@@ -2,7 +2,7 @@
 
 Installation, asynchronous programming, delegate structures and the three exercises.
 
-9 topics from the published CloudBackend documentation, generated on 2026-11-25. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+9 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -17,6 +17,8 @@ Installation, asynchronous programming, delegate structures and the three exerci
 - [Scripts](#scripts)
 
 ## Tutorial Java SDK
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 - [Exercise 1](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/tutorial-java-sdk/exercise-1) section
 - [Exercise 2](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/tutorial-java-sdk/exercise-2) section
@@ -363,7 +365,7 @@ sh run.sh
 
 - [Ubuntu LTS](https://ubuntu.com/) Linux operating system on x86_64
 
-- [SDK](https://github.com/CloudBackend-AB/CloudBackendSDK) — Software Development Kit (zip file) which includes the template files used with the exercises.
+- [SDK](https://github.com/CloudBackend) — Software Development Kit (zip file) which includes the template files used with the exercises.
 
 ### Installation
 

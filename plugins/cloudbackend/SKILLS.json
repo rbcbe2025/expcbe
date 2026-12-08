@@ -1,39 +1,39 @@
 {
-  "generated": "2026-12-01",
+  "generated": "2026-12-08",
   "skills": [
     {
       "name": "cloudbackend-rest-api",
-      "version": "2026.11.22",
+      "version": "2026.12.8",
       "content_hash": "e1d7188020ff3b54",
-      "sha256": "9fb358f274a212f6eb1a7a054f2ca961ef42c921ad9fbd02bed953768845f5e9",
+      "sha256": "8a7bc1f9ccd628ae1a670825b5e856466efd565017e96926fe0bbdf105f5278d",
       "files": 15
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.11.30.2",
-      "content_hash": "cce05e1eafe807d4",
-      "sha256": "71e3dd77b7399a39c5c0052d841fb6cc45cb0eeef200c02507c8a61bfc2d58f7",
-      "files": 17
+      "version": "2026.12.8",
+      "content_hash": "d778434a1e5a9c22",
+      "sha256": "ad47f74a921d4524114126c83072d0af5a8ad20fe4278c61c8ce6236d7a2c41c",
+      "files": 26
     },
     {
       "name": "cloudbackend-sdk",
-      "version": "2026.11.25",
-      "content_hash": "c29b6932b04dff43",
-      "sha256": "db9204c7efc0814126bd9fa8d7f808a81192c7404f666c3a8c7c437345f69bd8",
+      "version": "2026.12.8",
+      "content_hash": "56ad82321cb43e32",
+      "sha256": "cc4341f9ff98c065909b110c596d5eafe7a88256820b324c05ca317c85e50b09",
       "files": 5
     },
     {
       "name": "singularity-database",
-      "version": "2026.11.27",
-      "content_hash": "17752ed009b620ba",
-      "sha256": "c41a752d0cd2e5da89fabd6af07af8d5181ed859ca0832379c2d53c7d547a444",
-      "files": 10
+      "version": "2026.12.8.2",
+      "content_hash": "6ef7ed336b499aaa",
+      "sha256": "b0becfddc496de98946776586bb32e2c5e6874e22ad255171b2cc34da65c8e4f",
+      "files": 9
     },
     {
       "name": "xios3-app-basics",
-      "version": "2026.12.1",
-      "content_hash": "e9970587d5c6946f",
-      "sha256": "ab04f28b9a6b661f50ec6361c6205da3a2f9460055d0e1fe16a09f49f06c76c4",
+      "version": "2026.12.8",
+      "content_hash": "37d4edbd3b052896",
+      "sha256": "3a9a21fc75e1d57227901d13b84941246a24a208cb0407ed457137252b1064f8",
       "files": 39
     }
   ]

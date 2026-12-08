@@ -12,8 +12,15 @@ return `Item`s. Calls are **asynchronous**: you pass a *delegate* and are called
 callback bugs — using a result before it arrived, or never waiting — so the pattern in §2 is the thing
 to get right first.
 
-The bundled references are the published SDK manual: the class-by-class pages with public links, and
-the three tutorials (login → create a container → query and create an object) in full.
+The bundled references are the SDK manual: the class-by-class pages, each with its link on the developer
+portal, and the three tutorials (login → create a container → query and create an object) in full.
+
+**Where the manual stands (measured 2026-12-08).** docs.cloudbackend.com does not list this book at
+present: CloudBackend is preparing the C++, Java and Swift libraries for release, and the manual text
+has not changed since April 2026. The developer portal publishes it from the same source, and the
+libraries themselves are public (latest `SDK_Ubuntu` release: v2.1.4, February 2025). So when the
+manual and the library disagree, the library's header, Javadoc or release README wins: say which one
+you followed.
 
 ## 1. Which SDK, from where
 
@@ -23,9 +30,10 @@ the three tutorials (login → create a container → query and create an object
 | Java | Linux / JVM | GitHub `CloudBackend/SDK_Ubuntu` releases | Javadoc at cloudbackend.com/docs/java/ |
 | Swift | iOS | GitHub `CloudBackend/SDK_iOS_Swift` releases — see its README | Xcode docs at cloudbackend.com/docs/swift/ |
 
-Exact URLs are in `references/sdk-classes.md` under *References* and *Install*. You need a developer
-identity on a tenant (early access is by request); the tutorials assume a username, password and
-tenant name.
+Exact URLs are in `references/sdk-classes.md` under *References* and *Install*. You need an identity on
+a CloudBackend account (a tenant): the Owner creates the account at db.cloudbackend.com and adds
+identities in the console (skill `singularity-database`). The tutorials assume a username, a password
+and the tenant name.
 
 ## 2. Log in, wait, use, terminate
 
@@ -117,8 +125,8 @@ datatype, key/values as columns, ACL bits). The same operations over HTTP are th
 
 ## Version
 
-cloudbackend-sdk 2026.11.25, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+cloudbackend-sdk 2026.12.8, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-sdk` than 2026.11.25, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-sdk` than 2026.12.8, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-sdk%2F2026.11.25&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-sdk the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-sdk%2F2026.12.8&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-sdk the first time the skill is used in a session.

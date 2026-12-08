@@ -10,3 +10,6 @@ has the whole account). `gen-evals.mjs` refuses a grader key that matches no ass
 
 Restore: once the skill is back in the hub and synced, merge `graders-regex.json` into `evals/graders.json` under
 `regex` and `graders-focus.json` under `focus`, add the two case ids to `saturated` in `evals/tiers.json`, and run `node scripts/gen-evals.mjs`.
+
+Restored 2026-12-08: Robin decided to publish the native SDK book again (the hub's commits 753e9d32 to b704d6b4), so the eight entries are back in `evals/graders.json` and the two case ids in `evals/tiers.json`.
+These copies stay as the record of what was archived.

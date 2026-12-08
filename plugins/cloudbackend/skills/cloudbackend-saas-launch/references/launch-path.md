@@ -2,7 +2,7 @@
 
 The hand-written end-to-end guide from the CloudBackend documentation hub: the order of work for a first paid web application on CloudBackend PaaS, with a check for each step and the items the product has not settled yet. Its links point at the published manual. Read the Pre-flight section and the current step's section, not the whole file.
 
-1 topics from the published CloudBackend documentation, generated on 2026-11-30. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+1 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -10,9 +10,9 @@ The hand-written end-to-end guide from the CloudBackend documentation hub: the o
 
 ## From tenant to first customer: building a SaaS on CloudBackend PaaS
 
-The end-to-end path for a developer building their first paid web application on CloudBackend PaaS: create the tenant, model the data, build a XIOS/3 application, give it a branded login screen, let users sign up, organise them into teams and roles, sell subscriptions through price plans, and deploy to a custom domain. Each step says what to do, the rule that is easiest to get wrong, how to check that it worked, and which published page has the detail. The published manual covers every step, but spread over the Singularity database manual, the console pages and the XIOS/3 deployment guide; this page puts them in order.
+The end-to-end path for a developer building their first paid web application on CloudBackend PaaS: create the tenant, model the data, build a XIOS/3 application, give it a branded login screen, let users sign up, organise them into teams and roles, sell the first subscriptions, and deploy to a custom domain. Each step says what to do, the rule that is easiest to get wrong, how to check that it worked, and which published page has the detail. The published manual covers every step except selling (step 6), but spread over the Singularity database manual, the console pages and the XIOS/3 deployment guide; this page puts them in order.
 
-Written 2026-10-06 against the documentation in this corpus and the live sign-up form at db.cloudbackend.com. Where a feature is announced but not released, it says so. Revised 2026-10-07 after the first launch that followed it end to end, on an early-access tenant: the pre-flight, the branches for a tenant that has no CRM or Price plans section, the rules marked *measured* and the deployment timeline in step 7 come from that run, not from the manual. Revised 2026-11-27 for the console's five-lane Deployments board (My Code, Private Preview, Project, Test, Live), measured on a throwaway project through two releases: step 7 and where step 3's login is set.
+Written 2026-10-06 against the documentation in this corpus and the live sign-up form at db.cloudbackend.com. Where a feature is announced but not released, it says so. Revised 2026-10-07 after the first launch that followed it end to end, on an early-access tenant: the pre-flight, the branches for a tenant that has no CRM or Price plans section, the rules marked *measured* and the deployment timeline in step 7 come from that run, not from the manual. Revised 2026-11-27 for the console's five-lane Deployments board (My Code, Private Preview, Project, Test, Live), measured on a throwaway project through two releases: step 7 and where step 3's login is set. Revised 2026-12-03 for the manual published on 2026-11-25 (release v2026.11.0), which has no Price plans section: step 6 no longer gives console steps or checkout markup, and the first subscriptions are sold by invoice (6b).
 
 ### Before you start: the tenant
 
@@ -41,7 +41,7 @@ Do this before step 1, signed in to the console. Each answer changes a later ste
 
 | Look at | If | Then |
 | --- | --- | --- |
-| The console's left menu | **CRM** and **Price plans** are missing (an early-access tenant, measured 2026-10-07: their addresses open the Home page, and Account says "Early access preview. No paid products exist yet") | Step 4 takes the *CRM absent* branch (manual onboarding) and step 6 the *Price plans absent* branch (invoice). Record both in the launch context as deferred, with that reason. The login keeps its `create` and `reset` links (step 3); until the CRM sends their mail, you create accounts by hand (4b). |
+| The console's left menu | **CRM** is missing (an early-access tenant, measured 2026-10-07: its address opens the Home page, and Account says "Early access preview. No paid products exist yet") | Step 4 takes the *CRM absent* branch (manual onboarding). Record it in the launch context as deferred, with that reason. The login keeps its `create` and `reset` links (step 3); until the CRM sends their mail, you create accounts by hand (4b). Payment is an invoice whatever the menu shows (step 6). |
 | Your tools | The VS Code / Cursor extension is connected | Text files reach the tenant in one command. Otherwise every file goes up through the console's Upload Files dialog, so budget for it and keep the number of files small. |
 | The browser you use for the console | It is the only profile you have | Every test as a customer is yours: a test identity you create and sign in with, in a **private window**. One session covers every CloudBackend host, and signing in from a normal tab replaces the console's session (measured). |
 | Proxy, Datatypes, Identities | They are present | Everything in steps 1, 2 and 5 is available. |
@@ -62,7 +62,7 @@ Decide, for every piece of data, whether it is a container, an object, a stream 
 
 ### 2. Build the application
 
-A XIOS/3 application is a manifest, one or more views and one or more processes. Small applications inline everything in one document ([Inline Package](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-packaging/inline-package)); larger ones use an [Advanced Package](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-packaging/advanced-package). Build it with the [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-development/development-tools/application-wizard), [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-development/development-tools/xmlpad) or [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-development/development-tools/using-visual-studio-code).
+A XIOS/3 application is a manifest, one or more views and one or more processes. Small applications inline everything in one document ([Inline Package](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-packaging/inline-package)); larger ones use an [Advanced Package](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-packaging/advanced-package). Build it with the [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-development/development-tools/application-wizard), CodePad or [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-development/development-tools/using-visual-studio-code).
 
 - **The look is decided before the markup, and the first version is generated.** The `xios3-app-basics` skill's design kit turns the one-sentence idea into a design brief, a mood board and a *token theme*: the runtime's own mechanism (a `theme` element with `tokens="true"`, seed colours and type/shape knobs it derives every hover, border and selection from), so no view names a colour. Its generator then writes the first version: a list with search and an empty state, a detail with the fields to edit, New / Save / Delete, a status line and a phone layout, with the data logic in the process. Show the mood board, ask once ("this direction, or another?"), generate, upload, and iterate on the running app. A first version with sensible defaults in an hour beats the right answers to twenty questions.
 - Every application lives in its own container, for example `home://Applications/planboard/`, and the manifest must be named `index.xml` to be deployable.
@@ -126,10 +126,10 @@ Measured 2026-11-05 on a Development deployment:
 
 ### 4. Let users sign up
 
-The `create` link opens the Create User application: the user picks a username, password and e-mail, the service checks that both are unused, creates the identity and sends a verification e-mail ([Creating and Managing Users](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment/creating-and-managing-users)). Those e-mails go through the CRM, which must be set up first ([CRM getting started](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/getting-started)):
+The `create` link opens the Create User application: the user picks a username, password and e-mail, the service checks that both are unused, creates the identity and sends a verification e-mail ([Creating and Managing Users](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment/creating-and-managing-users)). Those e-mails go through the CRM, which must be set up first (CRM getting started):
 
 1. Sign in as the **Owner** and open the CRM section. Accept the standard e-mails and rules it offers; they include the mail that lets users delete their own account.
-2. Set CloudBackend as the relay host for your e-mail provider (the manual's example is SendGrid), adjust the texts and settings, then deploy the e-mails ([Deploy Emails](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/deploy-emails)).
+2. Set CloudBackend as the relay host for your e-mail provider (the manual's example is SendGrid), adjust the texts and settings, then deploy the e-mails (Deploy Emails).
 3. Add rules as you need them: a welcome mail on sign-up, a reminder for inactive users.
 
 People who sign up belong to your tenant and are your legal responsibility; the manual recommends an end-user licence agreement ([Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments)).
@@ -152,7 +152,7 @@ Record the step as **deferred: CRM** in the launch context; the check table acce
 ### 5. Users, teams and roles
 
 - **Customers get no role.** A role grants entry to the CloudBackend PaaS console. Identities created through a deployed application's login page have none, which is what you want: they use your application, not the database. Your own staff get identities with roles such as Developer, Tester or Support ([Create Role](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/create-role), [Manage Roles](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-roles)).
-- **A customer organisation is a group** with its own database and roles ([Create Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups/create)). The console's **Invite to Group…** sends an invitation that the invitee accepts from the console's notification pane ([Group Invites](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups/invite)), which customers without a role never see. For customers, add members from your application instead; the manual names the `groups` operation's invitation instructions but does not document them yet (see the table below).
+- **A customer organisation is a group** with its own database and roles ([Create Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups/create)). The console's **Invite to Group…** sends an invitation that the invitee accepts from the console's notification pane (Group Invites), which customers without a role never see. For customers, add members from your application instead; the manual names the `groups` operation's invitation instructions but does not document them yet (see the table below).
 - **Two kinds of permission.** A role's group-level ACLs (Identities, Roles, Invitations, Subgroups and so on) decide who may *manage the group*, and for most roles they should be none ([Role ACLs](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/role-acls)). Access to *data* is the ACL on containers and objects, set in the Database Explorer and granted to the role or group.
 - **Finer access inside a customer.** Roles belong to a group, so a Client role on an agency's group covers everything that role is granted in that group. When each client may see only their own projects, grant the ACL per project container, or give each client a sub-group of the agency's group.
 - An application can manage users itself: the `tenant` operation's `createUser` and `deleteUser`, and the `groups` operation's `create type="role"`, `acl` and `addRole` ([Create Identity](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/create-identity) shows the markup).
@@ -161,46 +161,15 @@ Record the step as **deferred: CRM** in the launch context; the check table acce
 
 ### 6. Price plans and payments
 
-([Managing priceplans](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans/priceplans), [Priceplans in your application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans/priceplans-in-your-application))
+The manual does not cover this step at present, so the path here is 6b. The Price plans section, two pages on setting up plans in the console and on starting a checkout from an application, left the manual with the release published on 2026-11-25 (v2026.11.0), and on 2026-12-03 an Owner's console had no Price plans entry in its left menu, while the CRM was there. This page no longer repeats the console steps or the checkout markup of those pages: nothing published stands behind them now.
 
-1. As the Owner, open Price plans and choose **Configure Payment**. PayPal is the provider the manual supports.
-2. **Manage Account Types**: an account type sets the storage size and the monthly *cloudos* credits a subscriber gets when the subscription activates.
-3. **Add Plan**: title, monthly or yearly interval, price and currency are required; main benefit, summary, account type and included features are optional. Plans are stored in `tenant://Settings/Products/Priceplans`.
-4. **Publish** that container (CLI `publish`, or right-click in the Database Explorer) so visitors who are not signed in can read the plans.
-5. In the application, mount the published container and start a checkout:
+The REST specification still lists the operations such a flow needs: account types, PayPal and Stripe credentials, purchases, purchase records and invoices ([Tenant REST operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/tenant)), and a price list ([other operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/other)). No page says how they fit together, or how an application checks that a subscription is active, so do not build a checkout from the operation list alone.
 
-```xml
-<operation name="database">
-  <mount name="priceplans">
-    <published name="priceplans" groupId="{$groupId}" tenant="{$tenant}"/>
-  </mount>
-</operation>
+The tenant itself also needs a paid CloudBackend PaaS plan before it is used commercially; the plans are priced by the number of identities and groups ([cloudbackend.com/pricing](https://cloudbackend.com/pricing.html)), and the Owner changes plan under Manage plan on the [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account) page.
 
-<step id="buyPlan">
-  <alias name="priceplan" value="!"/>
-  <alias name="productId" value="$priceplan#productId"/>
-  <operation name="tenant">
-    <purchase method="paypal" user-id="{$userId}" responseAlias="auth">
-      <products><product id="{$productId}" amount="1"/></products>
-      <billing><email>{$email}</email><country>SE</country></billing>
-    </purchase>
-  </operation>
-  <alias name="url" value="$auth#/auth/@url"/>
-  <operation name="open" value="{$url}"><browser name="Purchase"/></operation>
-</step>
-```
+#### 6b. The first subscriptions: invoice
 
-A subscription is a single product with amount 1. The `groupId` comes from the CLI command `groups`, and a plan's `productId` from its metadata (CLI `meta Settings/Products/Priceplans/<plan>.cbc`).
-
-6. When PayPal confirms the payment, which can take a few minutes, a record appears in `/System/Purchases/`; a cancellation adds another record there.
-
-The tenant itself also needs a paid CloudBackend PaaS plan before it is used commercially; the plans are priced by the number of identities and groups ([cloudbackend.com/pricing](https://cloudbackend.com/pricing.html)).
-
-**Check it worked:** buy the cheapest plan as a test user; the record appears in `/System/Purchases/`. The manual does not say whether a PayPal sandbox account can be configured, so a first test may be a real payment.
-
-#### 6b. When the tenant has no Price plans section: invoice
-
-Sell the first subscriptions outside the platform: a price and interval agreed in writing, an invoice from your company, and the customer register from step 4b as the record of who has paid. The application must not try to check a subscription, because nothing in the platform answers that question yet, and the proxy's ACL (step 2) admits every identity you let in, so the register is also what you compare the proxy's usage against. Record the step as **deferred: Price plans**; return to steps 6.1–6.6 when the section appears.
+Sell the first subscriptions outside the platform: a price and interval agreed in writing, an invoice from your company, and the customer register from step 4b as the record of who has paid. The application must not try to check a subscription, because nothing documented answers that question, and the proxy's ACL (step 2) admits every identity you let in, so the register is also what you compare the proxy's usage against. Record the step as **deferred: Price plans**; return to it when the manual describes the section again.
 
 **Check it worked:** the register names every live customer with a price and an invoice reference, and the launch context says the step is deferred and why.
 
@@ -243,14 +212,15 @@ Every release has a new address and a Live address dies with its version, so the
 | Item | What the documentation says | Source |
 | --- | --- | --- |
 | Password recovery | "An upcoming feature, that is not released yet." It also depends on the CRM. Add the `reset` link now; it works when the feature ships. | [Creating and Managing Users](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment/creating-and-managing-users) |
-| The CRM | The CRM pages describe it in full, while the login guide says "The CRM module has not been released yet", and the product site lists CRM and e-mail as early access. Confirm its status before launch depends on it. | [Login Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment/login-application), [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm/getting-started) |
-| Payment providers | The manual names PayPal as the only provider. The REST specification also has Stripe credential endpoints. | [Managing priceplans](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans/priceplans), [Tenant REST operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/tenant) |
-| Checking a subscription | The manual shows how to start a checkout and where the purchase record lands, but not how an application checks that a user's subscription is active, or whether one purchase can cover a whole group. | [Priceplans in your application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans/priceplans-in-your-application) |
-| Inviting customers to a group | Invitations are accepted in the console's notification pane, which end users without a role cannot reach. The in-application invitation markup is named in the reference but not documented. | [Group Invites](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities/manage-groups/invite) |
+| The CRM | The CRM pages describe it in full, while the login guide says "The CRM module has not been released yet", and the product site lists CRM and e-mail as early access. Confirm its status before launch depends on it. | [Login Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/guides/application-deployment/login-application), CRM |
+| Payment providers | For selling to your own customers nothing is documented since the manual dropped Price plans (2026-11-25); until then it named PayPal as the only provider. The REST specification has credential operations for PayPal and Stripe, and a purchase takes `invoice`, `paypal` or `stripe` as its payment method. | [Tenant REST operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/tenant) |
+| Checking a subscription | Not documented. The removed Price plans pages showed how to start a checkout and where the purchase record landed, but not how an application checks that a user's subscription is active, or whether one purchase can cover a whole group. The REST specification lists purchase records per tenant and per user; no page says how an application should read them. | [Tenant REST operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/tenant) |
+| Inviting customers to a group | Invitations are accepted in the console's notification pane, which end users without a role cannot reach. The in-application invitation markup is named in the reference but not documented. | Group Invites |
 | Roles inside customer groups | Identities with a role may sign in to the console. The manual does not say whether a role in a customer group (rather than the tenant) does the same. Check before giving customers group roles. | [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/identities) |
-| Testing payments | No test or sandbox mode is documented for Configure Payment. | [Managing priceplans](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans/priceplans) |
-| Upgrading the tenant | The Account page says subscriptions cannot be purchased during early access; cloudbackend.com lists paid plans. | [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account) |
-| CRM and Price plans on early-access tenants | Neither section existed in the console of an early-access tenant on 2026-10-07; both are documented in full. Steps 4b and 6b are the substitutes until they appear. | [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm), [Price plans](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/priceplans) |
+| Testing payments | The manual documents no test mode. The REST cards for the PayPal and Stripe credential operations mention a sandbox; it has not been tried here. | [Tenant REST operations](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/rest/tenant) |
+| Upgrading the tenant | The manual's Account page describes Manage plan: the Owner changes plan and pays with PayPal or Stripe from the Billing card. Not tried here; on 2026-10-07 an early-access account said "No paid products exist yet". cloudbackend.com lists the paid plans. | [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/account) |
+| The CRM on early-access tenants | The CRM section did not exist in the console of an early-access tenant on 2026-10-07, though the manual documents it in full; an Owner's console had it on 2026-12-03. Step 4b is the substitute until it appears. | [CRM](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/crm) |
+| Price plans | The section left the manual with the release published on 2026-11-25, with no note on why or on what replaces it, and an Owner's console had no such entry on 2026-12-03. Step 6b is the path until the manual describes it again. | [The console](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview) |
 | Filtering on custom datatype keys | Custom keys showed *Indexed: NO* after upload and a filter on them was not applied, while extraction ran only from the CLI. The manual names a schema lock without saying where it is. Prove indexing with a control query before an application relies on it. | [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes) |
 | Who the proxy's `user id: 0` row admits | A proxy ACL row for user id 0 with Read is what let role-less identities call the proxy. Whether that means any signed-in identity or anyone at all, and so what the AI spend is exposed to, is not documented. | [Proxy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/proxy) |
 | A domain across releases | On 2026-11-27 each release got a new address, so the domain is the only lasting one. Connect Domain was not completed and Move Domain Here not tried; the board's code says the domain moves to the Live version you pick. Try it on a second release before customers depend on it. | [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments) |
@@ -262,13 +232,13 @@ Every release has a new address and a Live address dies with its version, so the
 | Step | Done when |
 | --- | --- |
 | Tenant | Administrator and Developer identities exist; the Owner is only used for owner-only tasks. |
-| Pre-flight | The launch context says whether CRM and Price plans exist, how files reach the tenant, and that customer tests run in a private window. |
+| Pre-flight | The launch context says whether the CRM exists, how files reach the tenant, and that customer tests run in a private window. |
 | Data model | Every shared container has a datatype and an ACL granted to roles or groups; any key the application filters on passed the control query. |
 | Application | `index.xml` opens from Projects and the bound list follows changes in the database; the design brief and mood board are in the project and the user said yes to the direction; every write the application makes is read back from the stored document. |
 | Login screen | The app's `index.xml` has the `<login>` element with all three ways in, set in Development before **Test as**; the Live card's **Login:** row says Configured. |
 | Sign-up | A test sign-up receives the verification mail and becomes an identity with no role, **or** (CRM absent) a hand-created role-less identity signs in at the deployment and is refused at the console, and the runbook and register exist. |
 | Teams and roles | A test user in one customer group cannot see another group's data, or, for individual customers, a role-less identity sees only its own data. Tested in a private window. |
-| Price plans | A test purchase writes a record to `/System/Purchases/`, **or** (Price plans absent) the first customer has a written price and an invoice reference in the register. |
+| Price plans | The first customer has a written price and an invoice reference in the register, and the launch context records the step as deferred. |
 | Deploy | Your domain answers over HTTPS with the Live version and its login screen with your logo; a test identity signs in there; no address from the board was given to a customer. |
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/authored/saas-launch-path>*

@@ -2,7 +2,7 @@
 
 Defining datatypes (schemas): the XML format, key/value extraction and indexing, and how a datatype attached to a container turns it into a table.
 
-17 topics from the published CloudBackend documentation, generated on 2026-11-27. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+17 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -28,7 +28,7 @@ Defining datatypes (schemas): the XML format, key/value extraction and indexing,
 
 This topic is split into 16 parts, listed in reading order.
 
-1. [Understanding the XML format of a datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/01-understanding-the-xml-format-of-a-datatype) · ~520 tokens
+1. [Understanding the XML format of a datatype](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/01-understanding-the-xml-format-of-a-datatype) · ~493 tokens
 2. [Minimal structure of the datatype document](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/02-minimal-structure-of-the-datatype-document) · ~413 tokens
 3. [Element: type](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/03-element-type) · ~570 tokens
 4. [Element: action](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/04-element-action) · ~340 tokens
@@ -43,7 +43,7 @@ This topic is split into 16 parts, listed in reading order.
 13. [Element: open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/13-element-open) · ~317 tokens
 14. [Element: preview](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/14-element-preview) · ~87 tokens
 15. [Element: search](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/15-element-search) · ~121 tokens
-16. [Element: template](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/16-element-template) · ~165 tokens
+16. [Element: template](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/16-element-template) · ~168 tokens
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format>*
 
@@ -51,11 +51,11 @@ This topic is split into 16 parts, listed in reading order.
 
 ## Understanding the XML format of a datatype
 
-Datatypes are stored in a XML document format, where every datatype is represented by one XML document. The `Datatypes` section of the database provides a graphical UI to edit these files, but they may also be edited directly in XML. If a datatype is selected by right click, edit is available in the menu, which will open the `CodePad` application to edit it. Please note that datatypes always shall have the file extension `.xdt`.
+Datatypes are stored in an XML document format, where every datatype is one XML document. The `Datatypes Editor` gives you a graphical way to edit these files, but they may also be edited directly in XML. Right-click a datatype under My datatypes and choose `Edit` to open it in the `CodePad` application. Datatypes always have the file extension `.xdt`.
 
 > **Note:** Always make sure the XML document is well-formed and valid before saving a datatype, otherwise the datatype will be broken and not active. CodePad indicates at the bottom status bar if the document is valid or not.
 
-Matching and **meta-data extraction** related to datatypes are performed both on the SDK and in the cloud for the database, however, the cloud will only process datatypes stored under the `tenant` database and this location: `tenant://Settings/Datatypes`. In addition to this, the SDK may process datatypes installed with applications for a specific identity, but they only then do meta-data extraction on the client-side.
+Matching and **meta-data extraction** related to datatypes are performed in the cloud for the database. The cloud will only process datatypes stored under the `tenant` database and this location: `tenant://Settings/Datatypes`. In addition to this, the SDK may process datatypes installed with applications for a specific identity, but they only then do meta-data extraction on the client-side.
 
 **Example datatype definition for custom XML document object**
 
@@ -515,7 +515,7 @@ XML datatypes will resolve expressions, allowing for data to be populated from e
 
 #### Next
 
-- [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/deployments)
+- [Database Explorer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/database-explorer)
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity/database-overview/datatypes/xml-format/16-element-template>*
 

@@ -2,7 +2,7 @@
 
 Views, panel layouts, components, attributes, events, actions, methods, rules and look and feel.
 
-23 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+24 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -18,6 +18,7 @@ Views, panel layouts, components, attributes, events, actions, methods, rules an
 - [Attribute Values](#attribute-values)
 - [Common Attributes](#common-attributes)
 - [Events](#events)
+- [Field States](#field-states)
 - [Methods](#methods)
 - [Rules](#rules)
 - [Types](#types)
@@ -32,7 +33,7 @@ Views, panel layouts, components, attributes, events, actions, methods, rules an
 
 ## UI Development
 
-In this section we will cover how to build application UIs, called [views](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views), address fundamental UI [layout concepts](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views/panel-layouts) and how visual components are put together and [styled](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/events) in XIOS/3. Below the shortcut boxes there is also a high-level overview of the architecture.
+In this section we will cover how to build application UIs, called [views](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views), address fundamental UI [layout concepts](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views/panel-layouts) and how visual components are put together and [styled](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/look-and-feel/style) in XIOS/3. Below the shortcut boxes there is also a high-level overview of the architecture.
 
 - **[Views Intro](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views)** — Introduction to XIOS/3 views. *(Shortcut)*
 
@@ -70,7 +71,7 @@ This part of the documentation is often updated so remember to come back to see 
 
 The **Locale** feature in XIOS/3 enables translations by resolving string keys from translation files from one or more translation directories located elsewhere in the database. You can define general directories in the <settings> top element of the application manifest using the **<locale>** element, and optionally add to or override them in a view using the **localedirs** attribute on **<view>** element.
 
-Each translation directory contains XML files named by the locale it contains, e.g. en_US.xml. Each file contain a **<keys>** root element and each translation in **<key id="...">Value</key>** entries. All attributes in the view XML that are prefixed with the localization namespace prefix will create an unprefixed attribute using the translation of the attribute value. For example an element with the attribute **l:text="KEY_ID"** will generate an attribute **text="translation"** if the KEY_ID is found. If the element already have a text attribute it will be overwritten. If no translation is found the text attribute, if defined, will be kept.
+Each translation directory contains XML files named by the locale it contains, e.g. en_US.xml. Each file contain a **<keys>** root element and each translation in **<key id="...">Value</key>** entries. All attributes in the view XML that are prefixed with the localization namespace prefix will create an unprefixed attribute using the translation of the attribute value. For example an element with the attribute **l:text="KEY_ID"** will generate an attribute **text="translation"** if the KEY_ID is found. If the element already have a text attribute it will be overwritten. If no translation is found, the key itself is used, so **text="KEY_ID"**.
 
 ### Resolution order
 
@@ -79,7 +80,7 @@ When resolving a translation key XIOS/3 searches the language files in this orde
 - With the highest priority comes the directories declared in the view's **localedirs**
 - If the key isn't found it looks though the directories declared in **<settings><locale>**
 - If still no translation is found it will search the system translations.
-- Finally if no keys are found it uses the component's fallback attribute, if defined.
+- Finally, if no directory has the key, the key itself is shown.
 
 In the application manifest multiple **<locale>** elements are allowed, and in the view's **localedirs** attribute multiple directories can be given separated by commas. These are locale directories are given in reverse order of priority, i.e. the last defined has highest priority. Relative paths are resolved against the file they are defined in, e.g. "locale" is a subdirectory "locale" to where the current file is.
 
@@ -118,7 +119,7 @@ Global directories are declared in **<settings>** using **<locale>**. We assume 
   </keys>
 ```
 
-The view below uses the **l:default** attribute to specify which key to use for translation. If the key is not found, it will use the **default** attribute as a fallback.
+The view below uses the **l:text** attribute to specify which key to use for the label's text. If the key is not found, the label shows the key.
 
 **Application with a translating of a single view**
 
@@ -126,8 +127,8 @@ The view below uses the **l:default** attribute to specify which key to use for 
 <application name="Application Locale" instances="0">
   <view name="view1" title="Locale Example" height="150" width="450" xmlns:l="https://xios3.com/lang" localedirs="locale_one">
     <panel type="rows" padding="10" gap="5">
-      <label l:default="TOK_1"/>
-      <label l:default="MISSING" text="Fallback text"/>
+      <label l:text="TOK_1"/>
+      <label l:text="MISSING"/>
     </panel>
   </view>
 </application>
@@ -136,7 +137,7 @@ The view below uses the **l:default** attribute to specify which key to use for 
 Resolution:
 
 - **TOK_1** is found in locale_one.
-- **MISSING** is not found and falls back to default.
+- **MISSING** is not found, so the label shows MISSING.
 
 ### Example 2: Overriding a general view.localedirs
 
@@ -173,9 +174,9 @@ A view can add to or override directories using **localedirs**. Local locales ar
         xmlns:l="https://xios3.com/lang"
         localedirs="view_langfiles">
     <panel type="rows" padding="10" gap="5">
-      <label l:default="TOK_1"/>
-      <label l:default="TOK_2"/>
-      <label l:default="TOK_3" text="Three"/>
+      <label l:text="TOK_1"/>
+      <label l:text="TOK_2"/>
+      <label l:text="TOK_3"/>
     </panel>
   </view>
 </application>
@@ -183,9 +184,9 @@ A view can add to or override directories using **localedirs**. Local locales ar
 
 Resolution:
 
-- **TOK_1** from the general_langfiles file.
-- **TOK_2** from the view_langfiles locale_two, overriding the general_langfiles.
-- **TOK_3** not found in any listed directory, defaults to="Three".
+- **TOK_1** from the view_langfiles file, overriding the general_langfiles.
+- **TOK_2** from the general_langfiles file, since view_langfiles does not have it.
+- **TOK_3** not found in any listed directory, so the label shows TOK_3.
 
 ### Summary.
 
@@ -197,9 +198,11 @@ The locale feature in XIOS/3 allows you to easily translate components by using 
 
 ## Look and Feel
 
+The [theme](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/look-and-feel/theme) decides how components look. An app adjusts it, it does not repaint it: give a component or a panel a `class`, and style that class in the view's `style` element with the theme's token variables (`var(--xios-color-primary)`) and the per-component `--xc-*` knobs. Leave out `look` and the color, bgcolor, size, bold and font attributes.
+
 In UI markup you as a developer are able to make use of CSS (Cascading Style Sheets) to override the current style that apply to components using the style attribute which is available on all components. CSS is written by using the notation key:value; repeatedly.
 
-In XSLT driven components, such as the [ListView](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/listview) or [Render](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/render) you are able to use CSS classes. These can be created inside an external CSS file which is included in your applications view file, using the style element. There is also support for inline CSS which means that you can write your CSS directly in the view file. If you have a small application or a widget with some CSS it is recommended that you use inline CSS since it reduces the number of requests made to the server, making your application load faster. Have this in mind when creating widgets since they often are loaded on system boot up.
+In XSLT driven components, such as the [ListView](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/listview) or [Render](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/render) (both As-is components, kept for existing apps) you are able to use CSS classes. These can be created inside an external CSS file which is included in your applications view file, using the style element. There is also support for inline CSS which means that you can write your CSS directly in the view file. If you have a small application or a widget with some CSS it is recommended that you use inline CSS since it reduces the number of requests made to the server, making your application load faster. Have this in mind when creating widgets since they often are loaded on system boot up.
 
 If an href attribute is not supplied the inline CSS will be used. If, however, an href attribute is supplied there, inline CSS will be ignored and the external CSS will be used instead.
 
@@ -226,7 +229,7 @@ You can also adapt the style and layout to different screen sizes by defining se
   <panel height="auto" width="auto">
     <render height="auto" width="auto" href="home://Documents/render.xsl"/>
   </panel>
-</view>/>
+</view>
 ```
 
 **This is the CSS file that we will import**
@@ -238,7 +241,7 @@ You can also adapt the style and layout to different screen sizes by defining se
 .headlineBlue {
   font-weight: bold;
   font-size: 16px;
-  color: blue;
+  color: var(--xios-color-primary, #0078d7);
 }
 ```
 
@@ -258,14 +261,17 @@ Third the icon protocol allows for selection different colors of the same icon. 
 
 An icon URL is constructed by the protocol prefix `icon://` followed by optional sub paths, and the actual icon name. The theme specific icon set is in the root of the icon protocol, e.g. `icon://book` for a book icon in the current theme. Optionally additional arguments to the icon manager can be given in URL parameters following a question mark, e.g. `icon://book?color=red` for a red book, using the current theme to select from what icon set to get the icon and recoloring it using the theme palette. The two abstract colors `lightIcon` and `darkIcon` are used when a component wants to adapt the icon to contrast against the background. If they are defined in the theme palette the icon will be recolored accordingly.
 
+For the Lucide set whatever the theme, add `look=lucide`, e.g. `icon://save?look=lucide`. Lucide names use hyphens, such as `arrow-right`; the theme sets use underscores, such as `lightbulb_on`. An icon name the set does not have shows nothing.
+
 ### URL Parameters
 
 | Name | Type | Description | Default Value |
 |---|---|---|---|
-| theme | string | The theme from which to pick the icon set to use e.g., aqua, classic, fabric, glass, graphite, liquid, marble, sparse. | The currently selected theme for the parent level. |
+| theme | string | The theme from which to pick the icon set to use e.g., aqua, aurora, fabric, glass, graphite, liquid, marble, sparse. | The currently selected theme for the parent level. |
 | size | integer | The size of the icon (equal height and width), in pixels. | The currently requested icon size, or 32 if none. |
 | color | string | The color to use for the icon, if possible. Either a color name as defined in the theme palette or a `#RRGGBB` value. | The theme icon color, or the icon set default color. |
 | shadow | boolean | Adds a drop shadow to the icon if `true`. | false |
+| look | string | The icon set to use whatever the theme: lucide, i-collection, g-collection, o-collection, x-collection, blue-collection or blue2-collection. | The icon set of the theme. |
 
 ### Overlay Parameters
 
@@ -316,11 +322,11 @@ See more information on CSS syntax in the [W3schools HTML tutorial](https://www.
     .headlineBlue {
       font-weight: bold;
       font-size: 32px;
-      color: blue;
+      color: var(--xios-color-primary, #0078d7);
     }
   </style>
 
-</view>/>
+</view>
 ```
 
 #### Example 2: Inline CSS - Buttons
@@ -331,13 +337,13 @@ See more information on CSS syntax in the [W3schools HTML tutorial](https://www.
 <view name="styleButton" title="Style Button" icon="icon://lightbulb_on">
   <style>
     #styledButton {
-      color: #0f0;
-      background-color: #4a7;
+      color: var(--xios-color-on-secondary, #fff);
+      background-color: var(--xios-color-secondary, #5fc259);
       border-radius: 0px;
     }
     #styledButton:hover {
-      color: #afa;
-      background-color: #285;
+      color: var(--xios-color-on-secondary, #fff);
+      background-color: var(--xios-color-secondary-hover, #6fd269);
       border-radius: 0px;
       text-decoration: underline;
     }
@@ -350,6 +356,8 @@ See more information on CSS syntax in the [W3schools HTML tutorial](https://www.
 ```
 
 ### Example 3: Inline CSS - Kanban with rounded borders and hover effect
+
+This example styles the iconlist, toolbar and buttonbox, As-is components kept for existing apps. In a new app, use a list and buttons in a panel.
 
 **Using inline CSS**
 
@@ -481,7 +489,7 @@ Set `tokens="true"` on the `theme` element, add a `tokens` block (the child elem
 
 `look` and tokens are not two equally-weighted options. A look is a hand-authored, per-component CSS block someone has to write against that component's own class names and box model, and keep in step with every other look the same component already has - real, ongoing work that needs the component's CSS source in hand. It exists because components built before tokens ([`Button`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/button), [`Grid`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid), [`Panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel), [`TabStrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip), [`ComboBox`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox), and most of the rest of the classic set) each already ship several such CSS blocks - marble, fabric, aqua and so on - one per look name. Making one of those token-aware means adding a further `-token` block that mirrors the existing ones structurally but reads `var(--xios-*, <legacy literal>)` in place of hardcoded values, so `look="token"` has something to select.
 
-A component written (or rewritten) since tokens landed skips that whole mechanism: it has exactly one stylesheet, full stop, and that stylesheet reads the token contract unconditionally from its base selector down, with a literal fallback standing in for pre-token themes. [`List`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list) is the reference example - every rule in its CSS is `var(--xios-color-surface, #fff)`-shaped from the outermost selector on down, there is no marble/fabric/aqua variant to keep in sync, and `List`'s own `look` attribute is documented as present only for markup compatibility - **"not read by list itself."** No theme has to opt this component in with `look="token"`; there is nothing to opt into. This is the target architecture, not a variant of it: `look`-gated token variants are the bridge for existing components, and plain always-on tokens are where a component ends up once it no longer needs that bridge.
+A component written (or rewritten) since tokens landed skips that whole mechanism: it has exactly one stylesheet, full stop, and that stylesheet reads the token contract unconditionally from its base selector down, with a literal fallback standing in for pre-token themes. [`List`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list) is the reference example - every rule in its CSS is `var(--xios-color-surface, #fff)`-shaped from the outermost selector on down, there is no marble/fabric/aqua variant to keep in sync, and `List`'s own `look` attribute is documented as present only for markup compatibility - **"accepted without a warning, but read by nothing."** No theme has to opt this component in with `look="token"`; there is nothing to opt into. This is the target architecture, not a variant of it: `look`-gated token variants are the bridge for existing components, and plain always-on tokens are where a component ends up once it no longer needs that bridge.
 
 Color roles work differently: they're authored as ordinary named colors under `colors`, the same section every classic theme already has. The catch is that a fixed set of role names is **reserved** - a theme that hasn't opted in with `tokens="true"` is not allowed to define any of them, and gets a build-time error if it tries. The reserved roles are:
 
@@ -495,7 +503,7 @@ A token-aware component reads a token as `var(--xios-radius-md, 4px)` - the toke
 
 #### Token reference
 
-The full set of structural tokens a theme may set, with their neutral (un-themed) defaults:
+The structural tokens a theme may set, with their neutral (un-themed) defaults. The complete list, generated from the code with every color and the per-component `--xc-*` knobs, is the Design Tokens reference.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -509,6 +517,8 @@ The full set of structural tokens a theme may set, with their neutral (un-themed
 
 A further set of names is reserved and contract-legal but has no default at all - a component falls back to its own literal until a theme deliberately drives one: `font-sans`, `font-mono`, `control-height`, `control-pad-x`, `control-gap`, `font-numeric`, `font-ligatures`, `font-features`, `font-optical`, `font-variation`, `type-title-case`, `type-label-case`, `type-label-variant`, `type-personality`, `heading-wrap`, `body-wrap`, `text-box`, `hyphens`.
 
+`control-height` is the theme's density: the height of a token-look button, input and combobox, so one value lines them up and Theme Studio's Density resizes them together. Unset, each keeps its own height (23px for a button, 22px for an input and a combobox); `--xc-button-height`, `--xc-input-height` and `--xc-combobox-height` still set one component outright.
+
 The color role tokens, with their neutral defaults:
 
 | Attribute | Type | Values | Description |
@@ -518,11 +528,12 @@ The color role tokens, with their neutral defaults:
 | `--xios-color-tertiary / on-tertiary` | color | #f08c00 / #ffffff | A third accent. |
 | `--xios-color-background` | color | #f0f0f0 | The page/window background, applied to html and body directly. |
 | `--xios-color-surface / on-surface` | color | #ffffff / #000000 | The default surface color for panels and controls, and text/icon color on top of it. |
-| `--xios-color-error / on-error` | color | #cc0000 / #ffffff | The validation/danger accent. |
+| `--xios-color-error / on-error` | color | #cc0000 / #ffffff | The validation/danger accent: a field's error border and the danger button; error also colors text in lists, tables and trees. |
+| `--xios-color-warning / on-warning / success / on-success` | color | #9a5b00 / #ffffff / #2e7d32 / #ffffff | A field's warning and success borders; warning also colors text in lists, tables and trees, and on-warning and on-success are the text on warning and success buttons. Unlike the roles above, any theme may set them. In Theme Studio each appearance, surface and starter brings its own state colors and replaces the current ones; Make readable nudges them only when the user presses it. Fields draw a state as a border or outline, 3:1 on the surface. Error and warning also color text, so they need 4.5:1. Button labels need 4.5:1. |
 
-Derived (never hand-set): `primary-hover`, `secondary-hover`, `tertiary-hover`, `error-hover` (each seed lightened for hover states), `surface-variant`, `on-surface-variant`, `outline`, `outline-variant` (neutrals tinted between surface and on-surface), and `selected`/`on-selected` (a light tint of primary over the surface, for selection highlights).
+Derived (never hand-set): `primary-hover`, `secondary-hover`, `tertiary-hover`, `error-hover` (each seed lightened for hover states), `surface-variant`, `on-surface-variant`, `outline`, `outline-variant` (neutrals tinted between surface and on-surface), `surface-raised-variant` (the same tint over `surface-raised`, for hover on plates and menus), and `selected`/`on-selected` (a light tint of primary over the surface, for selection highlights).
 
-A handful of ready-made utility classes build on these tokens, for use directly in markup instead of one-off style/bold/color attributes: `xios-color-secondary`/`xios-color-tertiary`/`xios-color-danger`/`xios-color-neutral` rebind the accent tokens for one element (so a token-look component paints its whole base/hover/text with a different role, no per-component CSS needed); `xios-type-display`/`heading`/`subheading`/`body`/`caption`/`label`/`strong` apply a matched font-size/weight/line-height/color combination to text; and `xios-card` composes surface, border, shadow and radius into one raised-panel look.
+A handful of ready-made utility classes build on these tokens, for use directly in markup instead of one-off style/bold/color attributes: `xios-color-secondary`/`xios-color-tertiary`/`xios-color-danger`/`xios-color-warning`/`xios-color-success`/`xios-color-neutral` rebind the accent tokens for one element (so a token-look component paints its whole base/hover/text with a different role, no per-component CSS needed); `xios-type-display`/`heading`/`subheading`/`body`/`caption`/`label`/`strong` apply a matched font-size/weight/line-height/color combination to text; and `xios-card` composes surface, border, shadow and radius into one raised-panel look.
 
 ### A complete token theme
 
@@ -586,22 +597,18 @@ Aurora is the project's reference token theme - every component set to `look="to
 
 ### A minimal token override
 
-A theme only needs to author the tokens and colors it actually wants to change - everything else falls through to the tier's own neutral defaults:
+A new theme inherits `aurora.xml`, which maps every component to its token look, and authors only the tokens and colors it wants to change - a child merges with its parent:
 
 **A theme that only tweaks radius and the brand color**
 
 ```xml
 <theme name="rounded-brand" tokens="true">
+  <inherit href="aurora.xml"/>
 
   <tokens>
     <radius-md>12px</radius-md>
     <radius-lg>18px</radius-lg>
   </tokens>
-
-  <components>
-    <button look="token"/>
-    <panel look="token"/>
-  </components>
 
   <colors>
     <color name="primary">#7c3aed</color>
@@ -627,103 +634,72 @@ Here we also have a section entitled ["Look and Feel"](https://robinsbackend-rob
 
 A complete component reference is also featured which in great detail lists all attributes, available methods and events and much more.
 
-#### Available Components
+#### Core Components
 
-- **[Accordion](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/accordion)** — A list of expandable headers.
-
-
-- **[Breadcrumbs](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/breadcrumbs)** — Contextual navigation showing user position in a hierarchy.
-
-
-- **[Bush](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/bush)** — A tree component with expandable branches.
+- **[App](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/app)** — Another application embedded in a view.
 
 
 - **[Button](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/button)** — Button used to initiate actions.
 
 
-- **[ButtonBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/buttonbox)** — A button looking box with text and/or icon.
+- **[CheckBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/checkbox)** — A yes/no choice, like an option in a form.
 
 
-- **[Calendar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/calendar)** — Calendar component for week or month navigation.
+- **[CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor)** — A code, XML or JSON editor bound to a document.
 
 
-- **[CheckBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/checkbox)** — Used for selection of singular or multiple options.
+- **[ColorPicker](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/colorpicker)** — A color picker, with contrast lines.
 
 
-- **[Clock](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/clock)** — Component showing analog or digital clock.
+- **[ComboBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox)** — A choice from a dropdown list, or a field with suggestions.
 
 
-- **[CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor)** — Code editor component.
+- **[Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/group)** — One choice shared by its children: radios, a segmented control, or one panel at a time.
 
 
-- **[Color](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/color)** — A color picker component.
-
-
-- **[ComboBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox)** — A dropdown menu for selection of items.
-
-
-- **[Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/container)** — A layout component that dynamically creates repeatable content.
-
-
-- **[Date](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/date)** — Date picker component.
-
-
-- **[Form](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/form)** — Component used for creating forms.
-
-
-- **[Grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid)** — Component used for presenting data in cell format.
-
-
-- **[Group](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/group)** — Used for grouping several components and let them share behavior.
-
-
-- **[IconList](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/iconlist)** — Component used for visualizing lists with icons and text labels describing the icon.
-
-
-- **[Image](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/image)** — Component used to visualize images or icons.
+- **[Image](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/image)** — A picture or an icon that is not a control.
 
 
 - **[Input](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/input)** — A single line input field.
 
 
-- **[Label](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/label)** — Component defining a text label.
+- **[Label](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/label)** — Read-only text: headings, captions, values from data.
 
 
-- **[List](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list)** — List component displaying item entries populated by data.
+- **[List](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list)** — Rows from a document, drawn by a rule.
 
 
-- **[Map](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/map)** — An interactive map component.
+- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu)** — Popup and context menus, with items, dividers and items from data.
 
 
-- **[Menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu)** — Used to define a menu with items.
+- **[Panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel)** — The layout container that holds the other components.
 
 
-- **[MenuBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar)** — Defines a menubar filled with menu component elements.
+- **[QR](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/qr)** — A QR code of a text, a link or a Wi-Fi network.
 
 
-- **[Panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel)** — Layout element used as fundamental building block containing other components.
+- **[Radio](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/radio)** — One of a few visible options, in a group.
 
 
-- **[Radio](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/radio)** — A clickable circle with optional text used for selections.
+- **[Table](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/table)** — Rows with columns: sort, filter, cell editing, pages.
 
 
-- **[RichText](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/richtext)** — Component used for text input and formatting.
+- **[TabStrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip)** — Tabs, each showing one panel.
 
 
-- **[Slider](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/slider)** — Component for choosing a limited amount of values by dragging a slider across a bar.
+- **[TextArea](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/textarea)** — Multi-line plain text.
 
 
-- **[TabStrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip)** — Component for handling and showing content in separate tabs.
+- **[Toggle](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toggle)** — An on/off switch for a setting that applies at once.
 
 
-- **[TextArea](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/textarea)** — Component used for displaying and editing text over several lines.
+- **[Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)** — A hierarchy that opens and closes.
 
 
-- **[ToolBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar)** — A container component for aligning content to the border of application windows.
+- **[Upload](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/upload)** — File and folder uploads into a drive, with progress.
 
 
-- **[Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)** — Component used to display data in a classic tree structure.
-
+These are the Core components: documented, tested, and fixed when they break. Every other component is As-is: kept so the apps that use it keep working, but not supported or fixed, so don't use it in a new app. Its reference page says so at the top.
 
 
 
@@ -807,7 +783,7 @@ An enumeration value is a set of predefined string values. They are often used w
 
 ### color
 
-A color value is a six-digit hexadecimal RGB [0 - 9 | a - f | A - F] value defining the red, green and blue color. Each color needs two digits ranging from 00 to FF defining the strength of the color. The color value can contain the optional number [#] prefix.
+A color value is a six-digit hexadecimal RGB [0 - 9 | a - f | A - F] value defining the red, green and blue color. Each color needs two digits ranging from 00 to FF defining the strength of the color. The color value can contain the optional number [#] prefix. Color attributes on components are legacy: color a component through `class`, or `style` with the theme's token variables.
 
 #### Example
 
@@ -827,7 +803,7 @@ A CSS value defines CSS (Cascading Style Sheet) properties. The syntax of the CS
 
 #### Example
 
-`font-family:arial, verdana; font-size:11px; font-weight:bold;`
+`border-radius:var(--xios-radius-md); background-color:var(--xios-color-surface);`
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/attributes/attribute-values>*
 
@@ -847,19 +823,47 @@ The most important common attribute is the name attribute, which is required on 
 
 ### width
 
-The width attribute will set the component width in pixels or percentage value.
+The width attribute will set the component width in pixels or percentage value, or `fill` for the space left in a rows or columns panel.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `name` | measure values | integer (px), percent (%) | The width of the component |
+| `width` | measure values | integer (px), percent (%), fill | The width of the component |
 
 ### height
 
-The height attribute will set the component height in pixels or percentage value.
+The height attribute will set the component height in pixels or percentage value, or `fill`. Buttons, inputs, comboboxes and tabs take their height from the theme: leave height off them.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `height` | measure values | integer (px), percent (%) | The height of the component |
+| `height` | measure values | integer (px), percent (%), fill | The height of the component |
+
+### margin
+
+The margin attribute adds space around a component inside its parent panel. It is applied by the panel, not the component, so it works on every component that is a direct child of a rows, columns or flow panel. The component keeps its own width and height; the space it takes in the panel grows by the margin.
+
+The value is either a single number without unit, which applies to all four sides, or a CSS-style shorthand of two to four values in the order top, right, bottom, left, where every value other than 0 carries px.
+
+- `margin="10"` - 10 pixels on all sides.
+- `margin="5px 0"` - 5 pixels above and below, none left and right.
+- `margin="10px 0 10px 15px"` - top, right, bottom and left.
+
+Margins of neighbouring components overlap: the space between two components is the larger of the two margins, not the sum. Hidden components are skipped. The margin is added to the panel's gap and padding.
+
+| Attribute | Type | Values | Description |
+|---|---|---|---|
+| `margin` | string | integer (px) | Space around the component inside its parent panel |
+
+**Margin on components in a rows panel** *(tested, runnable)*
+
+```xml
+<view name="marginView" title="Margin" width="300" height="220">
+  <panel type="rows">
+    <button text="margin=10" margin="10"/>
+    <button text="margin=10 (overlaps the one above)" margin="10"/>
+    <button text="margin=5px 0 10px 40px" margin="5px 0 10px 40px"/>
+  </panel>
+</view>
+```
 
 ### title
 
@@ -871,7 +875,7 @@ The title attribute shows the specified text as a tool tip when the component is
 
 ### label
 
-The label attribute shows the specified text as a label above the component.
+The label attribute shows the specified text as a label for the component. The parent rows, columns or flow panel draws it and ties it to the field, so it also names the field for screen readers. Give every field a label.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -887,7 +891,7 @@ Sets the CSS style of the label.
 
 ### padding
 
-The padding attribute defines the space between the component border and the component content.
+The padding attribute defines the space between the component border and the component content. On a panel it also takes the theme's spacing steps, `space-1` to `space-6`, as in `padding="space-4"`.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -903,7 +907,7 @@ The class attribute allows you to extend the component's default styling by addi
 
 ### tabindex
 
-The tabindex attribute defines in which order the tab button should focus on the components.
+The tabindex attribute defines in which order the tab button should focus on the components. Leave it out: markup order is the tab order, so put the components in the order they should be reached (WCAG advises against a positive tabindex).
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -911,7 +915,7 @@ The tabindex attribute defines in which order the tab button should focus on the
 
 ### style
 
-The style attribute overrides CSS style information on the encompassing/major element of the component.
+The style attribute overrides CSS style information on the encompassing/major element of the component. Give colors as the theme's token variables, such as `color: var(--xios-color-primary)`, so the component follows the theme and its dark variant. The color, bgcolor, size, bold, font and look attributes some components still read are legacy: leave them out.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -925,17 +929,9 @@ Declare this component as draggable. A draggable component can be dragged to a d
 |---|---|---|---|
 | `draggable` | boolean | true, false | false |
 
-### dragcomponent
-
-Point out a component that should act as the dragged component if this component, or a child with no drag information, is targeted in a drag and drop event.
-
-| Attribute | Type | Values | Description |
-|---|---|---|---|
-| `dragcomponent` | string | component name | What component to use as drag component. |
-
 ### windowdrag
 
-Indicate that dragging the component may be used to drag the window of the view around.
+Set windowdrag to false to keep a drag that starts on the component from moving the view's window.
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
@@ -973,6 +969,44 @@ The following Events are the most common in XIOS/3 development:
 
 ---
 
+## Field States
+
+A field shows whether its value is right with a state: `error`, `warning` or `success`. A process sets it with the [action](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/action) operation, `action="error"`, and clears it with `action="valid"`. Input, textarea, combobox, checkbox and radio fields take these states.
+
+The theme draws the state, as the field's border in the theme's error, warning or success color: set no colors yourself. The field's `error-message`, `warning-message` or `success-message` is read to screen readers only, so show the same text in a label too. Only an error marks the field as invalid.
+
+An input also checks itself with `required`, `pattern`, `min-length` and `min`/`max`. That check only moves the error state it set itself: a state a process sets stays until a process sets another one or `valid`.
+
+**An error state set by a process** *(runnable)*
+
+```xml
+<application name="FieldStateExample" instances="0" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <about loader="false"/>
+  <view name="v1" width="240" height="120">
+    <panel type="rows" padding="5" gap="6">
+      <input name="user" label="Username" error-message="That username is taken" width="fill"/>
+      <label name="userError" text="That username is taken" hide="true" width="fill"/>
+      <button name="check" text="Check"/>
+    </panel>
+  </view>
+  <process name="p1" xlink:actuate="onLoad">
+    <trigger view="v1" component="check" event="Select" step="taken"/>
+    <step id="taken">
+      <operation name="action" value="#v1">
+        <component name="user" action="error"/>
+        <component name="userError" action="show"/>
+      </operation>
+    </step>
+  </process>
+</application>
+```
+
+Name every field with `label`: in a rows, columns or flow panel the panel draws the label and ties it to the field, so screen readers say it. A label component beside a field does not name it.
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/field-states>*
+
+---
+
 ## Methods
 
 This is a reference section about all available component methods that can be used in [process markup language](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development).
@@ -999,7 +1033,7 @@ To see an example of such an operation, [click here](https://robinsbackend-robin
 
 When using [Expressions](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/using-expressions) you can also use methods.
 
-This method, executed on a [listview](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/listview) component called `lvPlaylist` might look like this `#view#lvPlaylist.getParam('item')`.
+This method, executed on a [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component called `myTabs` might look like this `#view#myTabs.getSelection()`. It calls the component's JavaScript method directly; callMethod is the way the component references list.
 
 ### Method types
 
@@ -1017,7 +1051,7 @@ The rule element is used to define how a data driven component should interpret 
 
 **Note:** The match attribute requires XPath expressions, not to be confused with the similar XIOS/3 expressions, which cannot be used here. XPath is a limited sub-set of XIOS/3 expressions.
 
-Note that some components actually require rule elements in order to display the data, such as the [Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree) component.
+Note that some components actually require rule elements in order to display the data, such as the [Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree) component. In a rule's markup, `{@attr}` reads an attribute of the matched node.
 
 Since rules are handled by the components themselves the data is left unaltered thus several component can show the same data is several different ways and changes in one are propagated to all the components and displayed accordingly.
 
@@ -1025,14 +1059,16 @@ Since rules are handled by the components themselves the data is left unaltered 
 
 #### Applies To:
 
-[Clock](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/clock), [ComboBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox), [Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/container), [DataItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/dataitem), [Form](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/form), [Grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid), [Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)
+Core: [ComboBox](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/combobox) (in its plate), [DataItem](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/dataitem), [List](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list), [TabStrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip), [Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree).
+
+As-is: [Clock](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/clock), [Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/container), [Form](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/form), [Grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid), [Tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/legacytree)
 
 ### Example:
 
 **Rule in Combobox component** *(tested)*
 
 ```xml
-<combobox name="CB" width="150" height="20" editable="false">
+<combobox name="CB" width="150" editable="false">
   <plate name="CBplate" height="30">
     <rule match="component">
       <item>{@name}</item>
@@ -1109,6 +1145,8 @@ The `view` element is the root element for all view documents (UI markup files) 
 
 The `view` element may also contain menus, such as [toolbars](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views/toolbars), [menubars](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views/menubars), and context (right-click) menus outside the first `panel` element, alongside [styling](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/look-and-feel) of components which can be done using a `style` element.
 
+Menubars and toolbars are As-is components, kept for existing apps. In a new app, put a `menu` directly in the view and open it from a button with `submenu`.
+
 > **Note:** Views can not be nested, but it is possible to have multiple views next to or on top of each other.
 
 > **Note:** All visual components in XIOS/3, except [menus](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu), [menubars](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar), and [toolbars](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) have to be within a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
@@ -1125,8 +1163,8 @@ The `view` element may also contain menus, such as [toolbars](https://robinsback
 
 ```xml
 <view name="basicView" title="Basic" icon="icon://flower">
-  <panel bgcolor="grey" padding="10">
-    <label text="Basic View" size="16"/>
+  <panel padding="10">
+    <label text="Basic View" class="xios-type-display"/>
   </panel>
 </view>
 ```
@@ -1148,8 +1186,8 @@ The `view` element may also contain menus, such as [toolbars](https://robinsback
       <item name="mFiletype" text="Filetype" icon="icon://document_gear" submenu="submenuName"/>
     </menu>
   </menubar>
-  <panel bgcolor="grey" padding="10">
-    <label text="Menubar Example" size="16"/>
+  <panel padding="10">
+    <label text="Menubar Example" class="xios-type-display"/>
   </panel>
 </view>
 ```
@@ -1170,8 +1208,8 @@ The `view` element may also contain menus, such as [toolbars](https://robinsback
       <buttonbox name="deleteCard" text="Delete" icon="icon://delete?color=red"/>
     </group>
   </toolbar>
-  <panel bgcolor="grey" padding="10">
-    <label text="Toolbar Example" size="16"/>
+  <panel padding="10">
+    <label text="Toolbar Example" class="xios-type-display"/>
   </panel>
 </view>
 ```
@@ -1190,7 +1228,7 @@ The `view` element may also contain menus, such as [toolbars](https://robinsback
 
 ## Menubars
 
-The [menubar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar) is a menu component that can be placed outside the wrapping panel.
+The [menubar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar) is a menu component that can be placed outside the wrapping panel. It is an As-is component, kept for existing apps: in a new app, open a menu from a button with `submenu`.
 
 #### Usage
 
@@ -1218,13 +1256,13 @@ The following example shows the basics of a menubar, including a submenu.
       <item name="mFiletype" text="Filetype" icon="icon://document_gear" submenu="submenuName"/>
     </menu>
   </menubar>
-  <panel bgcolor="grey" padding="10">
-    <label text="MenuBar Example" size="16"/>
+  <panel padding="10">
+    <label text="MenuBar Example" class="xios-type-display"/>
   </panel>
 </view>
 ```
 
-The following example shows a more advanced example of a menubar, similar to what is used in the [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad) editor.
+The following example shows a more advanced example of a menubar, similar to what is used in the [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad) editor.
 
 **Menubar Example (Advanced)** *(tested, runnable)*
 
@@ -1268,8 +1306,8 @@ The following example shows a more advanced example of a menubar, similar to wha
       <item name="mHelp" text="Help Center" title="Open Help Center" icon="icon://question"/>
     </menu>
   </menubar>
-  <panel bgcolor="grey" padding="10">
-    <label text="MenuBar Example Advanced" size="16"/>
+  <panel padding="10">
+    <label text="MenuBar Example Advanced" class="xios-type-display"/>
   </panel>
 </view>
 ```
@@ -1287,6 +1325,8 @@ Layout is one of the most important areas of XIOS/3 Application Development. It 
 Every UI markup file has a root element called [view](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) in which all the UI markup is stored. Inside this view element all immediately visible component code must be wrapped in a [Panel component](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel), or a component serving the same role. Exceptions are the non-freely positioned [MenuBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar) and [ToolBar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) with their respective children, and elements not directly locked to the application window, like context menus.
 
 The main purpose of the Panel component is to act as a container of other components. This means that it is used to form complex layouts. Panels can be placed inside each other to form desired layouts.
+
+In the examples below each box is a panel with `class="box"`, a class the view's `style` element draws with the theme's color tokens.
 
 **Basic Layouts**
 
@@ -1314,9 +1354,10 @@ Using the columns layout type all the components will be placed next to each oth
 ```xml
 <application name="simpleColumnLayout1">
   <view name="simpleColumnView1" title="Columns 1" width="410" height="460">
-    <panel type="columns" width="400" height="400" padding="5" gap="5" bgcolor="lightgray">
-      <panel width="100" height="100" look="white"/>
-      <panel width="100" height="100" look="white"/>
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
+    <panel type="columns" width="400" height="400" padding="5" gap="5">
+      <panel width="100" height="100" class="box"/>
+      <panel width="100" height="100" class="box"/>
     </panel>
   </view>
 </application>
@@ -1330,9 +1371,10 @@ Using the columns layout type all the components will be placed next to each oth
 ```xml
 <application name="simpleColumnLayout2">
   <view name="simpleColumnView2" title="Columns 2" width="410" height="460">
-    <panel type="columns" width="400" height="400" padding="5" gap="5" bgcolor="lightgray">
-      <panel width="100" height="100" look="white"/>
-      <panel width="auto" height="100" look="white"/>
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
+    <panel type="columns" width="400" height="400" padding="5" gap="5">
+      <panel width="100" height="100" class="box"/>
+      <panel width="auto" height="100" class="box"/>
     </panel>
   </view>
 </application>
@@ -1346,10 +1388,11 @@ Using the columns layout type all the components will be placed next to each oth
 ```xml
 <application name="simpleColumnLayout3">
   <view name="simpleColumnView3" title="Columns 3" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="400" height="400" padding="5" gap="5">
-      <panel width="100" height="100" look="white"/>
-      <panel width="auto" height="100" look="white"/>
-      <panel width="auto" height="100" look="white"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="auto" height="100" class="box"/>
+      <panel width="auto" height="100" class="box"/>
     </panel>
   </view>
 </application>
@@ -1363,10 +1406,11 @@ Using the columns layout type all the components will be placed next to each oth
 ```xml
 <application name="simpleColumnLayout4">
   <view name="simpleColumnView4" title="Columns 4" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="400" height="400" padding="5" gap="5">
-      <panel width="auto" height="100%" look="white"/>
-      <panel width="100" height="100" look="white"/>
-      <panel width="auto" height="auto" look="white"/>
+      <panel width="auto" height="100%" class="box"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="auto" height="auto" class="box"/>
     </panel>
   </view>
 </application>
@@ -1375,15 +1419,16 @@ Using the columns layout type all the components will be placed next to each oth
 ### Columns 5
 
 
-**Columns 4 Example** *(runnable)*
+**Columns 5 Example** *(runnable)*
 
 ```xml
 <application name="simpleColumnLayout5">
   <view name="simpleColumnView5" title="Columns 5" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="400" height="400" padding="5" gap="5">
-      <panel width="auto" height="100%" look="white"/>
-      <panel width="100" height="100" look="white"/>
-      <panel width="auto" height="fill" look="white"/>
+      <panel width="auto" height="100%" class="box"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="auto" height="fill" class="box"/>
     </panel>
   </view>
 </application>
@@ -1405,14 +1450,15 @@ Examples of layouts mixing rows and columns panel types.
 ```xml
 <application name="simpleMixedLayout1">
   <view name="simpleMixedView1" title="Mixed 1" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="400" height="400" padding="5" gap="5">
       <panel type="rows" width="100" height="100%" gap="5">
-        <panel width="100" height="100" look="white"/>
-        <panel width="auto" height="100" look="white"/>
-        <panel width="auto" height="100" look="white"/>
+        <panel width="100" height="100" class="box"/>
+        <panel width="auto" height="100" class="box"/>
+        <panel width="auto" height="100" class="box"/>
       </panel>
       <panel type="columns" width="auto" height="fill">
-        <panel width="auto" height="fill" look="white"/>
+        <panel width="auto" height="fill" class="box"/>
       </panel>
     </panel>
   </view>
@@ -1427,17 +1473,18 @@ Examples of layouts mixing rows and columns panel types.
 ```xml
 <application name="simpleMixedLayout2">
   <view name="simpleMixedView2" title="Mixed 2" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="400" height="400" padding="5" gap="5">
       <panel type="rows" width="100" height="100%" gap="5">
-        <panel width="100" height="100" look="white"/>
-        <panel width="100" height="100" look="white"/>
-        <panel width="100" height="fill" look="white"/>
+        <panel width="100" height="100" class="box"/>
+        <panel width="100" height="100" class="box"/>
+        <panel width="100" height="fill" class="box"/>
       </panel>
       <panel type="rows" width="auto" height="100%" gap="5">
-        <panel width="100%" height="150" look="white"/>
+        <panel width="100%" height="150" class="box"/>
         <panel width="100%" height="fill" align="right" valign="bottom" gap="5">
-          <panel width="100" height="200" look="white"/>
-          <panel width="100" height="200" look="white"/>
+          <panel width="100" height="200" class="box"/>
+          <panel width="100" height="200" class="box"/>
         </panel>
       </panel>
     </panel>
@@ -1453,26 +1500,27 @@ Examples of layouts mixing rows and columns panel types.
 ```xml
 <application name="simpleMixedLayout3">
   <view name="simpleMixedView3" title="Mixed 3" width="430" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="columns" width="425" height="400" padding="5" gap="5">
       <panel type="rows" width="300" height="400" gap="5">
         <panel type="columns" width="auto" height="auto" gap="5">
           <panel type="rows" width="200" height="auto" gap="5">
-            <panel width="200" height="100" look="white"/>
+            <panel width="200" height="100" class="box"/>
 
             <panel type="rows" width="fill" height="100" align="right">
-              <panel width="100" height="100" look="white"/>
+              <panel width="100" height="100" class="box"/>
             </panel>
           </panel>
 
-          <panel width="100" height="205" look="white"/>
+          <panel width="100" height="205" class="box"/>
         </panel>
 
-        <panel width="305" height="100" look="white"/>
+        <panel width="305" height="100" class="box"/>
       </panel>
 
       <panel type="rows" width="auto" height="300" gap="5" padding="0 0 0 5px">
-        <panel width="100" height="100" look="white"/>
-        <panel width="100" height="205" look="white"/>
+        <panel width="100" height="100" class="box"/>
+        <panel width="100" height="205" class="box"/>
       </panel>
     </panel>
   </view>
@@ -1495,9 +1543,10 @@ Using the rows layout type all the components will be placed on individual rows 
 ```xml
 <application name="simpleRowLayout1">
   <view name="simpleRowView1" title="Rows 1" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="rows" width="400" height="400" padding="5" gap="5">
-      <panel width="100" height="100" look="white"/>
-      <panel width="100" height="100" look="white"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="100" height="100" class="box"/>
     </panel>
   </view>
 </application>
@@ -1511,9 +1560,10 @@ Using the rows layout type all the components will be placed on individual rows 
 ```xml
 <application name="simpleRowLayout2">
   <view name="simpleRowView2" title="Rows 2" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="rows" width="400" height="400" padding="5" gap="5">
-      <panel width="100" height="100" look="white"/>
-      <panel width="100" height="fill" look="white"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="100" height="fill" class="box"/>
     </panel>
   </view>
 </application>
@@ -1527,10 +1577,11 @@ Using the rows layout type all the components will be placed on individual rows 
 ```xml
 <application name="simpleRowLayout3">
   <view name="simpleRowView3" title="Rows 3" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="rows" width="400" height="400" padding="5" gap="5">
-      <panel width="100" height="100" look="white"/>
-      <panel width="fill" height="fill" look="white"/>
-      <panel width="100" height="fill" look="white"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="fill" height="fill" class="box"/>
+      <panel width="100" height="fill" class="box"/>
     </panel>
   </view>
 </application>
@@ -1544,10 +1595,11 @@ Using the rows layout type all the components will be placed on individual rows 
 ```xml
 <application name="simpleRowLayout4">
   <view name="simpleRowView4" title="Rows 4" width="410" height="460">
+    <style>.box { background: var(--xios-color-surface, #fff); outline: 1px solid var(--xios-color-outline, #adadad); outline-offset: -1px; }</style>
     <panel type="rows" width="400" height="400" padding="5" gap="5">
-      <panel width="100" height="100" look="white"/>
-      <panel width="200" height="100" look="white"/>
-      <panel width="100" height="fill" look="white"/>
+      <panel width="100" height="100" class="box"/>
+      <panel width="200" height="100" class="box"/>
+      <panel width="100" height="fill" class="box"/>
     </panel>
   </view>
 </application>
@@ -1559,7 +1611,7 @@ Using the rows layout type all the components will be placed on individual rows 
 
 ## Toolbars
 
-The [toolbar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) is a menu component that can be placed outside the wrapping panel.
+The [toolbar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) is a menu component that can be placed outside the wrapping panel. The toolbar and its buttonbox are As-is components, kept for existing apps: in a new app, use a columns panel with buttons.
 
 #### Usage
 
@@ -1570,7 +1622,7 @@ Toolbars can be placed at the top, bottom, right or left of the main content. It
 
 This example work on the fly and does not need to be bound to data to work.
 
-**UI XML for the MenuBar component, with Menu and Item components** *(tested, runnable)*
+**UI XML for the ToolBar component, with ButtonBox and Input components** *(tested, runnable)*
 
 ```xml
 <view height="180" width="500" icon="icon://pieces" name="Component Example" title="Component Example" winstate="false">
@@ -1607,7 +1659,7 @@ Views can be conditionally displayed depending on the viewport width by setting 
 | tablet | 601px to 1024px | Medium screens |
 | desktop | min-width: 1025px | Large screens |
 
-When used, the view will only be shown if the current screen width matches the range defined by the specified key.
+When used, the view will only be shown if the current screen width matches the range defined by the specified key. Give the variants of a view the same `name`: the application keeps the first one whose `screen` matches, and a variant without `screen` only when none matches. Two variants with the same `screen` are an error.
 
 These predefined keys provide a simple way to ensure your application layout adapts correctly to different device types, without having to manually specify screen conditions.
 
@@ -1635,7 +1687,7 @@ If more fine-grained control is needed, the `screen` attribute also accepts raw 
 
 ### Custom media queries
 
-Instead of using a predefined key, you may specify a valid CSS media query string directly in the `screen` attribute. This allows for more precise control over when a view is shown. The media query string must be quoted using either **"** or **'** characters and also be incased in parentheses.
+Instead of using a predefined key, you may specify a valid CSS media query string directly in the `screen` attribute. This allows for more precise control over when a view is shown. Write the query in parentheses, as in the examples below; parentheses are added if you leave them out.
 
 By customizing the queries you get the ability to tailor the interface even further, targeting specific widths, orientations, or pixel densities that aren't covered by the default breakpoints. This is particularly useful for applications that need to adapt to a wide variety of devices and screen configurations.
 
@@ -1651,13 +1703,13 @@ By customizing the queries you get the ability to tailor the interface even furt
 <view name="compactPhone" title="Compact" screen="(max-width: 360px)" />
 ```
 
-Custom queries are evaluated as-is and the result is dynamic. If the screen size or orientation changes, the visibility of the view may change accordingly.
+The query is checked once, when the application starts. The view chosen then stays, even if the window is resized or the device turned later.
 
 ### Best practices
 
 - Use predefined screen keys (`phone`, `tablet`, `desktop`) when possible to maintain consistency.
 - Use custom media queries for advanced scenarios only, and clearly document their purpose.
-- Avoid overlapping view conditions that may result in multiple views being shown simultaneously.
+- Avoid overlapping view conditions: only the first matching variant is used.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/views/viewports>*
 

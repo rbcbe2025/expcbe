@@ -26,6 +26,12 @@ A listing's rows carry `@name`, `@updated` and `@xlink:href`; the document's con
 document, so what the list shows must be in the name or in a datatype's key/values (`singularity-database`
 `datatypes.md`).
 
+A listing stops at 100 objects. It carries `<db:paging start="0" size="100" total="…">` and holds the 100 oldest,
+so a list bound to a container shows at most 100 records after a reload. Bind the address with a closing slash
+and `?count=1000` instead (`home://Planboard/Projects/?count=1000`), the most one request returns (`count=2000`
+answered 400), and page past that with `offset`; the total is in `<db:paging>`. Measured 2026-10-23 and again
+2026-12-04; on 2026.6.0 the runtime's own `SYS_URL.appendAllPages()` never returned (not measured since).
+
 ## The writes, in the process
 
 ```xml
@@ -86,6 +92,11 @@ fallback when the title is free text you do not trust.
 A new identity opens on the empty state and the first-run line in the status bar, not on an error.
 Per-user data (`home://`) needs no ACL; shared data (`tenant://…`) is created once by an administrator with
 an ACL granted to a role or group (`singularity-database`).
+
+Keep per-user data in a folder named after the app (`home://Planboard/`), never in `home://Documents`, although
+the manual's examples write there: creating `home://Documents` turns it into the identity's system Documents
+folder for good. It is marked `system="documents"`, gets Pictures, Music and Movies folders, and a delete answers
+403 (measured 2026-10-25).
 
 ## Sample mode
 

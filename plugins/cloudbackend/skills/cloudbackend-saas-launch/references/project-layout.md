@@ -24,12 +24,14 @@ template agrees on where a file is, and records which files may be inside the de
 │   └── docs/manual.md         the user manual, public by design
 ├── design/                    the design kit's brief, theme.xml, moodboard.html, design.json
 ├── docs/spec.md               the solution spec (W1)
+├── docs/REQUIREMENTS.md       what must be true, and the probe that proves it (W1, W7)
 ├── docs/README.md             run, structure, deploy (W7)
+├── docs/INSTALL.md            install, update and remove, for someone else (W7)
 ├── docs/api.md                the app's data surface (W7)
 ├── docs/agent-notes.md        notes for the next assistant, or a project skill stub (W7)
-├── docs/benchmark.md          the benchmark block and the cited reference table (W9)
+├── reports/                   validation, security, load timings, Lighthouse, benchmark, wins (reports.md)
 ├── tests/ui-probes.md         the probe list with its last-pass date (W5)
-└── evidence/                  screenshots and read-back output per phase
+└── evidence/                  screenshots, read-back output and the tools' answers per phase
 ```
 
 **What may be inside `app/`.** A webshare serves every file in the deployed container to anyone who
@@ -93,14 +95,14 @@ README, manual (one section per screen), api.md; agent notes
 3. type title, click saveButton → the list shows the new row; read back data/…
 
 ## Pricing
-free v1 | invoice | price plans at launch step 6
+free v1 | invoice (launch step 6)
 ```
 
 ## Template: `docs/README.md`
 
 Sections: What it is · Run it (the deploy's address; a private window for test identities) · Structure
 (the tree above, one line per folder) · Deploy (lint, upload, deploy, verify; the console steps for
-promotion) · Where the context file is · Version (the `<about version>`).
+promotion) · Documents and reports (a link to each) · Where the context file is · Version (the `<about version>`).
 
 ## Template: `docs/manual.md`
 

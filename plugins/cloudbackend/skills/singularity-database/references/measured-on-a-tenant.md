@@ -13,6 +13,8 @@ references. Dates are given because the console changes.
   therefore not available on such a tenant, and `tenant › createUser` from an application needs a captcha
   `token` the manual does not source. Onboarding is Identities › Create by hand, payment is an invoice,
   until the sections appear.
+- **On 2026-12-03** an Owner's console had the CRM in its menu and still no Price plans, and the manual's
+  Price plans section had left with the release published on 2026-11-25. Payment stays an invoice.
 
 ## Datatypes
 
@@ -72,3 +74,27 @@ deployment or a group share, not from an identity's drive.
 - **Probing a proxy's limits costs real money.** A 1 MB body sent to find the size limit was accepted by a
   large-context model, answered, and billed twice. Probe with a body the provider must reject (over its
   context window) or with `max_tokens: 1` against the cheapest model.
+
+## Permissions and listings
+
+Measured 2026-11-27 to 2026-12-04 on one tenant, from deployed apps and the owner's console session:
+
+- **Creating inside a folder needs read on it, not only write.** The runtime resolves the path by reading it: with
+  write and no read, `decision exists` and `database create` under the folder failed with 403 ("read ACL missing
+  for identity") and nothing was made. Grant read on a folder people create things in, and keep what is inside
+  private with each item's own ACL.
+- **A folder's creator cannot change its ACL.** An identity that made a folder could read the folder's ACL, but its
+  `PUT /containeracl` did not take, and the folder kept the ACL it was created with. An Owner or Administrator
+  makes, or locks, each person's private folder.
+- **Uploading under a name that exists is checked as a delete.** A member with write and no delete got 403 "Delete
+  access denied" when saving a document that was already there. For data with several writers give each writer
+  documents of their own, or grant delete knowingly: it also lets them remove the document.
+- **Every self-sign-up joins the tenant group.** Sign-up through any app's login makes an identity of the tenant, a
+  member of the tenant group, so whatever is granted to that group is open to everyone who signs up anywhere on the
+  tenant. Grant app data to a custom role instead, named unlike every project and group: each console project is a
+  group, and a role with a group's name is refused (409 "Duplicate role.").
+- **Listings stop at 100 objects.** A folder listing, through the runtime (what `bind` reads) or over REST, returns
+  the 100 oldest objects with `<db:paging start size total>`. Ask for `count=1000` (the most one request returns)
+  or page with `offset`, or the newest objects are the ones an app misses.
+- **A role member's id is not the user id.** `GET /rolemember` answers `<user id name/>` whose id differs from the
+  identity's id in `GET /users`: match members on the name.

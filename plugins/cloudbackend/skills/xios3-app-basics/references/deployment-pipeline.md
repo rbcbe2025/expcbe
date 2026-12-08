@@ -101,11 +101,9 @@ Measured on the Test address:
 
 ## Apps outside a project
 
-An app deployed by the plugin's tenant server, or any app without a project, has its pipeline in the tenant-wide
-**Deployments** section. Its deploy shows as a **Private Preview** card at
-`https://{tenant}-{username}-{name}.cloudbackend.cloud`; its Test and Live versions are addressed
-`https://{tenant}-{tenant id}-{32 hex}.cloudbackend.cloud`. **View** on such a card says to open the Test or Live
-address instead. Moving one of these cards was not measured.
+An app without a project has only a **Private Preview** card, in the tenant-wide **Deployments** section, at
+`https://{tenant}-{username}-{name}.cloudbackend.cloud`: nothing there starts Test (measured 2026-12-01). The
+plugin's tenant server gives a new app its project (`create_project`).
 
 ## Sessions and identities during testing
 

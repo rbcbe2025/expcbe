@@ -2,7 +2,7 @@
 
 The class-by-class SDK documentation (C++, Java, Swift share one object model), plus installation, references and security pages.
 
-107 topics from the published CloudBackend documentation, generated on 2026-11-25. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+107 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -115,6 +115,8 @@ The class-by-class SDK documentation (C++, Java, Swift share one object model), 
 - [Tutorial](#tutorial)
 
 ## Account
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 Account class offers access to a root Container and has additional information on the account like the username as well as a user's first and last name.
 
@@ -370,6 +372,8 @@ The call will give the numeric id of the tenant group top Container of this acco
 ---
 
 ## Container
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 
 Container class provides a convenient way to organize data in your account and can be used to hold Objects and other sub-containers in a hierarchical tree.
@@ -1116,6 +1120,8 @@ See the separate section containing information on how to share data:
 
 ## Core Object
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 The CloudBackend class is the core Object and entry point for using the SDK. Creating an instance of CloudBackend will be the first thing to do.
 
 In order to initiate the core CloudBackend object, you need to call the `logIn()` method in the CloudBackend class. This will return the CloudBackend Object instance that holds the currently logged in identity (user) and the Databases available for that identity.
@@ -1760,6 +1766,8 @@ In the Asynchronous API the callback delegate thread needs to cater for both cas
 
 ## Filter
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 The Filter class enables the use of the Query Language with more advanced database queries on Items.
 
 Filters allow the specification of a wide range of criteria to select items based on name and key/value meta data with logical operations. See the SDK Filter.java file and the Query Language guide for more details.
@@ -2050,6 +2058,8 @@ title:money AND title:dollar
 
 ## Group
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 Group class offers access to group common information as Databases with Containers and objects. Identities can join and leave groups as per the policy of the owner.
 
 
@@ -2221,6 +2231,8 @@ The **members** command in the CLI tool will list all members of a group.
 
 ## Install
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 Videos for installing the CloudBackend Mobile & IoT SDK.
 
 - [iOS](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/install/ios)
@@ -2287,6 +2299,8 @@ Video below from an installation of the CloudBackend SDK on Ubuntu Linux.
 ---
 
 ## Item
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 Item class is the base-class for both [Container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/item/item-data) class and [Object](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/item/item-data) class. It contains data that can be found on both and allows them to be presented together in a [QueryResult (ResultSet)](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/queryresult-resultset) from a query() call.
 
@@ -2359,6 +2373,8 @@ if (myItem.type() == cbe::ItemType::Object) {
 ---
 
 ## Key/Value
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 This section contains a collection of calls related to Key/Value pairs on the Object.
 
@@ -2693,6 +2709,8 @@ One of two callbacks are possible, hence both callbacks should be implemented to
 ---
 
 ## Object
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 Objects are a representation of data stored in CloudBackend. They can either contain the complete data or represent data stored and be used to access that data.
 
@@ -3478,6 +3496,8 @@ See the separate section containing information on how to share data:
 ---
 
 ## query Container
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 This describes how to query the content of a Container you already have obtained e.g. the rootContainer pointer or via a queryResult after a previous query.
 
@@ -4382,6 +4402,8 @@ The different possible callbacks are:
 
 ## query Database
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 This describes how to query when you have already obtained the Container id e.g. the rootContainerId or a tenant group databaseId, via a queryResult after a previous query, the parentId of another Container or an Object or the list of Shares Containers or the list of Group containers.
 
 The first variant uses a path relative to a start top container e.g. `path="/subcontainer1/subcontainer2/"`
@@ -4890,6 +4912,8 @@ In the callback onQuerySuccess() a pointer to QueryResult is supplied. It gives 
 
 ## Querying
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 - [Database queries](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/query-database) section
 - [Container queries](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/filter) section
 - [Item](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/filter) overview section
@@ -4929,6 +4953,8 @@ For more details see the query subsections below.
 ---
 
 ## QueryResult (ResultSet)
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 A QueryResult contains a list (a.k.a. ResultSet) of items as an answer to a database query.
 
@@ -5089,6 +5115,8 @@ std::cout << "loaded: " << qR.itemsLoaded() << " of " << qR.totalCount() << std:
 
 ## References
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 SDK Mobile, IoT & Cloud
 
 #### How to:
@@ -5208,6 +5236,8 @@ This documentation is available online in the Web UI documentation
 
 ## Security
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 The tenant account is created from the dashboard login page.
 
 The tenant account administrator can then create and administer sub-accounts for identities that are automatically included as members in the tenant group.
@@ -5242,6 +5272,8 @@ See the separate section containing information on how to share data:
 ---
 
 ## Sharing
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 A set of methods in a number of classes provides a convenient way of sharing data with different users to collaborate.
 
@@ -6353,6 +6385,8 @@ One of two callbacks are possible, hence both callbacks should be implemented to
 
 ## Stream
 
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
+
 Stream is a class that represents files or BLOBs attached to an Object. An Object may have zero, one or multiple streams attached to it. The most usual case is for an Object to have only one stream and have its key/values describing it.
 
 An example where multiple streams on an Object would make sense is for an e-mail, which can consist of a body message and multiple attachments of different types.
@@ -6656,6 +6690,8 @@ The following callback is optional:
 ---
 
 ## Tutorial
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 Please find tutorials for using the CloudBackend Mobile & IoT SDK here:
 

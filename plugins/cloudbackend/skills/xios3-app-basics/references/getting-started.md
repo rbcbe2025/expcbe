@@ -2,7 +2,7 @@
 
 Introduction, quick start, the structure of an application (manifest, view, process, data), development tools and packaging, from the published XIOS/3 manual.
 
-33 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+35 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -10,15 +10,16 @@ Introduction, quick start, the structure of an application (manifest, view, proc
 - [Development Tools](#development-tools)
 - [Application Wizard](#application-wizard)
 - [CLI](#cli)
+- [CodePad](#codepad)
 - [Debugger](#debugger)
 - [Git](#git)
 - [Icon Browser](#icon-browser)
+- [MCP](#mcp)
 - [Project Wizard](#project-wizard)
 - [System Manager](#system-manager)
 - [Using Visual Studio Code](#using-visual-studio-code)
 - [IntelliSense Code Completion](#intellisense-code-completion)
 - [WebDAV](#webdav)
-- [CodePad](#xmlpad)
 - [Icons and Images](#icons-and-images)
 - [Intelligent Data Bindings](#intelligent-data-bindings)
 - [Structure](#structure)
@@ -38,6 +39,7 @@ Introduction, quick start, the structure of an application (manifest, view, proc
 - [The CloudBackend PaaS](#the-dashboard)
 - [What is XIOS/3?](#what-is-xios-3)
 - [Local Development](#local-development)
+- [Deriving a System Configuration](#deriving-a-system-configuration)
 - [XIOS/3 on Local Machine](#xios-3-on-local-machine)
 
 ## Application Development
@@ -54,7 +56,7 @@ By being able to keep these three layers completely separate, the XIOS/3 MVC des
 
 This section covers the foundations of XIOS/3 Application Development by first introducing [the MVC design model](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/the-mvc-design), and giving an overview to the [structure](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure) of a XIOS/3 application.
 
-For the sake of building applications the next section gives an introduction to the various [Development Tools](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools) available within and outside of the CloudBackend PaaS, such as the built-in [code editor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad) and [debugger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/debugger). There are also sections about how to use [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) and [WebDav](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/webdav).
+For the sake of building applications the next section gives an introduction to the various [Development Tools](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools) available within and outside of the CloudBackend PaaS, such as the built-in [code editor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad) and [debugger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/debugger). There are also sections about how to use [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) and [WebDav](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/webdav).
 
 This section after that gives an introduction to the virtual database, the [Data Virtualization Layer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer) and how it is used with the [CloudBackend Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/cloudbackend-database).
 
@@ -76,8 +78,10 @@ The following developer tools can be used for e.g. setting up templated [Applica
 
 - [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard) - Used to quickly create apps from templates or basic Application Manifests
 - [Icon Browser](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/icon-browser) - Find and search all available icons in the included icon library
-- [XML Editor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad) - Used to edit application code within the CloudBackend PaaS
+- [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad) - Used to edit application code within the CloudBackend PaaS
 - [Debugger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/debugger) - Used to debug running apps in the CloudBackend PaaS
+- [CLI](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/cli) and [System Manager](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/system-manager) - Inspect running applications, views, processes and documents
+- [MCP](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/mcp) - Build, check and deploy apps with Claude
 - [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) - Explanation for how to use VS Code and add relevant extensions
 - [WebDav](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/webdav) - Used to keep local objects in sync with the CloudBackend database.
 
@@ -89,22 +93,11 @@ The following developer tools can be used for e.g. setting up templated [Applica
 
 ## Application Wizard
 
-The Application Wizard is a quick way to get started with your application development. The Wizard helps you initialize a new application structure within a project folder—a requirement if you intend to deploy the application as SaaS or make it available to external users.
+In the CloudBackend PaaS, an app is made inside a project. Open the project in `Projects`, go to its `Development` tab and click `New app...`. Give the app a name and pick a template: `Empty app`, `Hello World` or `List`. The app is created in a folder of its own under `Development` in the project's database, with its application document named `index.xml`. `Upload app...` instead uploads an app's folder you already have.
 
-More information about the parts of a XIOS/3 application can be found in the [Application Structure](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure) section.
+Select a file in the tree to edit it. `Validate` checks the app's applications, views and processes, and `Preview app` runs the app in a tab of its own, as it runs when deployed.
 
-You can start the Application Wizard through [this link](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development), or by clicking `Create` in the Projects tab of the CloudBackend PaaS.
-
-To create a new application, configure the following settings:
-
-- **Name the Application:** Provide a unique `Application Name` for display and a `View Name` for the internal IDs.
-- **Select a Project:** Every application must be associated with a project folder. You can choose to create a `New Project` (which will use the Application Name for the folder) or `Add to existing project` by selecting one from the dropdown menu. This is only visible when standing in the "Project" layer in the bush component of the project section.
-- **Select Application Type:** Choose `Separate Application Files (Default)` for standard development or `Inline Application Manifest` for small, single-file applications.
-- **Select an initial template:** Choose between an `Empty Application`, a `Hello world` example, or a `List Project Application` utility.
-
-> **Note:** **Important:** While the Wizard allows for "Inline" applications, the project folder container is still required for the application to be deployed and shared externally.
-
-
+More information about the parts of a XIOS/3 application can be found in the [Application Structure](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure) section, and about the Development tab in the Projects help of the CloudBackend PaaS.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard>*
 
@@ -146,9 +139,66 @@ The screenshot below shows the highlighted results when running the commands `ca
 
 ---
 
+## CodePad
+
+To aid developers in their development of applications XIOS/3 has developed an XML editor, called CodePad, offering basic XML editing. The application will check if the document is well formed, display line numbers as well as search and replace functionality. The Search menu also has `Goto Line...` and `XPath...`, which finds XML nodes with an XPath query.
+
+You can read more about CodePad in its [application documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/codepad).
+
+- **[Start CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development)** — Launch the XIOS/3 CodePad *(CodePad)*
+
+#### The CodePad UI
+
+
+> **Note:** A useful feature of CodePad is the `icon://code` `Reformat code` function, available to the right in the tool bar and in the Edit menu, for automatic indentation of your code.
+
+> **Warning:** If editing an xml file, check the light at the bottom where green indicates `Valid` xml. If it is red that indicates `Invalid` xml code, and you should not save it until the xml has been corrected.
+
+CodePad main window consists of the following major areas:
+
+- **Top Menu bar** - Menus for File, Edit, Search and Help
+- **Tool bar** - Contains tool bar buttons for:
+  - New file - Creating new XML document
+  - Open file - Open a document from the file browser
+  - Save file - Save current file
+  - Copy - Copy selected text
+  - Cut - Cut selected text
+  - Paste - Paste currently copied / cut text
+  - Undo - Undo latest entries
+  - Redo - Redo latest undo
+  - Search text - Opens dialog for searching text
+  - Find and replace - Opens dialog for finding and replacing text
+  - Reformat code - Automatically indents code
+  - Run - Runs the application you are editing
+- **CodePad** - The area for typing code
+- **Mode Status** - Shows that we are editing XML
+- **XML Well-Formedness Indicator** - Shows whether XML is well-formed (valid) or not
+- **Row and Column Position Indicators** - Shows the position of the current line
+
+#### Find and Replace
+
+The Find and Replace window allows you to find and/or replace text within the opened document. It consist of two tabs namely the find and the replace tabs. Below are image displays of each tab.
+
+
+
+The window consists of the following:
+
+- **Search Field** - Text area for the keyword to search
+- **Replace Field** - Text area for the text replacement
+- **Refine Search** - `Match case` and `Match whole words only`
+- **Button Area** - `Next`, `Previous` and `Find All` on the Find tab; `Find Next`, `Replace` and `Replace All` on the Replace tab
+
+This application uses the [CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor) component which allows anyone to make their own XML editor.
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad>*
+
+---
+
 ## Debugger
 
-The XIOS/3 Debugger is a useful tool to get better insights into the application you are building. It is started by right-clicking the Title-bar in a running application and choosing *Debug*, or with an application running use Ctrl+Alt+D on Windows and Ctrl+Option+D on Mac. The Debugger can also be started through the System Manager application.
+The XIOS/3 Debugger is a useful tool to get better insights into the application you are building. It is started by right-clicking the Title-bar in a running application and choosing *Debug*, or with an application running use Ctrl+Alt+D on Windows and Ctrl+Option+D on Mac. The Debugger can also be started with `Debug` on the Views and Processes tabs of the System Manager application.
+
+When the process stops at a breakpoint, `Resume`, `Step Over`, `Step In` and `Step Out` on the Trace tab run it on. CodePad has the same controls: while the document you edit there has breakpoints, a debug panel with the trace, the aliases and the breakpoints shows below the editor.
 
 The Debugger is used to debug the process code, showing the Trace, i.e. the various [Steps](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/steps) triggered by user interactions, to the left.
 If a Step is selected in the Trace list it will show the Incoming Event Trigger (!) for that step to the top right, with the following Executing Process Step below.
@@ -188,7 +238,7 @@ The Aliases tab shows a list of current [Aliases](https://robinsbackend-robinsba
 One of the most common issues is the correctness of your XML. Since XML must be well-formed, all XML-based documents, including process-XML, UI-XML and all XSLT documents must have one and only one root-element, all XML-elements must be properly enclosed and no elements can overlap each other. Furthermore all attributes must be space separated.
 
 **Issue 2: XSLT not matching the correct node**
-Another common issue is when you are using the listview or render components where you use XSLT documents to render the page from the bound data. Then you match the nodes with different templates, if the data (object and/or XML document) gets changed or small changes are made in the template other templates might not longer be matching their correct nodes and changes must be made.
+Another common issue is when you are using the As-is listview or render components where you use XSLT documents to render the page from the bound data. Then you match the nodes with different templates, if the data (object and/or XML document) gets changed or small changes are made in the template other templates might not longer be matching their correct nodes and changes must be made.
 
 **Issue 3: Binding data to a component that is not valid**
 Before you bind data to a component it must be rendered by the system. For example you cannot bind data to a component that is hidden or inside a non-opened UI-XML, either not opened by the process document or not yet xlinked into the view.
@@ -255,7 +305,9 @@ The Icon Browser allows you to browse and search for all icons available in the 
 - Objects
 - Other
 
-You can start the Icon Browser through [this link](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development), or by clicking `Icons...` in the Projects tab in the CloudBackend PaaS.
+You can start the Icon Browser through [this link](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development), or with the command `icons` in the CLI.
+
+A newer icon browser, `xios://apps/iconbrowser/index.xml`, opens when you pick an icon for a project in the CloudBackend PaaS (`Icon...`). It has the tabs `My theme`, `All collections` and `Custom`, a search field and a color picker, and shows the icon in each look; `Add to Custom` adds an SVG icon of your own.
 
 Several icon libraries with different sets of icons, but mapped to the same icon names are available and mapped to the built-in themes, which means that depending on theme you may get `SVG` vector icons or `PNG` pixelated bitmap icons. The use of the icon protocol syntax ensures that your application receives the right icon, regardless of which theme the application runs within.
 
@@ -271,18 +323,110 @@ Icons Reference
 
 ---
 
+## MCP
+
+Our MCP servers connect Claude to CloudBackend PaaS. Describe the application you want and Claude looks up the real XIOS/3 syntax, writes the project, checks it, uploads it to your database and deploys it, all from the chat.
+
+> **Note:** The tenant owner needs to enable Keycloak in order for this feature to work.
+
+### Getting started
+
+#### What you need
+
+- A CloudBackend PaaS account in a tenant where Keycloak is enabled
+- Claude Code
+- The name of your tenant
+
+#### How to connect (Commands run in Claude)
+
+`/plugin marketplace add CloudBackendAB/mcp-connector`
+`/plugin install cloudbackend-paas@cloudbackend`
+Enter your tenant name when asked, then restart Claude Code.
+`/mcp`
+Select each of the two servers and choose to authenticate. A browser window opens where you log in with your CloudBackend PaaS account. Keep port 8080 free while logging in, since that is where the login returns to.
+
+The plugin installs both MCP servers and a skill that teaches Claude how a XIOS/3 project is laid out.
+
+#### Test it!
+
+`"Build and deploy an Hello World application with XIOS/3"`
+
+More things to try:
+`"List my projects"`
+`"Add a search field to the customer grid in my Contacts project"`
+`"Which of my applications are deployed, and where?"`
+
+### How it works
+
+#### Where your projects are stored
+
+- **home://Applications/<project>/** - Private to you. This is where Claude puts new projects unless you ask otherwise.
+- **tenant://Applications/<project>/** - Shared with everyone in your tenant.
+
+#### Where your applications are published
+
+- **From home** - https://<tenant>-<username>-<name>.cloudbackend.cloud
+- **From tenant** - https://<tenant>-<tenant id>-<name>.cloudbackend.cloud
+
+Deploying the same project again replaces the previous version at the same address. The name in the address must be lowercase letters and digits only. If your project name has other characters, Claude picks a deployment name for it.
+
+#### Claude asks before it
+
+- Deploys an application, every time
+- Shares a project with your tenant
+- Deletes files, unless you asked for it or Claude created them in the same conversation
+- Overwrites a project it did not create
+
+Looking things up, reading your projects, checking them and uploading to your private home database happen without asking, since none of it publishes anything.
+
+#### Checks before anything goes live
+
+Every upload and every deploy checks the application manifest (index.xml) and every file it references against the XIOS/3 schemas. A broken reference or invalid XML stops the deploy, and Claude gets the error so it can fix it.
+
+### Tool Descriptions
+
+#### CloudBackend MCP - Upload and deploy applications through Claude
+
+- **whoami** - Shows which user and tenant Claude is working as
+- **list_projects** - Lists the projects in your home and tenant databases
+- **read_project** - Lists a project's files or reads their contents, so Claude can change a project you don't have locally
+- **validate_project** - Checks files against the XIOS/3 schemas without uploading anything
+- **list_deployments** - Lists what is deployed in your tenant: the address, and when and by whom it was last deployed
+- **upload_project** - Writes a project's files into home://Applications/<project>/ (private) or tenant://Applications/<project>/ (shared with the tenant). Send the whole project or only the files that changed: existing files are overwritten, files not sent are left alone, and missing folders are created. Images, fonts and other binary files are supported. It then checks the project against the XIOS/3 schemas
+- **delete_files** - Removes files from a project, then checks that nothing still uses them
+- **deploy** - Checks the uploaded project, then publishes it at its cloudbackend.cloud address. Takes an optional deployment name, and a source (`home` or `tenant`) for when the project exists in both
+
+#### XIOS/3 MCP - Documentation lookup
+
+Gives Claude the real XIOS/3 syntax so it doesn't have to guess. All tools are read only.
+
+- **xios_concepts** - Explanations of how things work: data binding, aliases, expressions, process logic, UI layout, rules, events, components, styling and themes, component patterns
+- **xios_list** - The names of everything in a category (components, operations, functions, methods, events, actions, concepts)
+- **xios_component** - UI components: attributes, actions, events, methods and examples
+- **xios_operation** - Process operations like `bind`, `change` and `decision`: attributes, child elements, notes and examples
+- **xios_function** - Expression functions like `concat` and `format-date`: signature and examples
+- **xios_method** - Component methods like `setValue` and `getValue`: parameters and examples
+- **xios_event** - Events like `Select`, `Loaded` and `Drop`: which components fire them and when
+- **xios_action** - Actions used by the action operation, like `show`, `hide` and `enable`
+- **xios_icons** - Keyword search for icons, returning icon:// paths
+
+### Troubleshooting
+
+- **"Client not found" when logging in** - Keycloak is not enabled for your tenant yet. Ask your tenant owner to enable it.
+- **The login page never returns to Claude** - Something else is using port 8080. Stop it and run `/mcp` again.
+- **The tools show up twice** - You also have the servers configured by hand. Remove them with `claude mcp remove cbemcp -s user` and `claude mcp remove xios -s user`.
+- **Wrong tenant** - Change it with `/plugin configure cloudbackend-paas@cloudbackend`, restart Claude Code and run `/mcp` again.
+- **The tools don't appear after installing** - Restart Claude Code. Servers are only loaded at startup.
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/mcp>*
+
+---
+
 ## Project Wizard
 
-The Project Wizard is used to create the necessary organizational structure for your applications. As applications must reside within a project folder to be deployed as SaaS, using the Project Wizard is typically the first step in the development lifecycle.
+Applications are built and deployed in projects. In the CloudBackend PaaS, click `New Project` in the `Projects` section. It asks what kind of project it is, `App`, `Database` or `Development`, then for a name and who can join. `Create` makes the project with its own database, which holds a `Development` folder for the app's source.
 
-To create a new project folder, configure the following settings:
-
-- **Name the project:** Enter a unique `Project Name`. This name will be used for the folder directory in the database.
-- **Select a Project Structure:** Choose `Project Folder and Sub-Folders` to create a standardized directory for assets, or `Only Project Folder` for a simplified, single-level container.
-- **Select a Project Location:** Choose `Home` for personal development projects or `Tenant` for projects intended for staging or production environments. This is only visible when standing in the "Projects" level in the bush component. The location will be automatically selected when standing in "Home" or "Tenant".
-
-
-> **Note:** **Recommendation:** Use `Home` projects for initial drafting and testing. Once an application is ready for wider use or SaaS deployment, a `Tenant` project is preferred.
+More information is found in the Projects help of the CloudBackend PaaS.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/project-wizard>*
 
@@ -300,12 +444,13 @@ The System Manager consists of tabs to inspect the following things:
 - **Applications** - Shows information about currently running applications, including how many instances under #. 0 instances means that the application is closed but not *killed*
 - **Views** - Shows currently open application [views](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view). The number after the colon in Alias, e.g. :2, denotes which view if several views of the same application is open
 - **Processes** - Allows you to see which processes are running for opened applications. This tab also allows you to Restart, Kill or run the [Debugger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/debugger) on the selected process
-- **Documents** - Displays the (temporary) documents used by opened applications
-- **WebShare** - Lists any WebShares created by the user
-- **Share** - Similar to a WebShare but only used internally between users of a CloudBackend database
-- **Transactions** - Displays a list of all transactions (changes) made in opened documents
-- **databases** - Shows any mounted databases such as databases, groups or (hard) databases. *home* and *tenant* are standard
+- **Objects** - Displays the (temporary) documents used by opened applications. `Clear Cache` empties the document cache
+- **Published** - Lists the containers and objects you have published, with their URL
+- **Subscribed** - Lists what others have shared with you
+- **Transactions** - Displays a list of all transactions (changes) made in opened documents. `Rollback` undoes them for the selected document
+- **Databases** - Shows the mounted databases, such as your home and tenant databases and those of your groups, with their usage
 - **Channels** - Lists open channels. *cbe* is standard
+- **MCP** - Lists the AI modes available to the XIOS/3 MCP, the built-in ones and those in `tenant://Settings/AI/Modes`
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/system-manager>*
 
@@ -481,11 +626,11 @@ If you want to add IntelliSense to a single application file, without doing the 
 
 ## WebDAV
 
-You can use WebDAV on Mac, Windows, and Linux to edit XIOS/3 files locally and keep them in sync with the CloudBackend PaaS. This means you can use and access files as if they were on your local hard database, edit documents using your choice of editor, and manage files and folders using your standard file explorer.
+You can use WebDAV on Mac, Windows, and Linux to edit XIOS/3 files locally and keep them in sync with the CloudBackend PaaS. This means you can use and access files as if they were on your local hard drive, edit documents using your choice of editor, and manage files and folders using your standard file explorer.
 
 Many 3rd party applications and apps on mobile devices also support WebDAV. This means that you can access your files from within any app compatible with WebDAV. The Apple productivity suite for iPad; Pages, Numbers and Keynote all support WebDAV, enabling you to open, edit and save documents directly from within the apps to XIOS/3.
 
-In the screenshot below you can see how the file *webDAV.xml* is open both in [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) and in the CloudBackend PaaS's XML Editor. Any changes made in Visual Studio Code will sync with what is running in the CloudBackend PaaS.
+In the screenshot below you can see how the file *webDAV.xml* is open both in [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) and in the CloudBackend PaaS's CodePad. Any changes made in Visual Studio Code will sync with what is running in the CloudBackend PaaS.
 
 
 ### Set-up WebDAV
@@ -500,7 +645,7 @@ Windows has built-in support for WebDAV.
 
 1. Open "This PC" from the desktop icon, through search, or from the start menu
 2. Select the "Computer" ribbon
-3. Click on "Map network database" in the tool bar
+3. Click on "Map network drive" in the tool bar
 4. Enter https://webdav.xios3.com/username as "Folder"
 5. Click "Finish"
 6. Enter your XIOS/3 username and password
@@ -531,73 +676,6 @@ Linux has built-in support for WebDAV.
 
 ---
 
-## CodePad
-
-To aid developers in their development of applications XIOS/3 has developed an XML editor, called CodePad, offering basic XML editing. The application will check if the document is well formed, display line numbers as well as search and replace functionality.
-
-You can read more about the CodePad in its [application documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/xml/xmlpad).
-
-- **[Start CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development)** — Launch the XIOS/3 CodePad *(XML Editor)*
-
-#### The CodePad UI
-
-
-> **Note:** A useful feature of the CodePad is the `icon://code` "pretty print" function, available to the right in the tool bar, for automatic indentation of your code.
-
-> **Warning:** If editing an xml file, check the light at the bottom where green indicates `Valid` xml. If it is red that indicates `Invalid` xml code, and you should not save it until the xml has been corrected.
-
-CodePad main window consists of the following major areas:
-
-- **Top Menu bar** - Menus for File, Edit, Search and Help
-- **Tool bar** - Contains tool bar buttons for:
-  - New file - Creating new XML document
-  - Open file - Open a document from the file browser
-  - Save file - Save current file
-  - Copy - Copy selected text
-  - Cut - Cut selected text
-  - Paste - Paste currently copied / cut text
-  - Undo - Undo latest entries
-  - Redo - Redo latest undo
-  - Search text - Opens dialog for searching text
-  - Find and replace - Opens dialog for finding and replacing text
-  - Pretty print - Automatically indents code
-- **CodePad** - The area for typing code
-- **Mode Status** - Shows that we are editing XML
-- **XML Well-Formedness Indicator** - Shows whether XML is well-formed (valid) or not
-- **Row and Column Position Indicators** - Shows the position of the current line
-
-#### Font Properties
-
-The Font Properties window, found under Edit -> Font Properties allows you to setup the way texts are being displayed in the text area.
-
-
-The window consists of the following:
-
-- **Font Type** - Contains all available font faces
-- **Font Style** - Consists of bold, italic and underline styles
-- **Font Size** - Font size ranging from 8pt to 148pt
-- **Preview** - Displays a sample text for the selected properties
-- **Button Area** - Consist of OK and Close buttons
-
-#### Find and Replace
-
-The Find and Replace window allows you to find and/or replace text within the opened document. It consist of two tabs namely the find and the replace tabs. Below are image displays of each tab.
-
-
-
-The window consists of the following:
-
-- **Search Field** - Text area for the keyword to search
-- **Replace Field** - Text area for the text replacement
-- **Refine Search** - Additional option for searching
-- **Button Area** - Consist of the Find Next, Replace and Replace All buttons
-
-This application uses the [CodeEditor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/codeeditor) component which allows anyone to make their own XML editor.
-
-*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad>*
-
----
-
 ## Icons and Images
 
 When developing applications, you will most likely make use of images or icons for your applications. For this you can use either the icons provided by XIOS/3 or use your own icons.
@@ -610,7 +688,7 @@ When developing applications, you will most likely make use of images or icons f
 <image src="icon://rocket" width="32" height="32"/>
 ```
 
-The idea of the icon protocol is to be able to switch icons for the application automatically if the current theme is changed. The icon protocol and the icon manager will pick the icon corresponding to the requested icon in accordance with the chosen theme.
+The idea of the icon protocol is to be able to switch icons for the application automatically if the current theme is changed. The icon protocol and the icon manager will pick the icon corresponding to the requested icon in accordance with the chosen theme. To ask for an icon in a given look, add it to the name: `icon://rocket?look=lucide` gives the Lucide icon.
 
 Type the following command in the CLI to view a list of all available icons.
 
@@ -660,11 +738,9 @@ XIOS/3 also has intelligent user interface components that autonomously updates 
 
 This section explains what a XIOS/3 application consists of and briefly explains XML syntax. The latter is very important since XIOS/3 applications are built using XML and we have therefore compiled a short list of restrictions and a basic syntax of XML.
 
-In order to develop XIOS/3 applications you also need to understand the application MVC design model, be familiar with the application package structure. The structure of an application will be explained in the section Creating and packaging applications.
+In order to develop XIOS/3 applications you also need to understand the application MVC design model, be familiar with the application package structure. The structure of an application will be explained in the section [Application Packaging](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging).
 
 An application consists of at least one application view, but can have any amount of views. A view is a window or popup part of an application.
-
-This section will conclude with a simple example application consisting of one view managing a list of books.
 
 The three elements of the MVC design are always divided into different documents, separating the model, view and control from each other. Next, we will explain how to define and work with the model to build XIOS/3 application views and make the application come alive.
 
@@ -760,7 +836,7 @@ The data XML has no restrictions on element structure except that it must be wel
 
 ## Process (Control)
 
-The [process markup](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development) describes the application logic execution steps and the [panel element](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) operations performing the actual programming actions for each step. The operations let you control the application; you could compare operations to functions in traditional programming languages.
+The [process markup](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development) describes the application logic execution steps and the operations performing the actual programming actions for each step. The operations let you control the application; you could compare operations to functions in traditional programming languages.
 
 This section will only cover the process markup language in brief. A more detailed explanation of element restrictions, required and optional attributes and any other related application logic programming can be found in the section on Process Development and in the Process Operations Reference Manual.
 
@@ -771,7 +847,7 @@ This section will only cover the process markup language in brief. A more detail
 ```xml
 <?xml version="1.0"?>
 
-<process name="[name]" version="[version]">
+<process name="[name]">
   <!-- Put your triggers here -->
   <trigger view="[name]" component="[name]" event="[type]" step="[unique identifier]"/>
 
@@ -784,27 +860,27 @@ This section will only cover the process markup language in brief. A more detail
 
 #### Process root element
 
-The process markup must have a process root element. The element must specify the name and version attributes. The name attribute must be a unique name identifier and the version attribute specify the version of the process language to use.
+The process markup must have a process root element. Its name attribute is optional and names the process, for instance in the Debugger. The optional step attribute gives the step to start in; without it, the process starts in the step with id `start`.
 
 #### Trigger element
 
 At the top of the process markup, you will find trigger elements. A [trigger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/triggers) is an event caused by user interface components invoked when the end-user interacts with the application, for example using the keyboard or mouse. A trigger can also be invoked by actions performed by the XIOS/3 system. Triggers initiate at a specific step and start executing operation.
 
-The trigger elements have to specify:
+The trigger elements have these attributes:
 
+- event attribute (required): the component or system event type to get triggered
+- step attribute (required): the step to handle the event triggered
 - view attribute, referring to the application view to which the trigger is mapped
-- component attribute, referring to the GUI component to which it is mapped
-- event attribute: the component or system event type to get triggered
-- step attribute: the step to handle the event triggered
+- component attribute, referring to the GUI component to which it is mapped; left out for events of the view itself, such as `Loaded`
 
 #### Step element
 
-Step elements follow the trigger elements. They provide instructions on what should occur when the [trigger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/triggers) has been invoked. The step element may contain any amount of alias elements or operation elements. A step can continue executing operations in another step by specifying a goto attribute with the number of the next step as value. Movement to another step will take place when all operations in the first step have been executed.
+Step elements follow the trigger elements. They provide instructions on what should occur when the [trigger](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/triggers) has been invoked. The step element may contain any amount of alias elements or operation elements. A step can continue executing operations in another step by specifying a goto attribute with the id of the next step as value. Movement to another step will take place when all operations in the first step have been executed.
 
-The step elements have to specify:
+The step elements have these attributes:
 
-- id attribute holding the identifier of the step
-- name attribute specifying a unique name of a step
+- id attribute (required) holding the identifier of the step
+- name attribute (optional) describing the step
 
 #### Alias element
 
@@ -840,17 +916,17 @@ This section will only cover the UI markup language in brief. A more detailed ex
 
 #### View element
 
-The application view UI markup must have a [View](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) root element. The element must specify the name and version attributes. The name attribute must be a unique name identifier and the version attribute must specify the version of the UI components to be used.
+The application view UI markup must have a [View](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) root element. The name attribute is the unique name the process uses to address the view, such as `#name`. The version attribute is optional and only describes your view; it does not pick a version of the UI components.
 
 #### Panel elements
 
 To describe the application view layout, a single top-level [panel element](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) must be placed inside the view element. The container panel can contain any amount or structure of panel layout elements or component elements.
 
-> **Note:** All UI components except [menubar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar) and [toolbar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) are required to be within a [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element.
+> **Note:** All UI components except [menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu) (and the As-is [menubar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menubar) and [toolbar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar)) are required to be within a [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element. Menus go directly in the view.
 
 #### Component elements
 
-The component elements are the actual visual building blocks placed inside the view layout panels. They visualize the common components of almost any modern application, GUI library or internet related system. For example [list](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list), [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree), [menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu) and [toolbar](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/toolbar) components are widely used in XIOS/3 applications.
+The component elements are the actual visual building blocks placed inside the view layout panels. They visualize the common components of almost any modern application, GUI library or internet related system. For example [list](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list), [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree), [table](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/table) and [menu](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/menu) components are widely used in XIOS/3 applications.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure/ui-view>*
 
@@ -875,7 +951,7 @@ The [view](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/d
 
 The controller is described in XIOS/3 process markup and is an abstract way of programming. It is the application logic - an intermediate layer connecting the model and the view.
 
-The process markup consists of a number of steps, and typically execution starts on step 1. A step consists of operations changing application states, application user interactions or storing data to the server. Most steps are invoked by something called a trigger.
+The process markup consists of a number of steps, and execution starts in the step with id `start`. A step consists of operations changing application states, application user interactions or storing data to the server. Most steps are invoked by something called a trigger.
 
 A trigger is an [event](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/event-model) caused by user interface components invoked when the end-user interacts with the application, for example using the keyboard or mouse. The XIOS/3 system sometimes invokes [system events](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/event-model/system-events) that can be connected to a trigger as event types.
 
@@ -916,7 +992,7 @@ For small applications, with little code or very few documents, and development 
 
 ### Storage
 
-Applications are primarily stored in `tenant://Applications` if you want to share your application with other users. If you have created an application for yourself, you can store it under `home://`.
+Applications are primarily stored in `tenant://Applications` if you want to share your application with other users. If you have created an application for yourself, you can store it under `home://`. In a CloudBackend project, the app lives in a folder under `Development` in the project's own database, with its application document named `index.xml`.
 
 If you are building apps in the CloudBackend database and put them under `tenant://Applications` we recommend [Inline Application Packaging](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/inline-package), however you may choose to divide your application into separate documents using the following database structure as sub-containers to `tenant://Applications`:
 
@@ -962,9 +1038,9 @@ For faster applications and development in the CloudBackend PaaS, we recommend u
     <item xlink:actuate="onRequest" xlink:href="home://Documents/countries.xml"/>
   </resources>
 
-  <view name="HelloWorldProcess" xlink:actuate="onLoad" xlink:href="home://Application/HelloWorld/views/mainUI.xml"/>
+  <view name="HelloWorldProcess" xlink:actuate="onLoad" xlink:href="home://Applications/HelloWorld/views/mainUI.xml"/>
 
-  <process step="start" xlink:actuate="onLoad" xlink:href="home://Application/HelloWorld/processes/mainProcess.xml"/>
+  <process step="start" xlink:actuate="onLoad" xlink:href="home://Applications/HelloWorld/processes/mainProcess.xml"/>
 
 </application>
 ```
@@ -975,17 +1051,17 @@ Here we define if the application should support Gesture Based Collaboration (GB
 
 #### Line 06-08
 
-Here the `settings` element is declared as well as the `path` child element. As this is a regular application we will set the path to home:// indicating that the application should be run on your local file system.
+Here the `settings` element is declared as well as the `path` child element. As this application is kept in your own home database we set the path to home://. The links to the view and process documents can also be written relative to the application document, such as `views/mainUI.xml`.
 
 #### Line 10-14
 
-The `about` element contains all required attributes. The `loader` is set to false, since our application loads quickly and no loaded is needed.
+The `about` element holds information about the application; none of its attributes are required. The `loader` is set to false, since our application loads quickly and no splash is needed.
 
-We will also set the `author`, `copyright` and `publisher` attributes to XIOS/3.
+We will also set the `author` and `publisher` attributes to XIOS/3.
 
 The `description` child element contains a short description about the application.
 
-We will also set the `license` element to the Xfree license. Finally the `installed` element will just contain a date.
+We will also set the `license` element to the GNU LGPL 2.1 license. Finally the `installed` element will just contain a date.
 
 #### Line 16-18
 
@@ -1030,7 +1106,7 @@ You may also use [Advanced Packaging](https://robinsbackend-robinsbackend-portal
     <item name="customXSL.xsl">
      <xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0">
        <xsl:template match="//book">
-         <div class="boldHeading">Title: "<xsl:value-of select="@title"/>"</div>
+         <div class="boldHeading">Title: "<xsl:value-of select="@name"/>"</div>
        </xsl:template>
      </xsl:stylesheet>
     </item>
@@ -1060,7 +1136,7 @@ You may also use [Advanced Packaging](https://robinsbackend-robinsbackend-portal
   <process xlink:actuate="onLoad" name="packagetest">
     <step id="start" name="Initiate Application">
       <operation name="bind" value="#myDataDoc">
-        <component view="packagetest" name="renderContent" select="/lists/list[1]"/>
+        <component view="packagetest" name="renderContent" select="/books"/>
       </operation>
     </step>
   </process>
@@ -1082,17 +1158,17 @@ In the `about` element we write information regarding the application. The infor
 
 The application package document allows you to write inline data and XSLT by declaring them as resources. These can then be used by different UI XML documents, which are defined in the Application Package. The inline documents are the same as external documents, however they offer a great advantage when working with [Widgets](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/widget). Declaring XSLT and data documents inline will reduce the load time of your application, allowing it to start faster. Note that there are no xlink declarations on the `item` elements on the inline resources.
 
-Our XSLT is very basic. First the root element, `xsl:stylesheet` and the `xsl` namespace declaration. On line 18, we then proceed to match any book element in the data that we bind, and to print the value in the name attribute of that element. Note that we are using the class attribute on the HTML div element when we are outputting the book element's title attribute. This is made possible by the inline CSS declared in the view document below.
+Our XSLT is very basic. First the root element, `xsl:stylesheet` and the `xsl` namespace declaration. On line 18, we then proceed to match any book element in the data that we bind, and to print the value in the name attribute of that element. Note that we are using the class attribute on the HTML div element when we are outputting the book element's name attribute. This is made possible by the inline CSS declared in the view document below.
 
 #### Line 30-44
 
-In this part of the application package we describe our `view` document. We start off with the `view` root element and the `xlink:actuate` which in our case must be set to `onLoad` given that it is our only view document and that we will not open it directly from the process code. The `view` element has some attributes that control the visual appearance of the view document, such as height, width and the icon.
+In this part of the application package we describe our `view` document. We start off with the `view` root element and the `xlink:actuate`, set to `onLoad` so the view opens when the application starts; as it is the only view, it could also be left out. The `view` element has some attributes that control the visual appearance of the view document, such as height, width and the icon.
 
-Next is the inline CSS which we describe in the `style` element. Here we only define one class, "boldHeading" which will be bold, in Arial font and will be 16px in height. After the `style` element, we describe our regular UI XML with panels and our XSLT database component, `render`. When we refer to the XSL document in the href attribute of the component we refer to #customXSL.xsl, which was the name that we defined for the inline XSL in the resources section of the application package.
+Next is the inline CSS which we describe in the `style` element. Here we only define one class, "boldHeading" which will be bold, in Arial font and will be 16px in height. After the `style` element, we describe our regular UI XML with panels and our XSLT database component, `render`. When we refer to the XSL document in the href attribute of the component we refer to #customXSL.xsl, which was the name that we defined for the inline XSL in the resources section of the application package. The `render` component is an As-is component, kept for existing apps; for new apps, a Core [list](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/list) with a `rule` shows data without XSLT.
 
 #### Line 46-52
 
-Here we define our process XML document, which consists of a `process` element with a `xlink:actuate` attribute for which the value should be set to `onLoad`. We will only use one step node-set where we will bind the data to the `render` component. The process name in line 46 should be the same as the application name in line 1. Note that the id attribute of the `step` element is set to `start`, because the application will always start by opening step with id `start` (unless otherwise defined) and not the first step by order.
+Here we define our process XML document, which consists of a `process` element with a `xlink:actuate` attribute for which the value should be set to `onLoad`. We will only use one step node-set where we will bind the data to the `render` component. The process name in line 46 is the same as the application name in line 3, which is a common convention. Note that the id attribute of the `step` element is set to `start`, because the application will always start by opening step with id `start` (unless otherwise defined) and not the first step by order.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/inline-package>*
 
@@ -1149,7 +1225,7 @@ The *Minimal Application Template* can easily be created in the [Application Wiz
 
 In the application package concept xlink is frequently used. Xlink is a [W3C](http://www.w3.org) standard that allows you create and describe links to other XML documents. This is very important as it makes it possible to load objects when they are needed, making your applications faster.
 
-Every xlink document has two attributes; xlink:actuate and xlink:href. They all use the xlink-namespace, which has the following URI http://www.w3.org/1999/xlink. The xlink:type attribute can be set as either simple or extended. There is a third xlink attribute, xlink:type, but it defaults to "simple", which is the only one supported by XIOS/3, so it can safely be omitted.
+Every xlink document has two attributes; xlink:actuate and xlink:href. They all use the xlink-namespace, which has the following URI http://www.w3.org/1999/xlink. There is a third xlink attribute, xlink:type, but it defaults to "simple", which is the only one supported by XIOS/3, so it can safely be omitted.
 
 The xlink:actuate attribute is also of the type enumeration and can be set to either onRequest or onLoad. Controls when the link will be executed. xlink:actuate="onLoad" means that the link/object will load when the application package is loaded while xlink:actuate="onRequest" means that it is loaded when the object is requested within the application.
 
@@ -1173,7 +1249,13 @@ The application element is the root element of application package manifest.
 |---|---|---|---|---|
 | `background` | boolean | false, true | false | Allows the process to run even when all views are closed. |
 | `icon` | string | URL |  | The icon of the application |
-| `instances` | integer | 0, [1...n] | 0 | The number of instances that should be allowed |
+| `instances` | integer | 0, [1...n] | 0 | The number of instances that may run at once. 0 means no limit. With 1, opening the application again uses the running instance. |
+| `title` | string | Any string value |  | The window title of the application. |
+| `width` | string | px, % |  | The initial width of the application window. |
+| `height` | string | px, % |  | The initial height of the application window. |
+| `theme` | string | theme name |  | The theme the application runs with. Changing it redraws the open views. |
+
+Besides the elements described below, the application element can hold `components` (custom components bundled with the application, see [Extend with JavaScript](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/extend-with-javascript)), `theme`, `style`, `access` and [`login`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/login) (the login screen, see [Login Application](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment/login-application)). Each of them, like [`share`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/share), `settings`, `about` and `resources`, may appear once; [`view`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) and `process` may repeat.
 
 ### Element: share
 
@@ -1208,17 +1290,17 @@ Here we define the application settings.
 
 #### Child Element: path
 
-Contains information about from which database the application will be executed. Usually this is `tenant://Applications`, however when using groups the path might be the groups virtual database. If additional resources are required by the application, they will be loaded relative to this path.
+Contains information about from which database the application will be executed. Usually this is `tenant://Applications`, however when using groups the path might be the groups virtual database. The value is available to the process as the alias `$path`.
 
 #### Child Element: home
 
-Can contain the URL to the XIOS/3 container where the data objects of the application are stored. The value of this element is available as the system alias $home when defined. The result will be an [objects listing](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/cloudbackend-database/managing-objects) of the container contents.
+Can contain the URL to the XIOS/3 container where the data objects of the application are stored. The URL is available to the process as the alias `$home` when defined.
 
-"Open" and "Save As..." dialogs will start from this container, if nothing else is specified. The recommended locale location is `tenant://Application/Locale`
+"Open" and "Save As..." dialogs will start from this container, if nothing else is specified.
 
 #### Child Element: locale
 
-The location of the container which contains the localization XML documents, allowing the application to be translated to another language. Multiple local elements may exist if you have multiple locale XML documents.
+The location of the container which contains the localization XML documents, allowing the application to be translated to another language. Several locale elements may be given; they are searched in order. A common location is `tenant://Applications/Locale`.
 
 #### Child Element: open-area
 
@@ -1226,7 +1308,7 @@ If defined this element informs the window manager which area of the screen to o
 
 ### Element: about
 
-Here we define information about the application that will be displayed inside the control panel.
+Here we define information about the application that is shown in its About dialog.
 
 **Attributes to about**
 
@@ -1240,8 +1322,8 @@ Here we define information about the application that will be displayed inside t
 
 | Attribute | Type | Values | Default | Description |
 |---|---|---|---|---|
-| `loader` | boolean | false, true | false | Decides if a loader should be shown while the application is loading |
-| `version` | numerical | 1.0 |  | The version of the about element. |
+| `loader` | boolean | false, true | false | Decides if the About box is shown as a splash while the application starts |
+| `version` | string | 1.0 |  | The version of the application. |
 | `revised` | date | YYYY-MM-DD |  | The date when the application was last revised |
 | `created` | date | YYYY-MM-DD |  | The date when the application was created |
 | `author` | string |  |  | The author of the application |
@@ -1256,14 +1338,14 @@ Contains descriptive information about the application.
 
 #### Child Element: license
 
-Contains the license under which the application is released.
+Contains the name of the license under which the application is released, as its text.
 
-**Required attributes**
+**Optional attributes**
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
 | `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the link will be executed |
-| `xlink:href` | string | URL | The URL of the license |
+| `xlink:href` | string | URL | The URL of the license document |
 
 #### Child Element: installed
 
@@ -1284,40 +1366,40 @@ In this element we need to define all resources that are needed to make the appl
 
 #### Child Element: item
 
-This element can be used to declare inline XSL document which is made possible by defining a name attribute and then the XSLT as child elements of the item element. If no name attribute is supplied, then the xlink attributes are needed and are used to define the information needed to download the resource for offline use.
+This element declares an inline document, such as data or an XSL document: give it a name attribute and put the document as the child element of the item. The first child element becomes the document `#name`. If no name attribute is supplied, the xlink attributes point at a document that is downloaded for offline use.
 
-**Required attributes**
+**Attributes** (either name, or the xlink attributes)
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `name` | string | Any string value | The name of the item |
+| `name` | string | Any string value | The name of the inline document, used as #name |
 | `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the link will be executed |
-| `xlink:href` | string | URL | The URL of the license |
+| `xlink:href` | string | URL | The URL of the resource |
 
 ### Element: view
 
-Every view document should be defined as a child element of the application root element.
+Every view is defined as a child element of the application root element, either inline or linked from a separate view document with xlink:href. A single view needs no xlink attributes and opens when the application starts. With more than one view, every view must have xlink:actuate: `onLoad` views open when the application starts, `onRequest` views when the process opens them.
 
-**Required attributes**
+**Optional attributes**
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the link will be executed. |
-| `xlink:href` | URL |  | The URL of the license. |
+| `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the view is opened. |
+| `xlink:href` | URL |  | The URL of the view document, relative to the application document. |
 
 ### Element: process
 
 Like view documents, every process document should be defined as a child element of the application root element.
 
-Note that when declaring the main process document the xlink:actuate should be set as onLoad so that the document will be opened when the application is launched.
+A process without xlink:actuate, or with `onLoad`, starts when the application is launched, after its views have opened. A process with `onRequest` is never started automatically. The process starts in the step given by the step attribute, else in the step with id `start`.
 
-**Required attributes**
+**Optional attributes**
 
 | Attribute | Type | Values | Description |
 |---|---|---|---|
-| `step` | string |  | The step that should be initiated. |
-| `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the link will be executed. |
-| `xlink:href` | URL |  | The URL of the license. |
+| `step` | string |  | The id of the step to start in. |
+| `xlink:actuate` | enumeration | onRequest, onLoad | Controls when the process is started. |
+| `xlink:href` | URL |  | The URL of the process document, relative to the application document. |
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-packaging/overall-structure>*
 
@@ -1341,18 +1423,18 @@ Because each open widget owns its own node, several widgets of the same applicat
 
 Each widget holds an `$widget` alias, holding widget data descibed above. The alias is only reachable after `Event="Opened"` has been triggered. If used before, e.g. on `Event="Loaded"`, the `$widget` is **not** registered and can not be used. Data can be read from the alias and can be written to it.
 
-**Manifest: one view file for all sizes** *(fragment)*
+**Reading $widget: trigger on Opened, not Loaded** *(fragment)*
 
 ```xml
 <process xlink:actuate="onLoad" name="Calculator Widget">
- <trigger view="CalcW" event="Loaded" step="bindData"/> //Incorrect
- <trigger view="CalcW" event="Opened" step="bindData"/> //Correct
+  <trigger view="CalcW" event="Loaded" step="bindData"/> <!-- Incorrect -->
+  <trigger view="CalcW" event="Opened" step="bindData"/> <!-- Correct -->
 ```
 
 ### When a widget opens
 
 - A **free** widget opens as soon as the app or site starts, at the position and with the settings its node holds.
-- A widget **attached to a WidgetPane** opens when the pane opens, and is shown and hidden together with the pane. See WidgetPane.
+- A widget **attached to a WidgetPane** opens when the pane opens, and is shown and hidden together with the pane. See [WidgetPane](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/widgetpane).
 
 ### When a widget closes
 
@@ -1390,7 +1472,7 @@ If the widget application has multiple files, `mode="widget"` are required in th
 This section is dedicated to give you an [overview of the XIOS/3 Platform](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/what-is-xios-3%3F), starting with a high-level explanation of what XIOS/3 is and how to use it.
 
 
-For trying XIOS/3 the fastest way to get started is by going through our [Quick Start](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/quick-start) section. This approach will introduce you to our [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard) and built-in XML Editor [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad), allowing you to create new or modify existing applications directly in the web UI.
+For trying XIOS/3 the fastest way to get started is by going through our [Quick Start](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/quick-start) section. This approach will introduce you to [creating an app in a project](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard) and the built-in [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad), allowing you to create new or modify existing applications directly in the web UI.
 
 You may also utilize our [Visual Studio Code](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/using-visual-studio-code) extension to facilitate development, as well as use [WebDAV](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/webdav) to sync your application documents directly into the CloudBackend Database.
 
@@ -1414,41 +1496,31 @@ This section will describe how to quickly get started with XIOS/3 in the [CloudB
 
 ### Getting Started
 
-To quickly get started developing in the CloudBackend database, the easiest way is to go through our [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard). If you are just getting to know XIOS/3 we recommend having a look at our [tutorials](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials). They will give you a great start to building your first XIOS/3 applications.
+To quickly get started developing in the CloudBackend database, make a project and an app in it, as described below. If you are just getting to know XIOS/3 we recommend having a look at our [tutorials](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/tutorials). They will give you a great start to building your first XIOS/3 applications.
 
 To get the most out of building apps directly in the CloudBackend PaaS, you will need a place to store your apps and data outside of your home database. So, if you have not done it already, we recommend you to set up a connection to our partner service CloudBackend, The Singularity Database in the cloud with a no-code backend fully integrated with XIOS/3.
 
 The efficiency in XIOS/3 development comes from using standardized and declarative Markup to describe and work with [User Interfaces](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure/ui-view), [Application Logic](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure/process-control), and [Data Models](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/structure/data-model). These are based on XML so we strongly recommend that you have some basic XML knowledge or the [XML Documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/xml/xml-development) close at hand.
 
-- **[Launch Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3)** — Quickly get started with development in the CloudBackend PaaS. *(Get Started)*
+- **Projects** — How projects and their Development tab work in the CloudBackend PaaS. *(Get Started)*
 
 - **[XML Development](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/xml/xml-development)** — The reference section goes into depth of all aspects of XML, XPath, XLink, and XSLT, languages used throughout XIOS/3. *(XML)*
 
 ### Building Applications in the CloudBackend PaaS
 
-Most of your interaction with applications in the CloudBackend database will be through the Application tab.
-
-In the Projects tab you will have an overview of your application documents, that you can run by just double-clicking. You also have the options to Create (new) and Edit (existing) applications, as well as Upload application documents from your local device or Download the selected object from this Application tab.
-
-#### Run Application
-
-You can run applications directly in the CloudBackend database by double-clicking an application document located in the Projects tab. This will start the application in a separate window that you can move around, maximize to full screen, minimize, and close.
+In the CloudBackend PaaS you build applications in projects. A project has its own members and its own database, and the app's code lives in a folder under `Development` in that database.
 
 #### New Application
 
-By clicking the Create icon in the top menu you will launch the [Application Wizard](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/application-wizard). The Wizard will allow you to quickly setup the relevant application documents and name your application.
+In `Projects`, click `New Project`, pick what kind of project it is and give it a name; `Create` makes it and opens it. In the project's `Development` tab, `New app...` asks for a name and a template, `Empty app`, `Hello World` or `List`, and creates the app with its application document, `index.xml`. `Upload app...` instead uploads an app's folder from your computer.
 
 #### Edit Application
 
-By clicking Edit when you have selected an application document the built-in [XML Editor](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/xmlpad) will start, allowing you to view and edit the document.
+Select a file in the tree on the left of the `Development` tab to edit it beside the tree. Right-click a file or folder to make a new file or folder, upload files, rename or delete. `Open in Codepad...` opens the file in the built-in [CodePad](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/codepad), and `Download` saves a copy, for instance to edit it in your local development environment.
 
-If you have not selected any application document the CodePad will still launch, with an empty untitled document. Writing your XIOS/3 XML and saving the document in the Applications container under your Tenant will make it available in the Projects tab.
+#### Run Application
 
-#### Upload and Download Existing Applications
-
-Clicking the Upload button in the menu will allow you to select an (XML) document on your local device and upload it into the Applications container under your Tenant, making it accessible in the Projects tab.
-
-By having an application document selected and clicking Download you will download the object, making it accessible on your local device, e.g. to be edited in your local development environment.
+`Validate` checks the app's applications, views and processes and lists what is broken. `Preview app` runs the app in a tab of its own, as it runs when deployed. When it is ready, deploy it on the [Deployments](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-deployment) board.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/quick-start>*
 
@@ -1456,14 +1528,14 @@ By having an application document selected and clicking Download you will downlo
 
 ## The CloudBackend PaaS
 
-This section will introduce you to the CloudBackend database and its tabs seen in the left main menu.
+This section will introduce you to the CloudBackend database and its tabs seen in the left main menu. Every section of the CloudBackend PaaS, as it is now, is described in its own help, CloudBackend Operations Platform.
 
 To make it easier to find what you are looking for we have separated the CloudBackend database into the following sections, and by clicking the links you can read more about them.
 
 - [Home](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/home)
 - [Account](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/account)
 - [Identities](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/identities)
-- [Applications](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/applications)
+- [Applications (Projects)](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/applications)
 - [Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/datatypes)
 - [Documentation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/documentation)
 - [Proxy](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/proxy)
@@ -1513,9 +1585,96 @@ This segment will introduce you to how to develop XIOS/3 applications locally on
 
 - **[WebDAV Development](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/application-development/development-tools/webdav)** — Use WebDAV in your local development. *(WebDAV)*
 
+- **[Deriving a System Configuration](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/local-development/deriving-a-system-configuration)** — Build on the platform's component, theme and operation catalogue instead of forking it, by naming it with the inherit attribute. *(inherit)*
+
 
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/local-development>*
+
+---
+
+## Deriving a System Configuration
+
+A project built on XIOS/3 often needs its own components, themes, operations or classes on top of the ones the platform ships. While these can all be added to the individual application manifests, it is often convenient to add them to the system as a whole. The system configuration document, `xios/config/system.xml`, lists all of them. Copying that document and editing the copy works, but the copy then has to be re-synchronised by hand every time the platform adds or changes an entry.
+
+Instead, name the platform document as a parent with the `inherit` attribute on the root [`system`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/system) element, and declare only what your project adds or changes.
+
+**A derived system.xml**
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+
+<system inherit="xios://core/config/system.xml"
+        name="Acme" title="Acme Platform"
+        startup="host://config/startup.xml"
+        xmlns:xlink="http://www.w3.org/1999/xlink">
+
+  <themes default="acme">
+    <theme name="acme" xlink:actuate="onRequest" xlink:href="host://themes/acme.xml"/>
+  </themes>
+
+  <components>
+    <component name="Widget" tag="widget" class="CA_Widget"
+               href="host://ui/Widget/CA_Widget.js">
+      <style href="host://ui/Widget/widget.css"/>
+      <skin href="host://ui/Widget/widget.xsl"/>
+    </component>
+  </components>
+
+</system>
+```
+
+Everything else — every platform component, class, operation and theme — comes from the parent. Your own files are referenced with `host://`, which resolves against your webserver root, while `xios://core/` resolves into the platform runtime.
+
+### How entries are matched
+
+Each section of the document is a list, and each entry is identified by one attribute. When your document declares an entry with the same identity as one in the parent, yours replaces it. When the identity is new, yours is added after the inherited entries.
+
+| Element | Identified by |
+|---|---|
+| `component` | `tag` |
+| `class`, `theme`, `icons`, `operation`, `param` | `name` |
+| `include`, `storage` | `href` (`xlink:href` counts as the same attribute) |
+
+Attributes on the root [`system`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/system) element and on the section elements themselves are merged rather than replaced: yours win, and anything you leave out is taken from the parent. That is how `default` on `themes` is changed in the example above without restating the theme list.
+
+### Overriding replaces the whole entry
+
+An override is not a merge of attributes. The entry you write is used exactly as written, so repeat everything that entry needs — if the platform's component has a `style` and a `skin` and you only want to change the skin, write both. This is deliberate: it is the only way to drop something the parent sets, such as a `depend` child or the `use-rules` attribute.
+
+> **Note:** There is no way to remove an inherited entry. A derived document can add and override, nothing else. To remove items you have to replace the entire system document.
+
+### Chains
+
+The parent may itself inherit from another document. The chain is resolved from the far end back, so the nearest document always wins. A loop, or a chain more than a hundred documents deep, is reported as an error rather than being followed.
+
+### Building
+
+The build resolves the chain before it does anything else, so the bundled JavaScript, the merged stylesheet and the merged XSL all cover the inherited catalogue as well as your own entries.
+
+**Building a derived configuration**
+
+```console
+node tools/build/build.mjs config/system.xml build
+```
+
+Alongside the usual output the build writes `build/system.xml`: one flattened document with the whole catalogue and no `inherit` attribute. That is the file a distribution ships, so a built project carries no reference back to the platform source tree.
+
+### Pointing the boot loader at it
+
+The boot loader reads `xios/config/system.xml` unless told otherwise. Set the `system` property on the boot object to load your document instead.
+
+**Bootloader parameters**
+
+```xml
+<script>
+  var boot = { system : "/config/system.xml" };
+</script>
+```
+
+For adding one or two components to a page without a configuration document of your own, see [Additional Components](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/extend-with-javascript/introduction/additional-components).
+
+*Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/local-development/deriving-a-system-configuration>*
 
 ---
 
@@ -1538,7 +1697,7 @@ or
 
 This command will open a web server on the local host on port 8000.
 
-You can now open your Chrome web browser and go to the web site http://localhost:8000/ to see either a list of the files in the XIOS/3 root folder, or a command line interface, depending on what web server you are running. If you see a database result, click the index.html entry to get to the command line interface.
+You can now open your Chrome web browser and go to the web site http://localhost:8000/ to see either a list of the files in the XIOS/3 root folder, or a command line interface, depending on what web server you are running. If you see a list of files, click the index.html entry to get to the command line interface.
 
 What you are seeing is a XIOS/3 application running inside of the XIOS/3 runtime running inside of your Chrome browser. Both the entry page, the XIOS/3 runtime and the application are served from the web server running on your computer.
 
@@ -1548,7 +1707,7 @@ Note that as long as the web server is running, the contents of the XIOS/3 root 
 
 In this section we will have a closer look at the XIOS/3 shell application and its commands.
 
-The XIOS/3 shell works just like most command line shells do. You can type "help" to see the readily available commands, grouped in four different categories. File, Shell, System and User commands. Currently none of the file or user commands are available, as there is no file system mounted and no user account service connected. We can see the lack of filesystem by running the command "databases".
+The XIOS/3 shell works just like most command line shells do. You can type "help" to see the readily available commands, grouped in the categories Shell, System, Development, File, Database and Sharing. Currently none of the file or database commands are available, as there is no file system mounted and no user account service connected. We can see the lack of filesystem by running the command "databases".
 
 However, we can run "channels" to see that we have one defined communication channel "https" available. Running "apps" we can see we have one application "Shell" running, the application we are currently interacting with. Run "views" to see that we have one view displayed, the one associated with the Shell application, using the identifier "Shell:1". This is the name of the view, "Shell", followed by the instance number. Finally we can type "ps" to show that there are two processes running, one for the Shell application and one "startup.xml". This startup process was the one that set up the https channel and launched the Shell application.
 
@@ -1563,7 +1722,7 @@ We can start another instance of the shell application using the load command, f
 
 Note that we still only have one application loaded, as shown by "apps". We still have the same number of processes running, as shown by "ps". We do, however, have another view instance, Shell:2, running. The events that are triggered will however go into the same process code for both views.
 
-The cloud shell itself has a bit more verbose documentation available in the help application as well. One way to access it is to simply right click anywhere in the shell and get a context menu with the "Help center..." option.
+The cloud shell itself has a bit more verbose documentation available in the help application as well. One way to access it is to simply right click anywhere in the shell and get a context menu with the "Help Center..." option.
 
 
 

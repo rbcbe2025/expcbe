@@ -2,7 +2,7 @@
 
 Channels and mounting, datatypes, object properties, managing objects, containers, groups and datatypes from process markup, key/values and searching. The query language is in singularity-database references/query-language.md.
 
-21 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+21 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -114,7 +114,7 @@ This chapter is intended to provide the reader with the knowledge to manage Clou
 
 To inspect a `database` open the CLI application and type in the following:
 
-- `xmlpad home://`
+- `codepad home://`
 
 > **Note:** All *mounted* `groups` also have a `database`. This database is accessible to all group members. Use ACLs to control who may see its sub-containers.
 
@@ -167,7 +167,7 @@ We use the [database operation](https://robinsbackend-robinsbackend-portal.cloud
 **Creating a new container** *(tested, fragment)*
 
 ```xml
-<alias name="containerPath" value="home://" />
+<alias name="containerPath" value="home://" model="value"/>
 <alias name="containerName" value="My New Container" model="value"/>
 
 <operation name="database" value="{$containerPath}">
@@ -177,24 +177,22 @@ We use the [database operation](https://robinsbackend-robinsbackend-portal.cloud
 
 #### Handling container ACL rights
 
-Container ACL rights can be appended to a container when it is created. By adding an `acl` element as a child element of the `db:container` that we are creating, we can define ACL permissions. It is also possible to set permission rights on objects. The `acl` element can have either `user`, `group`, `role` child elements. They have `id`, `read`, `write`, `delete` and `changeACL` attributes which are used to define the permissions.
+Container ACL rights can be appended to a container when it is created. By adding an `acl` element as a child element of the [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create) instruction, we can define ACL permissions. It is also possible to set permission rights on objects. The `acl` element can have either `user`, `group`, `role` child elements. They have `id`, `read`, `write`, `delete` and `changeACL` attributes which are used to define the permissions.
 
-The code below will give the an identity with the id 20013 full permission for the container as well as changing the container ACL rights (`changeACL` attribute). It also provides read access for all members of the group which has id 410. The members cannot create or delete objects in the container, just read the objects. The `changeACL` attribute for the `group` element is set to 0 which stops the group members from changing the permission rights.
+The code below will give the an identity with the id 20013 full permission for the container as well as changing the container ACL rights (`changeACL` attribute). It also provides read access for all members of the group which has id 410. The members cannot create or delete objects in the container, just read the objects. The `changeACL` attribute for the `group` element is set to false which stops the group members from changing the permission rights.
 
 > **Warning:** Each Item needs at least one ACL entry with changeACL permission set to true.
 
 **Adding a container with configured ACL**
 
 ```xml
-<operation name="change" value="home://">
-  <store type="append" select="/db:result">
-    <db:container name="data">
-      <acl>
-        <group id="{$adminGroup}" read="true" write="true" delete="true" changeACL="true"/>
-        <group id="{$userGroup}" read="true" write="false" delete="false" changeACL="false"/>
-      </acl>
-    </db:container>
-  </store>
+<operation name="database" value="home://">
+  <create type="container" name="data">
+    <acl>
+      <group id="{$adminGroup}" read="true" write="true" delete="true" changeACL="true"/>
+      <group id="{$userGroup}" read="true" write="false" delete="false" changeACL="false"/>
+    </acl>
+  </create>
 </operation>
 ```
 
@@ -202,7 +200,17 @@ The code below will give the an identity with the id 20013 full permission for t
 
 There are restrictions to how containers can be edited. The `id` attribute which is used to identify the container and the system attribute (which only exist on certain system containers) can never be changed. Thus the `name` attribute is used to rename containers.
 
-The example below illustrates how to rename a container named `New Container` to `myContainer` by replacing the `name` attribute of the container in the parent containers `db:result`.
+The simplest way to rename a container is the `rename` instruction of the database operation:
+
+**Renaming a container with the database operation**
+
+```xml
+<operation name="database" value="home://New Container/">
+  <rename to="myContainer"/>
+</operation>
+```
+
+The example below does the same by replacing the `name` attribute of the container in the parent containers `db:result`.
 
 **Renaming a container** *(tested, fragment)*
 
@@ -243,7 +251,7 @@ The process markup language allows you to search containers by making queries to
 
 ### Publishing containers
 
-Publishing containers is a powerful way to provide different data to an application or share data between entities. This can be static data with local editing options, fully editable and readable data and receiving only data. These can be created through the [database explorer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/cloudbackend-database), via cli commands publish and unpublish or through the publish instruction.
+Publishing containers is a powerful way to provide different data to an application or share data between entities. This can be static data with local editing options, fully editable and readable data and receiving only data. These can be created through the [Database Explorer](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/introduction-to-xios-3/the-dashboard/database-explorer), via cli commands publish and unpublish or through the publish instruction.
 
 Using the database explorer simply right-click on the container you want to publish then choose "Publish...", this opens a dialog with options for visibility and access rights as well as what you want to name this publication and a password field. A password is required for any published container with more than read-access.
 
@@ -263,9 +271,32 @@ The easy way to create a datatype is to use the `Datatype` section in CloudBacke
 
 More information about datatypes and the XML document format of it can be found the CloudBackend Datatypes section help.
 
+A datatype can also be saved from process markup, as a `.xdt` document in `tenant://Settings/Datatypes/`. It matches documents by `mime` and root `element`, and has one `key` per field to search, sort or show in a list. Only the Owner and Administrator roles may write there, so an administrator installs it once, before the application saves any documents.
+
+**Saving a datatype**
+
+```xml
+<operation name="database" value="tenant://Settings/Datatypes/">
+  <create type="object" name="Sale.xdt" rename="keep">
+    <content type="text/xml">
+      <type xmlns="https://cloudbackend.com/datatype.xsd" name="Sale" mime="text/xml" element="sale">
+        <description>A receipt</description>
+        <index>
+          <key name="number" xpath="/sale/@number"/>
+          <key name="total" xpath="/sale/@total"/>
+        </index>
+        <listviews/>
+      </type>
+    </content>
+  </create>
+</operation>
+```
+
+The rest of this section describes the type list that XIOS/3 keeps in the browser, `#TypeManager`.
+
 We add a `type` element consisting of the two required attributes and two optional attribute, `namespace` and `element`. You can read about their purpose in the "[Datatype Association](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/datatype-association)" section.
 
-We append a `description` child element that is used as a longer description of the datatype and can be used for tool-tips. The `open`, `edit` and `preview` elements are used to define which application should be used to open an object associated with the datatype, which should be used to edit the object (for XML documents the XMLpad editor might be a good choice) and which XSL transformer should be used to preview the object.
+We append a `description` child element that is used as a longer description of the datatype and can be used for tool-tips. The `open`, `edit` and `preview` elements are used to define which application should be used to open an object associated with the datatype, which should be used to edit the object (for XML documents the CodePad editor might be a good choice) and which XSL transformer should be used to preview the object.
 
 The `icon` element contains a URL to the icon, either a SVG using the `icon://` protocol or a png image in 32x32 pixels resolution. Read more about this in the [Existing Datatypes](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/existing-datatypes) section. The `listview` element is used to define additional keywords which might be used to display different listviews depending of the content of this element in Database Explorer.
 
@@ -277,7 +308,7 @@ The `icon` element contains a URL to the icon, either a SVG using the `icon://` 
     <type name="testXML" mime="text/xml" namespace="http://cloudbackend.com/doc/test" element="testElement">
       <description>TEST XML Document</description>
       <open>apps/desktop/noteapp.xml</open>
-      <edit>xios/apps/xmlpad/xmlpad.xml</edit>
+      <edit>xios/apps/codepad/codepad.xml</edit>
       <preview></preview>
       <icon>icon://document_tag</icon>
       <listviews></listviews>
@@ -330,7 +361,7 @@ All datatypes can be either `opened`, `edited` or `previewed`. Due to the fact t
 
 #### Open
 
-The `open` action handles which application should be used to open for managing the object. It actually works by `mime-type` and `root` element of the object. In order to open an XML document with a specific application the datatype must be defined in `settings.xml`, or else it will open in the default application for XML documents, `XMLpad`.
+The `open` action handles which application should be used to open for managing the object. It actually works by `mime-type` and `root` element of the object. In order to open an XML document with a specific application the datatype must be defined in `settings.xml`, or else it will open in the default application for XML documents, `CodePad`.
 
 #### Edit
 
@@ -351,6 +382,8 @@ This chapter is intended to provide the reader with the knowledge to manage and 
 Groups are a special feature in the CloudBackend database that allows several individuals to share a common database that the membership to the group gives access to. There exists two types of groups, `public` and `private`. Anyone can access the database of a `public` group (if mounted), but to be able to gain access to the database of a `private` group one must join the group and then login to (`mount`) the group. Once the login is completed, the group will appear as a database in the Database Explorer as `groupname://` and it will also be available throughout the system, including the CLI. The CLI command `databases` will show all currently available and mounted databases. The CLI command `mount` enables you to mount a group. Through program code, the `database` operation is used with the `mount` instruction.
 
 Group actions, such as `joining`, `leaving` and `creating` groups are available in the process markup language and the CLI. Application built will utilize the process markup functionality while the CLI has special built in features for managing groups.
+
+In process markup, the [groups operation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/groups) creates, renames, lists, joins and leaves groups, and invites, accepts, kicks and bans members, with one child per action. It needs a signed-in CloudBackend tenant. The ActionURLs below, opened with the `open` operation, are an older way to do some of the same.
 
 ### Listing Groups and subGroups
 
@@ -680,7 +713,7 @@ The following characters are forbidden to use in object names:
 
 ### Creating objects
 
-Objects are created by appending an `db:object` element to an [db:container](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/dictionary/atom-namespace). The result is retrieved when making a container listing or query in a specific container. To append the XML data we must use the [change operation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/change).
+Objects are created with the [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create) instruction of the [database operation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/database), whose value is the folder, ending in a slash. In a listing of the folder each object then appears as a `db:object`.
 
 #### Creating an object
 
@@ -708,10 +741,10 @@ Objects are created by appending an `db:object` element to an [db:container](htt
 <book isbn="123456789">
   <title lang="en">
     Alice's Adventures in Wonderland
-  <title>
+  </title>
   <title lang="sv">
     Alice i Underlandet
-  <title>
+  </title>
   <published>1865</published>
   <abstract lang="en">
     It details the story of a girl named Alice who falls through a rabbit hole into a fantasy world of anthropomorphic creatures.
@@ -737,9 +770,9 @@ Finally the `content` element which allows you to directly define the contents o
 
 #### The object created
 
-The above code will generate an object called `MyNewDocument.xml` in the Documents container (`home://Documents`). When opened the object should look like this.
+The above code will generate an object called `MyNewDocument.xml` in the Documents container (`home://Documents`). When opened the object holds the element given in `content`, like this (shortened).
 
-> **Tip:** Note that if trying to rename an object to one name that is already being used by another object it will result in a system dialog notifying the end-user that there already is an object with that name.
+> **Tip:** Without `rename`, a name that is already taken makes the create pick a free name. `rename="keep"` keeps the existing object instead, and `rename="false"` makes the create fail.
 
 > **Warning:** An object can not be named exactly as a sub-container in the same path.
 
@@ -748,7 +781,12 @@ The above code will generate an object called `MyNewDocument.xml` in the Documen
 ```xml
 <?xml version="1.0"?>
 
-<newContent>My New Object...</newContent>
+<book isbn="123456789">
+  <title lang="en">
+    Alice's Adventures in Wonderland
+  </title>
+  ...
+</book>
 ```
 
 #### Handling object rights (object permissions)
@@ -832,8 +870,6 @@ As mentioned earlier, only meta data elements stored under a `db:object` is inde
 
 The `developer` with `index="false"` will not be indexed and you will not be able to search for that information. You can however use it when it is available in `db:object`.
 
-The name of the object created will be `DocTestFile.xml` and it will be created in `home://Documents` container. The only contents of the object will be a single element (<document/>)
-
 ### Attachments
 
 CloudBackend allows for XML documents to be attached to other documents as streams. This is accomplished by adding information to the meta XML of the object which the attachments will be a part of.
@@ -901,7 +937,7 @@ All objects are listed as `db:object` node-sets. The document below lists one `d
 
 ### Renaming objects (files)
 
-To rename an object (such as a file) using the process markup language all you need to do is to use to change operation to replace the old `@name` attribute with a new containing the new object name.
+To rename an object (such as a file) using the process markup language, use the `rename` instruction of the database operation. Its value is the object, and `to` the new name.
 
 > **Note:** two items can not have the same name in a container (folder).
 
@@ -910,22 +946,16 @@ If you try to rename the object to a name which already exists a system dialog n
 **Renaming an object in home://Documents/** *(tested)*
 
 ```xml
-<operation name="change" value="home://Documents/?title:DocTestFile.xml">
-  <store type="replaceText" select="/db:result/db:object/@name">
-    AnotherName.xml
-  </store>
+<operation name="database" value="home://Documents/DocTestFile.xml">
+  <rename to="AnotherName.xml"/>
 </operation>
 ```
 
-The example above makes a search query to the database for an object named `DocTestFile.xml` that should be located inside `home://Documents/`. It will return an `db:container` XML document. To better understand search queries, read the [Searching the Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/cloudbackend-database/searching-the-database) chapter.
-
-The feed returned will only contain one `db:object` since there can only be one object that is named `DocTextFile.xml`. We proceed to select the `@name` in the only `db:object` and replace it with our new `@name` containing the text `AnotherName.xml` which will be the new name of our object.
+The example above renames the object `DocTestFile.xml` in `home://Documents/` to `AnotherName.xml`.
 
 ### Deleting objects (files)
 
-To delete an object we need to remove it from the db:container. The example below will use the `change` operation and the child element `delete` to select an object named `DocTestFile.xml` and delete it.
-
-If you try to delete an object that does not exist, no system dialog will notify the user of the failure to remove it. It will only appear as an error message in the debugger, saying that the XPath way faulty and that it did not match anything.
+To delete an object, use the `delete` instruction of the `database` operation, with the object as its value. The example below deletes the object named `DocTestFile.xml`. The user is asked first unless `silent="true"`, and without `permanent="true"` the object goes to the trashcan.
 
 **Deleting an object permanently** *(tested)*
 
@@ -987,7 +1017,7 @@ In this section, we will more closely explain how the different components of th
 
 #### Objects
 
-All objects are stored in the database that the CloudBackend protocol module connects to. Upload is possible via either the Database Explorer, CLI, WebDAV, or by using an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) (model open).
+All objects are stored in the database that the CloudBackend protocol module connects to. Upload is possible via either the Database Explorer, CLI, WebDAV, or by using the `upload` instruction of the [database operation](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/database).
 
 In container listings and search queries each object is presented as an db:object in an db:container. In this db:object element you are provided with the location of the object, MIME-type and other object specific information.
 
@@ -1031,7 +1061,18 @@ This chapter is intended to explain how to perform searches and how to filter se
 
 It is possible to only retrieve the number of results found, without having the database send the information. This has advantages since it results in less bandwidth for the end-user.
 
+#### Searching one folder
+
+To search the documents of one folder, write a predicate after the folder. It searches by the keys of the folder's datatype and by the name, and loads and binds like the folder itself:
+
+- `tenant://App/Sales/2026/11/03/[total > 50 and payment = 'Card']`
+- `home://Documents/[starts-with(@name, 'Acme')]`
+
+A predicate can use `=`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not()` and `starts-with(@name, ...)`. It searches one folder, not its subfolders. `!=`, `not()` and negative numbers make the server send the whole folder for the browser to filter: fine for a small folder, slow for a big one.
+
 #### Query Syntax
+
+For many folders at once, sorting by a key or paging a big result, use the query language below. From process markup it runs through the `search()` address, which searches the folder and its subfolders: `home://search(home://Documents/,+title:Acme*)`. From a JavaScript step it runs with `sys.baxide.queryContainer(query, folderIds, params)`.
 
 The query language that is used to communicate with the database is rather simple, yet if used correctly it can be very powerful. A search query is a list of search terms separated by whitespace and is presented in any of the following ways:
 
@@ -1049,17 +1090,17 @@ A term is often simply a word. If that is the case, then apostrophes and quotati
 
 To make the database return objects that contain words that start with the term supplied we must append an asterisk to our term.
 
-1. `home://Documents/?+title:Acme*`
-2. `home://Documents/?+summary:'Jenny"s Party'*`
-3. `home://Documents/?+summary:"Jenny's Party"*`
+1. `+title:Acme*`
+2. `+summary:'Jenny"s Party'*`
+3. `+summary:"Jenny's Party"*`
 
-> **Warning:** Note that we are using a slash at the end of the container path to indicate that we want to deal with XML data. If the slash is omitted, the search will fail.
+> **Warning:** A query written after a `?` in a folder address, such as `home://Documents/?+title:Acme*`, is not read as a query: it gives the plain listing of the folder. Use a predicate or `search()` as above.
 
 ### Filtering
 
-Filtering search results is done by adding one or more search conditions. These are separated by whitespace. Only search results that match all conditions will be returned.
+Filtering search results is done by adding one or more search conditions. These are separated by whitespace. Write `+` on every condition that must match and `-` on every one that must not: terms without a sign are combined with OR, even with different keys. `AND`, `OR`, `NOT` and brackets are not operators.
 
-- `home://Documents/?+title:Acme -title:Sales -title:Jenny`
+- `+title:Acme -title:Sales -title:Jenny`
 
 #### Special handling of @published, startdate and enddate key/values
 
@@ -1071,7 +1112,7 @@ These meta data fields are reserved and will be handled in a special way. The `@
 
 A search query to fetch all objects created in February 2024 might look like this:
 
-- `cat home://Documents/?pubyear:2024 pubmonth:02`
+- `+pubyear:2024 +pubmonth:02`
 
 The `startdate` and `enddate` which might be used to create appointments which span over a time period and not just a moment in time might look like this when added as key/value meta data:
 
@@ -1092,7 +1133,7 @@ It would result in a special indexing that would save the following data
 
 #### No search results
 
-When the database does not find any objects matching the search criteria it will only return the following XML. Note that this is the same as when there are no objects in a container.
+When a predicate or a listing finds no objects, the database will only return the following XML. Note that this is the same as when there are no objects in a container. A query whose `+` term matches nothing in the folders fails instead of returning this: treat that error as no hits.
 
 **Empty container**
 
@@ -1333,6 +1374,16 @@ Many of the system functions and applications in XIOS/3 assume that the default 
 
 The data virtualization layer is made available by a `communicator` through a mounted `channel`. One common communicator used in XIOS/3 is the `CloudBackend` communicator, which often is mounted as `home://` and `tenant://`. However, you can set up your own channels (protocols) to communicate with any external resource, as in the illustration below where a wrapped Google Maps component is bound to the external API of a Swedish weather service, SMHI.
 
+The drives an application meets most often:
+
+- `home://`: the signed-in user's own CloudBackend database.
+- `tenant://`: the database shared by the tenant. Its members can only read its folders unless a folder's ACL gives them more.
+- A group drive, such as `Store-S014://`: the database of a mounted group.
+- `local://`: storage in the browser, without login. It starts empty, so an application makes its folder first.
+- `app://`: the folder of the running application's manifest, for the application's own files.
+- `host://`: the web server of the page (see [The host Protocol](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/the-host-protocol)).
+- `xios://`: the XIOS/3 runtime resources (see [The xios Protocol](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/the-xios-protocol)).
+
 
 After reading this section you should have basic understanding of how datatypes in XIOS/3 work and how to associate datatypes while also knowing that there are existing datatypes and where they are located.
 
@@ -1491,7 +1542,7 @@ From the models, the Communicator API channels are accessed with the `name` of t
 
 ## Mounting a Database
 
-Please see the reference section the process operation, `database`, and its [mount](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer) command. You can also find information on how to mount a channel and database using the CLI. Please visit the CLI manual for information about the mount command.
+Please see the reference section the process operation, `database`, and its mount command. You can also find information on how to mount a channel and database using the CLI. Please visit the CLI manual for information about the mount command.
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/mounting-a-database>*
 
@@ -1519,31 +1570,22 @@ The time of last modification is available in the `updated` attribute of the met
 
 The "host" protocol allows access to resources on the webserver where the top document (the HTML document) is hosted. This is where traditionally all relative URLs in an HTML document would go. Since the underlaying transport protocol is simple HTTP or HTTPS and the webserver could be any webserver this database offers no object listings, automatic updates, metadata or any other of the advanced features.
 
-Two virtual objects are created in the database, .url and .cookies, that allows you to access and modify the URL and the cookies of the web page respectively.
+A virtual object, .url, is created in the database. It allows you to access and modify the URL of the web page.
 
 ### The .url document
 
-The .url document contains the URL of the current browser page, a breakdown of its domain, subdomain, and hashtag (fragment) in attributes, and all the query variables as child nodes to the url element. Modyfying these values will modify the URL of the page as presented to the end user.
+The .url document contains the URL of the current browser page, a breakdown of its domain, subdomain, and hashtag (fragment) in attributes, all the query variables as `param` child nodes to the url element, and each part of the path as a `segment`. A fragment of key=value pairs is also given as `hashparam` elements. Modifying the params or the hash will modify the URL of the page as presented to the end user.
 
-**Examle .url document**
+Read a URL parameter with `{host://.url#/url/param[@key='variable']}`.
+
+**Example .url document**
 
 ```xml
 <url href="https://xios.com/demo.html?variable=value#fragment"
      domain="xios.com" subdomain="xios" hash="fragment">
   <param key="variable">value</param>
+  <segment>demo.html</segment>
  </url>
-```
-
-### The .cookies document
-
-The .cookies document contains the cookies associated with the current browser page, all listed as child elements to the root element. Adding, removing, and altering the values will update the cookies. In addition, new and updated cookies can have the "expire" and "path" attributes set to control the expiration date and scope of the cookie. These values are however not shown in the .cookies document.
-
-**Exmaple .cookies document**
-
-```xml
-<cookies>
-  <cookie key="lang" value="en_US"/>
-</cookies>
 ```
 
 *Source: <https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/data-virtualization-layer/the-host-protocol>*

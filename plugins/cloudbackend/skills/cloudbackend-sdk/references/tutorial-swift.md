@@ -2,7 +2,7 @@
 
 Installation, delegate structure and the exercises for iOS.
 
-8 topics from the published CloudBackend documentation, generated on 2026-11-25. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+8 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -16,6 +16,8 @@ Installation, delegate structure and the exercises for iOS.
 - [queryDelegate structure](#querydelegate-structure)
 
 ## Tutorial Swift SDK
+
+> docs.cloudbackend.com does not list the native SDK book at present: CloudBackend is preparing the C++, Java and Swift libraries for release. This page is published from the same source; check the library's own release notes before relying on a detail.
 
 - [Exercise 1](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/tutorial-swift-sdk/exercise-1) section
 - [Exercise 2](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/sdk/tutorial-swift-sdk/exercise-2) section
@@ -543,7 +545,7 @@ As a last step you are now ready to press compile and run for Exercise 3.
 
 - [Xcode](https://developer.apple.com/xcode/) Apple's IDE
 
-- [SDK](https://github.com/CloudBackend-AB/CloudBackendSDK) — Software Development Kit (zip file) which includes the template files used with the exercises.
+- [SDK](https://github.com/CloudBackend) — Software Development Kit (zip file) which includes the template files used with the exercises.
 
 - [Apple Developer](https://developer.apple.com/support/app-account/) — how to register.
 

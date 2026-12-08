@@ -1,8 +1,8 @@
 # Query language
 
-The search grammar shared by REST POST /query, the SDK Filter class and XIOS/3 searches.
+The search grammar shared by REST POST /query and XIOS/3 searches.
 
-2 topics from the published CloudBackend documentation, generated on 2026-11-27. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+2 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -15,7 +15,18 @@ This chapter is intended to explain how to perform searches and how to filter se
 
 It is possible to only retrieve the number of results found, without having the database send the information. This has advantages since it results in less bandwidth for the end-user.
 
+#### Searching one folder
+
+To search the documents of one folder, write a predicate after the folder. It searches by the keys of the folder's datatype and by the name, and loads and binds like the folder itself:
+
+- `tenant://App/Sales/2026/11/03/[total > 50 and payment = 'Card']`
+- `home://Documents/[starts-with(@name, 'Acme')]`
+
+A predicate can use `=`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not()` and `starts-with(@name, ...)`. It searches one folder, not its subfolders. `!=`, `not()` and negative numbers make the server send the whole folder for the browser to filter: fine for a small folder, slow for a big one.
+
 #### Query Syntax
+
+For many folders at once, sorting by a key or paging a big result, use the query language below. From process markup it runs through the `search()` address, which searches the folder and its subfolders: `home://search(home://Documents/,+title:Acme*)`. From a JavaScript step it runs with `sys.baxide.queryContainer(query, folderIds, params)`.
 
 The query language that is used to communicate with the database is rather simple, yet if used correctly it can be very powerful. A search query is a list of search terms separated by whitespace and is presented in any of the following ways:
 
@@ -33,17 +44,17 @@ A term is often simply a word. If that is the case, then apostrophes and quotati
 
 To make the database return objects that contain words that start with the term supplied we must append an asterisk to our term.
 
-1. `home://Documents/?+title:Acme*`
-2. `home://Documents/?+summary:'Jenny"s Party'*`
-3. `home://Documents/?+summary:"Jenny's Party"*`
+1. `+title:Acme*`
+2. `+summary:'Jenny"s Party'*`
+3. `+summary:"Jenny's Party"*`
 
-> **Warning:** Note that we are using a slash at the end of the container path to indicate that we want to deal with XML data. If the slash is omitted, the search will fail.
+> **Warning:** A query written after a `?` in a folder address, such as `home://Documents/?+title:Acme*`, is not read as a query: it gives the plain listing of the folder. Use a predicate or `search()` as above.
 
 ### Filtering
 
-Filtering search results is done by adding one or more search conditions. These are separated by whitespace. Only search results that match all conditions will be returned.
+Filtering search results is done by adding one or more search conditions. These are separated by whitespace. Write `+` on every condition that must match and `-` on every one that must not: terms without a sign are combined with OR, even with different keys. `AND`, `OR`, `NOT` and brackets are not operators.
 
-- `home://Documents/?+title:Acme -title:Sales -title:Jenny`
+- `+title:Acme -title:Sales -title:Jenny`
 
 #### Special handling of @published, startdate and enddate key/values
 
@@ -55,7 +66,7 @@ These meta data fields are reserved and will be handled in a special way. The `@
 
 A search query to fetch all objects created in February 2024 might look like this:
 
-- `cat home://Documents/?pubyear:2024 pubmonth:02`
+- `+pubyear:2024 +pubmonth:02`
 
 The `startdate` and `enddate` which might be used to create appointments which span over a time period and not just a moment in time might look like this when added as key/value meta data:
 
@@ -76,7 +87,7 @@ It would result in a special indexing that would save the following data
 
 #### No search results
 
-When the database does not find any objects matching the search criteria it will only return the following XML. Note that this is the same as when there are no objects in a container.
+When a predicate or a listing finds no objects, the database will only return the following XML. Note that this is the same as when there are no objects in a container. A query whose `+` term matches nothing in the folders fails instead of returning this: treat that error as no hits.
 
 **Empty container**
 
@@ -101,7 +112,7 @@ When the database does not find any objects matching the search criteria it will
 
 The supported query language is a powerful way to do queries in the [CloudBackend Singularity Database](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/cloudbackend/docs/database/the-singularity). It allows querying across ranges, dates, key/value data, and object meta-data. It also makes it possible to include logical operations in queries and is the equivalent of SQL for CloudBackend.
 
-The query language can be used through the CLI in the CloudBackend database together with XIOS/3, or with Filters in the CloudBackend SDK for Mobile & IoT.
+The query language can be used through the CLI in the CloudBackend database together with XIOS/3, or with Filters in the CloudBackend SDK for Mobile & IoT. In an XIOS/3 application it runs through the `search()` address, `home://search(home://Documents/,+title:Acme*)`, or from a JavaScript step with `sys.baxide.queryContainer(query, folderIds, params)`. `search()` searches the folder and its subfolders; `queryContainer` searches only the folders whose ids it gets. A query whose `+` term matches nothing in the folders fails, rather than returning no hits: treat that error as no hits.
 
 ### The query language
 
@@ -130,6 +141,8 @@ The key-word is case sensitive.
 - : makes a string search ( * wildcard at the end makes a string search with a specific beginning followed by any characters)
 - > gives a numerical greater than comparison.
 - < gives a numerical less than comparison.
+
+Decimals are split at the dot, so `total:39.80` finds nothing and `total>50` matches 39.80. Quote the value (`total:"39.80"`) to find it exactly, or store whole cents (`3980`) when you need ranges.
 
 - Artist:ABBA
 - Name:Pat*
@@ -307,7 +320,7 @@ title:money
 
 It will simply find all objects that include the word "money" in the title.
 
-The next query will find all objects that describe JPEG or GIF images (based on the objects MIME-type, which requires that the object has a main stream 0 from where the MIME-type is deducted. Objects can not be queried on MIME-type for stream 1..n), and has the word "money" in the title key/value.
+The next query will find all objects that describe PNG or GIF images (based on the objects MIME-type, which requires that the object has a main stream 0 from where the MIME-type is deducted. Objects can not be queried on MIME-type for stream 1..n), and has the word "money" in the title key/value.
 
 ```query
 title:money type:image/png type:image/gif 
@@ -356,8 +369,8 @@ These parameters are used to optimize, paginate, sort, or add special handling t
 | query | The supplied query language string to search for |
 | filter | A regular expression that is used to filter each result entry. See below for more information. |
 | offset | The offset of the first object item to return, when paginating the query result list using count. The default, if unspecified, is 0. Please note that pagination is always turned on by default with count below. |
-| count | The number of item objects to return. The default is 100. Use pagination to access objects beyond this specified count. |
-| order | The sort order of the query result. The sort key can be any of these default meta-data key/values; title, published, updated and length. The default, if not present, is to sort by relevance according to the search criteria. |
+| count | The number of item objects to return. The default is 100 and the most is 1000. Use pagination to access objects beyond this specified count. |
+| order | The sort order of the query result. The sort key can be any of these default meta-data key/values; title, published, updated and length, or s1 to s4 for index keys named s1 to s4 in the datatype. The default, if not present, is to sort by relevance according to the search criteria. |
 | locale | A locale (like en_US or sv_SE) to be used when sorting. If unspecified or illegal, the C++ locale will be used. |
 | numeric | Use numeric sorting, so for example Q9 comes before Q10. |
 | ascending | The sort order for the query list, can be true or false. The default is true. |

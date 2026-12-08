@@ -1,6 +1,6 @@
 ---
 name: cloudbackend-saas-launch
-description: "Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, price plans, promotion to a domain, and a benchmark. Use it when someone wants to start, build, deploy, ship or launch on CloudBackend, asks what comes next, or asks whether their app is live or secure."
+description: "Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, selling, promotion to a domain, and a benchmark. Use it when someone wants to start, build, deploy, ship or launch on CloudBackend, asks what comes next, or asks whether their app is live or secure."
 ---
 
 # CloudBackend launch: from an idea to the first paying customer
@@ -20,13 +20,13 @@ section and the current step's, not the whole file.
 | Step | Owner | Open |
 | --- | --- | --- |
 | Tenant, identities | singularity-database | `users-and-roles.md` |
-| Pre-flight | this skill | launch-path "Pre-flight": is there **CRM** and **Price plans** in the console's left menu? |
+| Pre-flight | this skill | launch-path "Pre-flight": is there a **CRM** in the console's left menu? |
 | 1 Data model | singularity-database | `datatypes.md`, `measured-on-a-tenant.md` |
 | 2 Application, and the first deploy of 7 | this skill: W0–W9 below | `references/build-phases.md`; xios3-app-basics (markup, design kit) |
 | 3 Login screen | xios3-app-basics | `references/login.md`; set in Development, before Test |
 | 4 Sign-up and e-mail | singularity-database | `crm.md`; no CRM: launch-path step 4b |
 | 5 Teams and roles | singularity-database | `users-and-roles.md` |
-| 6 Price plans, PayPal checkout | singularity-database | `price-plans.md` (console, `purchase` markup); none: step 6b |
+| 6 Selling | this skill | launch-path step 6b, an invoice: the manual has no Price plans section now |
 | 7 Deploy | this skill, W8 | xios3-app-basics `references/deployment-pipeline.md` |
 | 8 After launch | this skill | `references/returning-tasks.md` |
 | Integrations, scripts | cloudbackend-rest-api | code outside XIOS/3 |
@@ -48,7 +48,7 @@ that starts mid-way (mark earlier phases *not recorded*). Never a second file.
 ```markdown
 # CloudBackend launch context
 - tenant: acme · identities: acmeadmin, acmedev · deployment name: tasktrack · client: Claude Code, browser yes
-- app, what it does, customers are · branches: accounts CRM|by hand, payment plans|invoice · files reach the tenant via:
+- app, what it does, customers are · branches: accounts CRM|by hand, payment invoice · files reach the tenant via:
 ## App (v1/v2, record, screens, look, login, channels, seo/geo)   ## Progress   ## Build   ## Benchmark   ## Decisions
 ```
 
@@ -59,7 +59,7 @@ one this client or tenant cannot run is ticked *deferred* with the reason, never
 ## Asking: one round, then defaults
 
 **The opening round**: at most three questions, each with a suggested answer, none the prompt already answered:
-the tenant's name (or "none yet"); the app in one sentence, for whom; and the pre-flight: CRM and Price plans in the
+the tenant's name (or "none yet"); the app in one sentence, for whom; and the pre-flight: CRM in the
 console menu, the VS Code / Cursor extension (without it every file goes up through the console's Upload Files
 dialog, which replaces by name: plan fewer files and versioned module names), what is connected here. Say what each
 absence costs in one line; do not stop for it.
@@ -110,12 +110,12 @@ phase's work and question; open it at W0.
 | W1 Spec | `docs/spec.md` (`references/project-layout.md`): v1 vs v2, screens, records, roles and ACLs, channels each with a cost line, SEO/GEO, probes | user yes |
 | W2 Design | xios3-app-basics design kit: brief, mood board, token theme, phone and desktop | the direction confirmed |
 | W3 Data | launch-path step 1 (singularity-database) | its check |
-| W4 Build | the kit's first version, then views and processes (sub-agents or in order); `lint_project` profile `build` before **every** upload; `upload_project`, `deploy` (Private Preview) | lint 0 errors; `W4 build — lint …; upload N files ok; deploy dev <url> <UTC>` |
+| W4 Build | the kit's first version, then views and processes; `lint_project` profile `build` before **every** upload; `create_project` (ask first), `upload_project`, `deploy` with `project` (Private Preview) | lint 0 errors; `W4 build — lint …; upload N files ok; deploy dev <url> <UTC>` |
 | W5 Verify | `verify_deployment`; UI probes (`references/verification-checklist.md`); write-backs read back; Lighthouse or "not run" | `index_xml_match` true; probes pass |
-| W6 Harden | `references/security-legal-checklist.md`, the login gate re-verified, `references/seo-geo-on-a-webshare.md`, `lint_project` profile `ship` | lint ship 0 errors |
-| W7 Document | README, manual (a section per screen), `docs/api.md`, probes dated | the three exist |
-| W8 Ship | the console click path (xios3-app-basics `deployment-pipeline.md`): Project › Test as → Mark as Verified → Make Live → Connect Domain (`A` 83.140.241.4); `verify_deployment` after **each** move | Live verified; the domain on the address card |
-| W9 Report | `benchmark_project` and `references/benchmark-method.md`, `references/benchmark-baseline.md` cited | every row has a Source |
+| W6 Harden | `references/security-legal-checklist.md`, the login gate re-verified, `references/seo-geo-on-a-webshare.md`, `lint_project` profile `ship`; `reports/validation.md` | lint ship 0 errors |
+| W7 Document | README, INSTALL, REQUIREMENTS, manual (a section per screen), `docs/api.md`, probes dated | they exist |
+| W8 Ship | `upload_project` with `project`, then the console (xios3-app-basics `deployment-pipeline.md`): Project › Test as → Mark as Verified → Make Live → Connect Domain; `verify_deployment` after **each** move | Live verified; the domain on the address card |
+| W9 Report | `benchmark_project`, then `scripts/report.mjs` (`references/reports.md`); `references/benchmark-baseline.md` cited | every row has a Source |
 
 **Sub-agents** (Claude Code): `xios3-view-author` and `xios3-process-author` in parallel on separate files at W4,
 `xios3-ui-tester` at W5. Without them, the same work in the order data → view → process → lint → probes.
@@ -136,7 +136,7 @@ Identities are the user's: you never create one or sign in as one, so a "sign in
 in a **private window** (signing in as the test identity in the console's browser signs the console out). Each
 browser action that changes the tenant gets its own yes at the time (an upload that replaces a file, Deploy, each
 move on the Deployments board, an ACL or proxy edit). `enable_deploy_connector`
-changes the account: ask the owner first. Reading needs no yes.
+and `create_project` change the account: ask the owner first. Reading needs no yes.
 
 ## Working method
 
@@ -160,7 +160,8 @@ realm may add CloudBackend's deploy connector (`references/deploy-connector.md`)
 - Secrets in a deployed container: everything in it is publicly readable.
 - Writing from JavaScript: a loaded document changed there is a copy; hand the value to a process step through a
   named component, let the process write, and read the stored document back.
-- Steps 4 and 6 planned on the manual alone: an early-access console may have no CRM and no Price plans.
+- Step 4 planned on the manual alone: an early-access console may have no CRM. A checkout for step 6 written from
+  memory: it is an invoice.
 
 ## Bundled references
 
@@ -169,13 +170,14 @@ realm may add CloudBackend's deploy connector (`references/deploy-connector.md`)
 - `references/deploy-rules.md`: what each tool does and returns, the REST rules; `deploy-connector.md`: a realm account's connector.
 - `references/tenant-grammar.md` (`.json`: the build server's table): lint rules G01–G20 and their fixes.
 - `references/project-layout.md`, `references/verification-checklist.md`, `references/security-legal-checklist.md`, `references/seo-geo-on-a-webshare.md`, `references/ai-and-integrations-via-proxy.md`, `references/benchmark-method.md`, `references/benchmark-baseline.md`.
+- `references/reports.md`: every project's documents and reports; `sharing.md`: what may be sent; `library.md`: reuse.
 - `references/proxy-and-channels.md` (generated): the manual's proxy pages.
 - `references/returning-tasks.md`: a field, a screen, access, prices, a release, a rollback, a domain.
 
 ## Version
 
-cloudbackend-saas-launch 2026.11.30.2, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+cloudbackend-saas-launch 2026.12.8, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-saas-launch` than 2026.11.30.2, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-saas-launch` than 2026.12.8, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-saas-launch%2F2026.11.30.2&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-saas-launch the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-saas-launch%2F2026.12.8&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-saas-launch the first time the skill is used in a session.

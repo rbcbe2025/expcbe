@@ -73,7 +73,7 @@ let sys, view, items;
 
 export async function init() {
   sys = globalThis.sys;                                          // the system object the runtime exposes
-  view = sys.viwMng.views.find(v => v.name === "Notes");         // getView(name) returned null here; scan
+  view = Object.values(sys.viwMng.views).find(v => v.name === "Notes");  // views is keyed "Notes:1": scan by name
   items = view.getComponent("items");
   await items.bindData("home://Notes/Items/", "/db:result");     // a deferred; await it
 }
@@ -110,6 +110,7 @@ What each piece does, as measured:
 | `<script href="…"/>` under `<process>` | Loads the module when the process starts. The `<script class>` shape on `<application>` from the authoring guide did not run for a console-loaded app. |
 | `<operation name="call" value="x"/>` | Runs the export named `x` and **waits for the promise it returns** before the next operation. The same `call` also runs a step with id `x`, so keep function names and step ids distinct. |
 | An export's arguments | `(event, context)`; neither was needed when the view is found through `sys.viwMng`. |
+| `Object.values(sys.viwMng.views)` | The open views. `views` is an object keyed by view id (`"Notes:1"`), and each view has `name` (`"Notes"`) and `id`. |
 | `component.setValue` / `getValue` | The handoff in both directions. A component with `hide="true"` throws on `setValue`: hide the plumbing with size and opacity instead. |
 | `{#View#component}` in an alias or `decision` | Reads the component's current value in the process, so a step can branch on what the JavaScript left there. |
 | `items.bindData(url, "/db:result")` | Rebinds a grid or list to a container listing. On the hosted runtime a held selection **re-fires `Select` on rebind**; call `items.resetSelection()` first, then rebind, then reselect what you meant to show. |
@@ -118,7 +119,8 @@ What each piece does, as measured:
 | `sys.baxide.httpRequest(url, { responseType: "arraybuffer" })` | An authenticated download, for example an uploaded recording: `sys.baxide.href + "documents/" + containerId + "/" + objectId + "/1"` is the first stream. |
 | `<upload name="…" hide="true"/>` | `uploader.setDestination(containerHref)`, then `uploader.uploadStart(uniqueName, accept)` opens the file picker; `FileUploadStarted` and `FileUploadComplete` are its events. |
 | `<operation name="debug" value="…"/>` | Prints to the browser console; the cheapest trace there is. |
-| `error="stepId"` on a step | Runs that step when one of the step's operations fails (a `change` on a missing document, a refused `callService`). A JavaScript step that *throws* is different: the error is logged and the calling step never continues, so catch inside the export. |
+| `error="stepId"` on a step | Runs that step when one of the step's operations fails (a `change` on a missing document, a refused `callService`). A JavaScript step that *throws* is different: the error is logged and the calling step never continues, so catch inside the export. The `error=` step does not run for it either, so the catch must end the run itself and show the error: otherwise the screen stays in its working state until a reload. |
+| A step that runs itself again | A direct self-call is refused ("Cyclic step call to 'x' from 'x'"). A trigger the step fires at itself while it is still running (an event on a hidden component that the trigger listens to) is dropped without a word: a triggered step runs at most once at a time, so a chain of rounds stalls after the first. Fire the next round from a timer once the step has ended (60 ms worked), fire it again once if it has not started 2 s later, and guard so a round never runs twice (measured 2026-11-12). |
 
 ## Writes: the process, never the script
 
@@ -130,6 +132,12 @@ what the screen shows: the screen shows the copy.
 
 Mint object names in the JavaScript (`"n" + Date.now()`, or a counter read from the listing), never from
 the user's text; and `rename="true"` on `create` keeps a collision from failing the step.
+
+Text with `&` or `<` in it needs two more cares on its way to those writes (measured October 2026). XML handed
+over through a `textarea` must carry its escapes as numeric references (`&#60;`, `&#62;`, `&#38;`): `setValue`
+decodes the named ones, so `&lt;` arrives as `<`, and leaves numeric ones alone. And a `database` create decodes
+`&amp;` in a value it interpolates into `<content>`, so a title such as "R&D" stores a broken document: create
+the object with placeholders, then write the user's text with `change` and `save`.
 
 ## Calling an API through the proxy, with a JSON body
 
@@ -150,6 +158,12 @@ is then a JSON syntax error at the provider ("Bad control character", "Bad escap
 manual's `escape-string()` does not help: it writes `\'`, which JSON rejects. Keep a JSON-escaped copy of the
 text in a hidden `textarea` (`JSON.stringify(text).slice(1, -1)` in the JavaScript) and embed that one.
 
+Two more escapes before that copy goes in (measured October 2026). The proxy pastes the body raw into an XML
+envelope (`<proxy><http-data>…</http-data></proxy>`), so a raw `<` or `&` is refused with HTTP 400 "Server
+Error #xp" before the provider sees it: write `<`, `>` and `&` as `\u003c`, `\u003e` and `\u0026`, which is the
+same JSON text. And a `textarea`'s `setValue` runs `decodeURI`, so a lone `%` throws and the hand-over stays
+empty: write `%` as `%25`.
+
 The proxy channel itself is declared in the manifest as the manual shows; the Deploy Wizard's verifier
 flags `<proxy>` under `channel` and the deployment goes through with Deploy Anyway (`deployment-pipeline.md`).
 
@@ -167,6 +181,9 @@ flags `<proxy>` under `channel` and the deployment goes through with Deploy Anyw
 
 - `sys.drvMng.createDocument` — create objects with the `database` operation instead.
 - `xml.tmpDoc.createNode` — build XML as text inside `<content>`; the process parses it.
-- `sys.viwMng.getView(name)` returned `null` for the application's own view; scan `sys.viwMng.views`.
+- `sys.viwMng.getView(name)` finds nothing for the view's name (`"Notes"`): it takes the open view's id
+  (`"Notes:1"`). `sys.viwMng.views` is an object keyed by that id, not a list, so `.find` on it throws; scan
+  `Object.values(sys.viwMng.views)` by `name`, which reads a list as well. Measured again 2026-12-04 on runtime
+  2026.9.0 and 2026.11.0, in an application served from a local folder.
 - `getElementsByTagName("db:streams")` on a `db:result` object node returns nothing (local-name matching
   too), so a stream's MIME type is not reachable from the listing; keep it in the object's own document.

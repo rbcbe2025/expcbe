@@ -376,7 +376,24 @@ def check_views(folder: Path) -> list:
         kit = re.search(r'<style\s+href="[^"]*designkit\.css"', text)
         if kit and kit.start() < own.start():
             problems.append(f"{rel}: load theme.css before designkit.css, so the kit's and the app's rules still win")
+        problems += [f'{rel}: name="{n}" is on <{a}> and on <{b}>: a name is used once in a view, an <item> included '
+                     f'(the runtime logs a warning for it on every load)' for n, a, b in repeated_names(text)]
     return problems
+
+
+def repeated_names(view_text: str) -> list:
+    """(name, first tag, second tag) for every name two elements of one view share. The runtime compares every named
+    node under the view, so a navigation <item name="items"> clashes with a list named items. Measured 2026-12-04 on
+    runtime 2026.9.0 and 2026.11.0."""
+    seen, found = {}, []
+    body = re.sub(r"<!--.*?-->", "", view_text, flags=re.S)
+    for tag, name in re.findall(r'<([A-Za-z][\w.-]*)\b(?=[^>]*?\sname="([^"]+)")[^>]*>', body):
+        if tag == "view":
+            continue
+        if name in seen and not any(n == name for n, _, _ in found):
+            found.append((name, seen[name], tag))
+        seen.setdefault(name, tag)
+    return found
 
 
 def cmd_check(a) -> int:
@@ -399,7 +416,7 @@ def cmd_check(a) -> int:
     if has_views:
         problems += check_views(folder)
     print(("ok: every on-colour reads at 4.5:1 or better, every component is themed"
-           + (", every view loads theme.css itself" if has_views else
+           + (", every view loads theme.css itself and uses each name once" if has_views else
               " (no views beside this theme: run check on the app folder once it is written)"))
           if not problems else "problems:\n  " + "\n  ".join(problems))
     return 1 if problems else 0

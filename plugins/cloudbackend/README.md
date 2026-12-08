@@ -1,6 +1,6 @@
 # CloudBackend plugin for Claude
 
-One install for building on CloudBackend PaaS with XIOS/3: four skills (the launch path from an idea to paying customers, with its build phases; XIOS/3 markup and design; the Singularity database; the REST API), three build agents that run on the model you use, and the documentation, build and tenant servers on your computer. Nothing is hosted, and nothing is asked at install.
+One install for building on CloudBackend PaaS with XIOS/3: five skills (the launch path from an idea to paying customers, with its build phases; XIOS/3 markup and design; the Singularity database; the REST API; the native SDKs), three build agents that run on the model you use, and the documentation, build and tenant servers on your computer. Nothing is hosted, and nothing is asked at install.
 
 <!-- install:start -->
 ## Install
@@ -44,15 +44,15 @@ Node first). Nothing else is installed.
 ## What is inside
 
 <!-- skills:start -->
-5 skills, built from the documentation on 2026-12-01 (`SKILLS.json` has the hashes):
+5 skills, built from the documentation on 2026-12-08 (`SKILLS.json` has the hashes):
 
 | Skill | Version | Use it when |
 | --- | --- | --- |
-| `cloudbackend-rest-api` | 2026.11.22 | Call the CloudBackend REST API (api.cloudbackend.com/v1) from any language: log in for a session token, create and query containers, create and save objects and streams, set ACLs, share, manage groups and identities, with the exact XML bodies of all 536 operations. |
-| `cloudbackend-saas-launch` | 2026.11.30.2 | Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, price plans, promotion to a domain, and a benchmark. |
-| `cloudbackend-sdk` | 2026.11.25 | Use the native CloudBackend SDKs for C++, Java and Swift (package cbe): log in with a LogInDelegate, wait for callbacks, work with Account, Container, Object, Item, Stream, Filter and QueryResult, create containers and objects with key/values, query, share and terminate(). |
-| `singularity-database` | 2026.11.27 | Model data and run a product on CloudBackend's Singularity database: tenants, identities, groups, roles, containers, objects, streams, key/values, datatypes, ACLs and sharing, plus Owner and Administrator duties, sign-up and CRM e-mail, price plans, subscriptions and the PayPal checkout. |
-| `xios3-app-basics` | 2026.12.1 | Write and design XIOS/3 applications: the manifest, views, processes and data bindings (home://, tenant://), events and operations, packaging, and the design kit: a token theme covering every component, Lucide icons, phone and desktop layouts, a login with sign in, sign up and a kept session, and the runtime's measured pitfalls. |
+| `cloudbackend-rest-api` | 2026.12.8 | Call the CloudBackend REST API (api.cloudbackend.com/v1) from any language: log in for a session token, create and query containers, create and save objects and streams, set ACLs, share, manage groups and identities, with the exact XML bodies of all 536 operations. |
+| `cloudbackend-saas-launch` | 2026.12.8 | Take a web app on CloudBackend PaaS from an idea or an empty tenant to a verified deployment and paying customers: plan, spec, design, data model, a XIOS/3 build linted before every upload, a deployment verified by content, hardening, login and sign-up, teams, selling, promotion to a domain, and a benchmark. |
+| `cloudbackend-sdk` | 2026.12.8 | Use the native CloudBackend SDKs for C++, Java and Swift (package cbe): log in with a LogInDelegate, wait for callbacks, work with Account, Container, Object, Item, Stream, Filter and QueryResult, create containers and objects with key/values, query, share and terminate(). |
+| `singularity-database` | 2026.12.8.2 | Model data and run a product on CloudBackend's Singularity database: tenants, identities, groups, roles, containers, objects, streams, key/values, datatypes, ACLs and sharing, plus Owner and Administrator duties, sign-up and CRM e-mail, and where price plans stand. |
+| `xios3-app-basics` | 2026.12.8 | Write and design XIOS/3 applications: the manifest, views, processes and data bindings (home://, tenant://), events and operations, packaging, and the design kit: a token theme covering every component, Lucide icons, phone and desktop layouts, a login with sign in, sign up and a kept session, and the runtime's measured pitfalls. |
 <!-- skills:end -->
 
 `.mcp.json` declares the three servers; CloudBackend's deploy connector is added by hand:
@@ -60,9 +60,9 @@ Node first). Nothing else is installed.
 <!-- servers:start -->
 | Server | Runs | Gives |
 | --- | --- | --- |
-| `cloudbackend-docs` | inside the plugin (Node 18 or later; `servers/docs/`) | documentation lookups, read-only: topics, REST operation cards with XML bodies (or the API by tag), SDK method cards, and the XIOS/3 reference by kind and name (components, operations, functions, methods, events, actions, concepts, icons) with a list of names per kind; reads the developer portal, needs no sign-in |
+| `cloudbackend-docs` | inside the plugin (Node 18 or later; `servers/docs/`) | documentation lookups, read-only: topics, REST operation cards with XML bodies (or the API by tag), SDK method cards, the XIOS/3 reference by kind and name (components, operations, functions, methods, events, actions, concepts, icons) with a list of names per kind, and the shared library of reusable pieces; reads the developer portal, needs no sign-in |
 | `cloudbackend-build` | inside the plugin (Node 18 or later; `servers/build/`, authored in the plugin repository, tested by `servers/build/test.mjs`) | build tools for a XIOS/3 package, no tenant needed: lint_project (the tenant grammar G01-G20 before an upload; schema validation happens at upload) and benchmark_project (the measured block of a benchmark report) |
-| `cloudbackend-tenant` | inside the plugin (Node 18 or later; `servers/tenant/`, authored in the plugin repository, tested by `servers/tenant/test.mjs`) | your CloudBackend account, signed in on a page on your computer (the password goes from your browser to CloudBackend, never through the chat): upload_project (a local package folder, linted first), deploy (a Development deployment: private in the console, yet anyone with its address can open it unless the app has a login), verify_deployment (served bytes, not a 200), list_projects, and enable_deploy_connector (the owner creates the account's sign-in realm the deploy connector needs) |
+| `cloudbackend-tenant` | inside the plugin (Node 18 or later; `servers/tenant/`, authored in the plugin repository, tested by `servers/tenant/test.mjs`) | your CloudBackend account, signed in on a page on your computer (the password goes from your browser to CloudBackend, never through the chat): upload_project (a local package folder, linted first), deploy (a Development deployment: private in the console, yet anyone with its address can open it unless the app has a login), verify_deployment (served bytes, not a 200), list_projects, create_project (a console Project for a new app, where Test and Live start: an account change, asked first), enable_deploy_connector (the owner creates the account's sign-in realm the deploy connector needs), and send_feedback (a finished project's numbers to CloudBackend: off until switched on, only after your yes, only the file you were shown; no sign-in) |
 | `cloudbackend-deploy` | CloudBackend's server, `https://mcp.cloudbackend.com/mcp/<tenant>`, added by hand | optional, added by hand: CloudBackend's per-tenant server (list_projects, upload_project and the rest; no deploy since 2026-11-24, so cloudbackend-tenant or the console deploys), for an account whose owner created its sign-in realm (enable_deploy_connector on cloudbackend-tenant); not in the plugin's .mcp.json, because without the realm it can only fail to connect |
 <!-- servers:end -->
 

@@ -6,7 +6,8 @@
 // reads the documentation the developer portal publishes as static files: content/catalog.xml (every topic's title,
 // keywords, summary and route), content/search-<corpus>.xml (the full text, for search), one article file per
 // topic (its source Markdown in <raw>), and content/xios3-reference.xml (the XIOS/3 reference texts the xios3_*
-// lookups section by heading). Nothing is sent anywhere but GET requests to the portal.
+// lookups section by heading), and library/index.json with one file per piece of the shared library (library.mjs).
+// Nothing is sent anywhere but GET requests to the portal.
 //
 // The tools match the hosted cloudbackend-docs server's, names, descriptions and annotations alike: the four
 // CloudBackend lookups and the nine xios3_* lookups. Built by public/scripts/build-mcpb.mjs, which writes PORTAL below
@@ -17,9 +18,10 @@ import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { rankTopics, searchWords } from './search-core.mjs';
 import { buildXios3Reference } from './xios3-reference.mjs';
+import { listText, pieceText, piecesOf, searchLibrary } from './library.mjs';
 
 const PORTAL = (process.env.CBE_DOCS_PORTAL || 'https://robinsbackend-robinsbackend-portal.cloudbackend.cloud').replace(/\/$/, '');
-const VERSION = '2026.11.24';
+const VERSION = '2026.12.8';
 const PREFIX = { xios: 'xios3', cloudbackend: 'cloudbackend' };
 
 // ---- the published data, fetched once per session --------------------------------------------------------------
@@ -36,7 +38,8 @@ const get = async (path) => {
   return new TextDecoder('utf-8').decode(await res.arrayBuffer());
 };
 let catalog = null, fulltext = null, reference = null;
-const topics = async () => (catalog ||= get('/content/catalog.xml').then(fromXml).then((c) => c.topics));
+// Only the two developer workspaces: the portal's catalog also lists CloudTop's help, which these tools do not answer from.
+const topics = async () => (catalog ||= get('/content/catalog.xml').then(fromXml).then((c) => c.topics.filter((t) => t.corpus in PREFIX)));
 const texts = async () => (fulltext ||= Promise.all(['cloudbackend', 'xios'].map((c) => get(`/content/search-${c}.xml`).then(fromXml)))
   .then((parts) => new Map(parts.flat().map((r) => [r.route, r.text]))));
 const xios3 = async () => (reference ||= get('/content/xios3-reference.xml').then(fromXml).then((d) => buildXios3Reference(d.files || {})));
@@ -114,8 +117,11 @@ async function restList({ tag }) {
   return [`${list.length} operations under ${tag}:`, '', ...list.map((t) => `- ${t.title}: ${t.summary}`)].join('\n');
 }
 
+// The native SDK book (C++, Java, Swift). docs.cloudbackend.com hides it since release v2026.11.0; the portal publishes
+// it as a declared exception (the hub's cloudbackend/corpus.json publish_hidden, 2026-12-08), so the tool is back.
 async function sdk({ names }) {
   const all = await topics(), entries = all.filter((t) => t.corpus === 'cloudbackend' && t.path.startsWith('sdk/') && t.type !== 'section');
+  if (!entries.length) return 'The portal publishes no native SDK pages at present. Try cloudbackend_docs for the REST API or the database manual.';
   const classOf = (t) => all.find((s) => s.corpus === 'cloudbackend' && s.path === `sdk/${t.path.split('/')[1]}/INDEX.md`)?.title || t.path.split('/')[1];
   const out = [];
   for (const raw of String(names || '').split(',').map((s) => s.trim()).filter(Boolean)) {
@@ -162,6 +168,23 @@ async function lookup({ kind, names }) {
   return run ? run({ names }) : `kind must be one of: ${Object.keys(LOOKUPS).join(', ')}.`;
 }
 
+// ---- the shared library: reusable components, themes, tools and templates the portal publishes -------------------
+// library/index.json and one file per piece (library.mjs has the shapes). Read fresh on each call: a session outlives
+// a publication. A missing file answers with the share's boot page, which piecesOf reads as an empty library.
+const getJson = async (path) => { try { return JSON.parse(await get(path)); } catch { return null; } };
+async function library({ query, name }) {
+  const index = await getJson('/library/index.json'), all = piecesOf(index);
+  if (!String(name || '').trim()) return listText(searchLibrary(index, query), String(query || '').trim(), all.length);
+  const out = [];
+  for (const raw of String(name).split(',').map((s) => s.trim()).filter(Boolean)) {
+    const hit = all.filter((p) => p.name.toLowerCase() === raw.toLowerCase()).sort((a, b) => b.version - a.version)[0];
+    if (!hit) { out.push(`No library piece named "${raw}". xios3_library with a query searches the ${all.length} there are.`); continue; }
+    const piece = await getJson(`/library/${hit.path}`);
+    out.push(capText(pieceText(piece), MAX_CARD_CHARS));
+  }
+  return out.join('\n\n---\n\n');
+}
+
 const ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const str = (description) => ({ type: 'string', description });
 const TOOLS = {
@@ -172,7 +195,7 @@ const TOOLS = {
     description: 'The CloudBackend REST API. With names: the full card of each operation (parameters, XML request and response bodies, status codes, a curl example); a name is "METHOD /path" ("PATCH /drive"), an operationId ("patchv1drive"), an XML operation name ("renameDrive") or a bare path ("/drive", which lists its methods); several names are comma-separated; a card is at most 24,000 characters and a call at most 60,000. Without names: with a tag ("drive", "container", "sharing"), every operation under it; with neither, every tag and its count.',
     inputSchema: { type: 'object', properties: { names: str('e.g. "PATCH /drive", "POST /login, GET /container", "patchv1drive"'), tag: str('A tag, when listing instead of reading cards') } } },
   cloudbackend_sdk: { title: 'Native SDK entry', run: sdk,
-    description: 'The card of a native CloudBackend SDK (C++/Java/Swift) method by name: "createContainer", "Container createContainer". An ambiguous name lists the candidates with their class; several names are comma-separated.',
+    description: 'The card of a native CloudBackend SDK (C++/Java/Swift) method by name: "createContainer", "Container createContainer". An ambiguous name lists the candidates with their class; several names are comma-separated. The cards are the SDK manual as the developer portal publishes it; when a card and the library disagree, the library\'s header or Javadoc wins.',
     inputSchema: { type: 'object', properties: { names: str('e.g. "createContainer", "Container.createContainer, Object.save"') }, required: ['names'] } },
   xios3_lookup: { title: 'XIOS/3 reference entry', run: lookup,
     description: 'The XIOS/3 reference by kind and name, with each entry\'s page on the developer portal. kind component ("Grid", "ListView"): what it is for, parents and children, attributes, events, methods, examples; operation ("bind", "callService"): attributes, children, syntax; function ("format-date"); method (called through callMethod: "getValue", or "RichText getSelectedText", or a group such as "View"); event ("Select"); action ("enable", or an action URL); concept (a group such as "Expressions", or words: the concept sheet\'s questions and answers); icon (a word or a category: icon names for icon://name). Several names are comma-separated; an ambiguous name lists the candidates.',
@@ -180,6 +203,9 @@ const TOOLS = {
   xios3_list: { title: 'XIOS/3 reference names', run: async ({ kind }) => (await xios3()).listText(kind || ''),
     description: 'The names the XIOS/3 reference covers: without a kind, how many of each (components, operations, functions, methods, events, actions, concepts, icons); with a kind, every name of that kind, grouped where the reference groups them.',
     inputSchema: { type: 'object', properties: { kind: str('"components", "operations", "functions", "methods", "events", "actions", "concepts" or "icons"; empty for the counts') } } },
+  xios3_library: { title: 'Shared library of reusable pieces', run: library,
+    description: 'The shared library of reusable XIOS/3 pieces the developer portal publishes: custom components, themes, tools and templates that other builds contributed and CloudBackend reviewed. Search it before writing a custom component, a theme or a helper script. With a query ("date picker", "theme", "csv"): the matching pieces with kind, version and a one-line description; a kind alone lists that kind; nothing lists every piece. With name: the piece itself, how to use it and every file with the path it takes under app/ (several names comma-separated).',
+    inputSchema: { type: 'object', properties: { query: str('Words to search for, or a kind: component, theme, tool, template'), name: str('A piece\'s name, to get its files') } } },
 };
 
 // ---- MCP over stdio ----------------------------------------------------------------------------------------------
@@ -191,7 +217,7 @@ async function handle(req) {
   try {
     if (method === 'initialize') return send({ id, result: { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} },
       serverInfo: { name: 'cloudbackend-docs', version: VERSION },
-      instructions: `The CloudBackend and XIOS/3 developer documentation, read from the developer portal (${PORTAL}). Start with cloudbackend_docs; use cloudbackend_rest for an endpoint, cloudbackend_sdk for a native SDK method, xios3_lookup for a XIOS/3 component, operation, function, method, event, action, concept or icon by name, and xios3_list for the names of a kind. Link the reader to the portal page each answer names.` } });
+      instructions: `The CloudBackend and XIOS/3 developer documentation, read from the developer portal (${PORTAL}). Start with cloudbackend_docs; use cloudbackend_rest for an endpoint, cloudbackend_sdk for a native SDK method, xios3_lookup for a XIOS/3 component, operation, function, method, event, action, concept or icon by name, and xios3_list for the names of a kind. Before writing a custom component, theme or helper script, search xios3_library for a reusable piece. Link the reader to the portal page each answer names.` } });
     if (method === 'ping') return send({ id, result: {} });
     if (method === 'tools/list') return send({ id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: ANNOTATIONS })) } });
     if (method === 'tools/call') {

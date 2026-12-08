@@ -45,7 +45,8 @@ the pricing line. Every channel row carries its cost line: provider, model or pl
 it, and what one call costs at the expected size (`ai-and-integrations-via-proxy.md`); with no model chosen yet,
 an estimate from the provider's published price for the default model, marked *estimate*. A channel added after
 W1, an AI call above all, is a spec change: its row with the cost line goes into `docs/spec.md` before it is
-wired. One question, skipped when the plan card settled it: "v1 is these N features; the rest is v2 — yes?"
+wired. Then `report.mjs init` for `docs/REQUIREMENTS.md` (`reports.md`). One question, skipped when the plan
+card settled it: "v1 is these N features; the rest is v2 — yes?"
 Gate: `docs/spec.md` exists and the user said yes. Evidence: `W1 spec — docs/spec.md: N features, N screens, N kinds · user yes <UTC>`.
 
 ## W2 Design
@@ -67,12 +68,13 @@ Gate: the step-1 check. Evidence: `W3 data — <datatype> in tenant://Settings/D
 
 1. The design kit's first version from W2, laid out as the advanced package of `project-layout.md`.
 2. The views and processes against that scaffold: with sub-agents, `xios3-view-author` and `xios3-process-author`
-   in parallel on separate files; without them, in the order data → view → process.
+   in parallel on separate files; without them, in the order data → view → process. Before a custom component, a
+   theme or a helper script: `xios3_library` (`library.md`).
 3. `lint_project` with profile `build` before **every** upload; on the plugin's build server it takes the package
    folder. Zero errors is the gate; warnings are recorded with their rule ids; `tenant-grammar.md` has each rule's
    reason and fix, and a finding is reported with all three.
 4. The throwaway deploy, as soon as the first list binds, on W0's route: `upload_project`, then `deploy` from
-   `home` (a Private Preview card on the console's tenant-wide Deployments board). The tenant server takes the local `app/` folder as `path`, lints it
+   `home` (with `project`, a Private Preview card in the Project's row). The tenant server takes the local `app/` folder as `path`, lints it
    first and uploads nothing while an error stands; the deploy connector takes the files with `validate` on, then
    the user runs the Deploy Wizard, as on the console route after its Upload Files dialog. `deploy-rules.md`
    says what each call returns, what a 409 on a seed means (kept, correct) and the REST rules.
@@ -93,9 +95,9 @@ Gate: lint 0 errors, upload done, deploy returned a URL. Evidence: `W4 build —
    exact URLs and the expected state per row, a fresh private window, and a request for pass or fail per probe;
    record the answers as *user-run*.
 3. Every document the app writes is read back (`read_project_file`, or the CLI's `cat`) before a write is believed.
-4. Lighthouse, mobile, one route at a time, a fresh profile: from a shell with Chrome, or run by the user and
-   pasted in (*user-run*), or "not run"; with the route, the preset, the profile and the date.
-No question, except "paste the Lighthouse numbers" when nothing here can run it.
+4. Load timings and Lighthouse: `perf.mjs` and `lighthouse.mjs` (`reports.md`), or run by the user
+   (*user-run*), or "not run"; with the route, the preset, the profile and the date.
+No question, except "may I download Lighthouse?" or "paste the numbers" when nothing here can run it.
 Gate: `index_xml_match` true; every probe passed with its assertion; 0 console errors from the app (the runtime's
 named boot messages in `verification-checklist.md` are named, not counted); Lighthouse recorded or "not run".
 Evidence: `W5 verify — verify_deployment match=true N/N, gate=<verdict>; probes N/N (390 px pass); console 0 app errors; Lighthouse <scores or not run> <UTC>`.
@@ -109,7 +111,8 @@ visibility is not authentication and the themed login page is not access control
 served manifest (set in Development, frozen into each version), and a redeploy can drop it. Apply
 `seo-geo-on-a-webshare.md` and, if an endpoint was named, the analytics section of
 `ai-and-integrations-via-proxy.md`. Then `lint_project` with profile `ship` (ASCII files, no hex, one token block
-with an explicit font, XSL `for-each`, no icon font, the prefix rule). Note the runtime pin in `## App`.
+with an explicit font, XSL `for-each`, no icon font, the prefix rule). Note the runtime pin in `## App`. Write
+`reports/validation.md` and `reports/security.md` (`reports.md`).
 One question, if not on the plan card: "analytics: none, or your endpoint?"
 Gate: lint ship 0 errors; the gate verdict matches the spec; the rows ticked. Evidence: `W6 harden — lint ship 0E/0W; login_gate <verdict>; llms.txt <real|n/a>; analytics <none|endpoint> <UTC>`.
 
@@ -118,8 +121,8 @@ Gate: lint ship 0 errors; the gate verdict matches the spec; the rows ticked. Ev
 From the templates in `project-layout.md`: `docs/README.md`, `docs/manual.md` (one section per screen with the
 words for every state, so its sections equal the probe list), `docs/api.md` (containers, datatypes, ACLs, the REST
 cards that read them, how a deployed app reaches the API without stored credentials, and that an MCP server for
-the app's data is a separate codebase, *planned*), `docs/agent-notes.md` for the next assistant, and
-`tests/ui-probes.md` with its last-pass date. `## Decisions` is the memory: the documents cite it. The manual and
+the app's data is a separate codebase, *planned*), `docs/INSTALL.md` and `docs/REQUIREMENTS.md` (`reports.md`),
+`docs/agent-notes.md` for the next assistant, and `tests/ui-probes.md` with its last-pass date. `## Decisions` is the memory: the documents cite it. The manual and
 `llms.txt` may ship in the container (a webshare serves everything in it); the spec, notes, tests and evidence stay
 outside.
 Gate: the three documents exist and the manual's screens equal the probe list. Evidence: `W7 document — README, manual (N screens, N states), api.md (N containers, N cards), probes dated <UTC>`.
@@ -141,13 +144,13 @@ the gate as specified. Evidence: `W8 ship — Live <url>; verify match=true gate
 
 ## W9 Report
 
-`benchmark_project` over the package (the folder on the plugin's build server), with the client fields this
-client can supply: tokens and cost from the client's usage readout (in Claude Code, `/cost`), or "not available
-on this client"; active minutes from the context file's timestamps; the Lighthouse and timing rows from W5 and W6.
-The tool returns the block with a Source on every row; `benchmark-method.md` says how each row is obtained and
-worded; `benchmark-baseline.md` is the reference table cited beside it, never merged into it. Write the block into
-`## Benchmark` and `docs/benchmark.md`, and copy it into the reply with its Source column. Then hand over steps 4,
-5 and 6 if pending, and step 8.
+`benchmark_project` over the package, saved as `evidence/benchmark.json`; the cost from the client's usage
+readout (in Claude Code, `/cost`) in `evidence/client.json`, or left out. Then `report.mjs wins` (`reports.md`)
+writes `reports/benchmark.md` and `reports/wins.md` with a Source on every row: lines by who maintains them, time
+and tokens per phase, the W5 rows. `benchmark-method.md` says how each row is obtained and worded;
+`benchmark-baseline.md` is the reference table cited beside it, never merged into it. Copy the table into
+`## Benchmark` and the reply with its Source column. Then `sharing.md`: what the user may send to CloudBackend,
+asked once. Then hand over steps 4, 5 and 6 if pending, and step 8.
 One question: "build the React twin for a like-for-like row? About twice the tokens and an hour; default no."
 Gate: every row has a Source; no comparison row exists without a twin measured on the same spec. Evidence: `W9 report — benchmark N rows (N measured, N reference, N not on this client); twin: not built <UTC>`.
 

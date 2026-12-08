@@ -36,6 +36,21 @@ Write the cost model into the spec's channel row: provider, model, the limit, wh
 call costs at the expected size. "AI capabilities" in v1 means one call with a visible result and a
 written cost; everything else is v2.
 
+## AI calls: time and tokens
+
+Measured in November 2026 through a tenant's proxy:
+
+- **A proxy call ends at 25 seconds.** The server ends a `callService` over a proxy channel at exactly 25 s
+  (every slow call failed at 25,002 ms). The limit is not documented, and the runtime sets no timeout of its own.
+  Split long AI work so each call answers well inside it: long input (a transcript, say) in parts of at most about
+  20,000 characters plus one request that combines their answers, and each other kind of output (speaker labels,
+  say) as a request of its own. Treat a failure near 25 s as a timeout: keep what is stored and offer a retry.
+- **Claude 5 models think unless the body says otherwise.** With no `thinking` field they think first, and the
+  thinking counts against `max_tokens`: an answer with `max_tokens` 900 came back as one thinking block and no
+  text. Turn thinking off in the model's own form where it has one (the form differs per model: check the
+  provider's reference), or size `max_tokens` for thinking plus the answer. Leave about 1,500 tokens for an answer,
+  cap any output that grows from call to call, and end the prompt with the language the answer must be in.
+
 ## Integrations
 
 - **Outbound** (an API the app calls): a proxy channel per service, the same shape as above.

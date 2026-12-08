@@ -2,7 +2,7 @@
 
 Short, complete snippets for common tasks, from the published Code Concepts section.
 
-32 topics from the published XIOS/3 documentation, generated on 2026-12-01. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+32 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 
@@ -103,6 +103,8 @@ This list will keep on growing, but you will find additional ideas in the Tutori
 
 This concept shows how a temporary object may be used to copy in real data from the database and then be altered to create a synthetic data set by adding a fake tab as the first tab. Please note that this example is not listening for changes in the underlying data model, please look at the concept "Live updated synthetic data" for further information.
 
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
+
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
 
 #### Code Snippet
@@ -160,7 +162,7 @@ If logged in, you can run the code directly here. Feel free to copy the parts yo
 #### Code Explanation
 
 **Line 4**
-The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will visualize the content of our `home://Settings` container with a "fake" tab at the beginning that shows the objects in our `home://` database. How this is visualized is defined on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
+The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will visualize the content of our `tenant://Settings` container with a "fake" tab at the beginning that shows the objects in our `home://` database. How this is visualized is defined on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
 
 **Line 6 - 10**
 We put a [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) within our [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip). This [`grid`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) will show one `row` for each `db:object` (object / file) corresponding to the selected tab, as can be seen in the `bindTab` `step` starting on **line 38**. Each `row` will have one `column` `match`ing the `@name` attribute for that `db:object` and showing it as-is using `display="."`.
@@ -172,7 +174,7 @@ This [rule](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/
 This `trigger` initiates the `bindTab` `step` when a tab in the [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component `myTab` is `Select`:ed.
 
 **Line 23 - 26**
-Any `step` with `id="start"` will always run first, as soon as the process code is loaded. This `step` starts with creating an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) (variable) called `cfgData`, with the content of `home://Settings` as serialized XML. Using `model="newsilent"` for an `alias` will create a temporary document.
+Any `step` with `id="start"` will always run first, as soon as the process code is loaded. This `step` starts with creating an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) (variable) called `cfgData`, with the content of `tenant://Settings` as serialized XML. Using `model="newsilent"` for an `alias` will create a temporary document.
 
 **Line 28 - 32**
 The change `operation` is then used on `$cfgData` (notice the `$` since we are referring to an `alias`). We set `store` as a child to our `change` `operation`, with the `type="prepend"`. This means we want to add a new node at the start of the existing document, the child of `store`, i.e. `<db:container name="Fake" xlink:actuate="onRequest" xlink:href="home://"/>`.
@@ -276,8 +278,8 @@ You can run the code directly here, and copy the parts you need for your applica
 <application name="checkboxBind" icon="icon://lightbulb_on">
   <view name="checkboxBind" title="Binding CheckBox to Data" icon="icon://lightbulb_on" min-width="400" min-height="200" alwaysontop="true">
     <panel type="rows" width="100%" height="100%" padding="15">
-      <checkbox name="myCheckbox1" post-label="Check Me!"/>
-      <checkbox name="myCheckbox2" post-label="Check Me!"/>
+      <checkbox name="myCheckbox1" post-text="Check Me!"/>
+      <checkbox name="myCheckbox2" post-text="Check Me!"/>
     </panel>
   </view>
 
@@ -290,7 +292,7 @@ You can run the code directly here, and copy the parts you need for your applica
 </state>
       </alias>
 
-      <operation name="open" value="xios://apps/xmlpad/xmlpad.xml">
+      <operation name="open" value="xios://apps/codepad/codepad.xml">
         <trigger value="$tmpDoc"/>
       </operation>
 
@@ -307,7 +309,7 @@ You can run the code directly here, and copy the parts you need for your applica
 
 **Line 10 - 16**
 First we create a temporary document using an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) with the `model` set to `newsilent`. This temporary document consists of a single element, with a `checked` attribute that can be `true` or `false`.
-Next we [open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/open) the CodePad with this temporary document.**These steps are only for demonstration; they do not affect the binding itself but show live how it affects the component and document.**
+Next we [open](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/open) CodePad with this temporary document.**These steps are only for demonstration; they do not affect the binding itself but show live how it affects the component and document.**
 
 **Line 18 - 25**
 This is where we [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) our temporary document `$tmpDoc` to our `myCheckbox` components and use the `select` attribute to bind them to the `checked` attribute of our document.
@@ -373,7 +375,7 @@ This conditionally changes the process flow based on a binary value.
 
 This concept shows how each sub-container to a container in the database is visualized as a tab in the tabstrip component. The tabstrip can also be used to show one tab per object in a container, or to represent a list of XML elements in a XML document.
 
-> **Note:** Although different tabs are selected, it is the same panel within the tabstrip that represents the selected tab. This is why a grid or iconlist component often is used with the panel to have the currently selected tab affect the data binding of the dynamic component.
+> **Note:** Although different tabs are selected, it is the same panel within the tabstrip that represents the selected tab. This is why a table or list component often is used with the panel to have the currently selected tab affect the data binding of the dynamic component.
 
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
 
@@ -442,6 +444,8 @@ Any `step` with `id="start"` runs first, as soon as the process code is loaded. 
 
 This concept shows how a user may choose a container that is then bound to a UI component.
 
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
+
 Click the button and enter the name of a container that exists in your cloud database.
 
 Then the objects in this container are listed in the grid.
@@ -464,7 +468,7 @@ If logged in, you can run the code directly here. Feel free to copy the parts yo
       </grid>
       <panel type="columns" padding="5 0 0 0">
         <button name="selectContainer" text="Select Container"/>
-        <label name="nameLabel" color="#555" size="16"/>
+        <label name="nameLabel" class="xios-type-caption"/>
       </panel>
     </panel>
   </view>
@@ -544,6 +548,8 @@ Click the button again and enter a new path.
 ## Bind UI components to an external API
 
 This concept shows how to [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) a component, in this case a [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid), to data in an external API.
+
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
 
 You can run the code directly here, and copy the parts you need for your application.
 
@@ -632,7 +638,7 @@ Feel free to copy the parts you need for your application.
 <application name="Button" icon="icon://button">
   <view name="ButtonView" title="Press Enter or Click a button" width="400">
     <panel name="mainPanel" type="rows" align="center" gap="20" padding="30">
-      <label name="myLabel" label="Event" size="20" text="TBD"/>
+      <label name="myLabel" label="Event" class="xios-type-display" text="TBD"/>
       <panel type="columns" gap="5">
         <button name="button1" text="Default" default="true"/>
         <button name="button2" text="Other"/>
@@ -808,7 +814,7 @@ Any `step` with `id="start"` will always run first, as soon as the process code 
 First we set two [aliases](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases). The first (`catDoc`) is simply the path `home://Applications`. The second `alias` saves the amount of objects in `catDoc` as a fixed variable (alias) using `model="value"`. Counting the objects in `catDoc` (i.e. `home://Applications`) is done using `count()` where we query `$catDoc` looking for each `db:object` in the return `db:result`. Note the `#` after `$catDoc` that initiates the query. The number of objects is then presented using `operation` [debug](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/debug).
 
 **Line 10 - 13**
-This is similar to the previous code but this time we first create an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) with the path to a document within a container, in this case `tenant://Ticket/Shopping Cart/myTicket.xml`. In the second `alias` we count the number of `message` nodes (under `ticket`) and save that as a fixed variable (alias) using `model="value"`. This value is then presented through `operation` [debug](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/debug). Also here, note the `#` after `$ticketDoc`, which initiates the query.
+This is similar to the previous code but this time we first create an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) with the path to a document within a container, in this case `tenant://Todo/List.xml`. In the second `alias` we count the number of `task` nodes (under `todo`) and save that as a fixed variable (alias) using `model="value"`. This value is then presented through `operation` [debug](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/debug). Also here, note the `#` after `$ticketDoc`, which initiates the query.
 
 ### Used Building Blocks
 
@@ -961,7 +967,7 @@ This `step` is triggered when the `OK` button in the dialog window is clicked. I
 **Line 18 - 20**
 When we create objects (files) we can specify the content of that object as a child to [`create`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/create), in a `content` element, in this case with the `type` set to `text/xml`. The actual content of the object (file) is then specified within the `content` element. In this case our object will only consist of one XML element `<myObj/>`. Note that it does not have any indentation, so that it starts to the left margin in the actual document.
 
-> **Note:** If you run the command `xmlpad home://'theNameofYourFile'.xml` in the [CLI tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts) you will open it in the CodePad.
+> **Note:** If you run the command `codepad home://'theNameofYourFile'.xml` in the [CLI tab](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts) you will open it in CodePad.
 
 ### Used Building Blocks
 
@@ -1070,7 +1076,7 @@ This concept shows how to create a window without decoration or titlebar, e.g. f
 #### Code Explanation
 
 **Line 3-8**
-The most important attribute for creating a window without decoration of titlebar is `look` set to `plain`. Alongside this `bgBlur="false"` creates a transparent border effect along with `mode="aqua"` and `look="graphite"` on **line 8**. `taskbar="false"` makes the window not show up in taskbar menus, while `mode="window"` states that this should not be the main application and `alwaysontop="true"` makes the window stay on top, with the highest Z-index.
+The most important attribute for creating a window without decoration of titlebar is `look` set to `plain`. `bgBlur="false"` leaves what shows through the window's background unblurred. The `look`, `mode` and `bgcolor` attributes on the panels on **line 6 - 7** are legacy: in a new app, give the panel a `class` styled in the view's `style` element with the theme's token variables. `taskbar="false"` makes the window not show up in taskbar menus, while `mode="window"` states that this should not be the main application and `alwaysontop="true"` makes the window stay on top, with the highest Z-index.
 
 The rest of the code is just to visualize a label and a button to make it possible to close the window. It can also be closed using a timer, by running the `close` step through a [call](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/call) operation with a `timer` child element.
 
@@ -1105,7 +1111,7 @@ Step to run when a Drop happened onto a filelist (or similar applicable componen
 **Line 2**
 Step to run when a Drop happened on a panel that is shown when no items exist.
 
-> **Note:** For a full example, see the Drag and Drop chapter of the [Kanban Tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/kanban-tutorial)
+> **Note:** For a full example, see the Drag and Drop chapter of the [Kanban Tutorial](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/tutorials/kanban-tutorial/overview)
 
 ### Used Building Blocks
 
@@ -1124,6 +1130,8 @@ Step to run when a Drop happened on a panel that is shown when no items exist.
 ## Filter container result based on query
 
 This concept demonstrates the powerful ability to filter a database result by applying a filter query on the container reference expression, in this example: `tenant://Groups[root = 'role']`. The filter query makes the result only contain containers or objects that match the criteria `[root = 'role']` of the query.
+
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
 
 The criteria is relative to each `db:container` or `db:object` found in the `db:result`. This means that for each container or object found in the database result, the criteria is tested and if it fails, the container or object is removed from the result. Think of the criteria as being applied to an XPath query similar to the following `/db:result/*[name() = 'db:container' or name() = 'db:object']`.
 
@@ -1194,6 +1202,8 @@ Here we use the [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.c
 
 This concept shows how a temporary object may be used to copy in real data from the database and then be altered to create a synthetic data set. The synthetic data set is then configured to listen to live data updates from the underlying data in the database. The synthetic data set is then recreated whenever the underlying data is changed.
 
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
+
 > **Note:** If the intention is to reduce the data set in the database result, it is much better to use [filter query](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts/filter-container-result-based-on-query), which is built in functionality for synthetic data based on queries.
 
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
@@ -1263,7 +1273,7 @@ If logged in, you can run the code directly here. Feel free to copy the parts yo
 #### Code Explanation
 
 **Line 4**
-The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will visualize the content of our `home://Settings` container with a "fake" tab at the beginning showing the objects in our `tenant://Settings` container. How this is visualized is stated on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
+The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will visualize the content of our `tenant://Settings` container with a "fake" tab at the beginning showing the objects in our `home://` database. How this is visualized is stated on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
 
 **Line 6 - 10**
 We put a [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) within our [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip)s [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel). This [`grid`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) will show one `row` for each `db:object` (object / file) in corresponding to the selected tab, as can be seen in the `bindTab` `step` starting on **line 48**. Each `row` will have one `column` `match`:ing the `@name` attribute for that `db:object` and showing it as it is using `display="."`.
@@ -1282,10 +1292,10 @@ The `event` attribute defines the event identifier to fire when the contents of 
 Finally in this step we use the [call](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/call) `operation` that will `call` on the `step` with `id` `syntheticTabs`.
 
 **Line 35 - 37**
-The `syntheticTabs` `step` starts with creating an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) (variable) called `cfgData`, with the content of `home://Settings` as serialized XML. Using `model="newsilent"` for an `alias` will create a temporary document.
+The `syntheticTabs` `step` starts with creating an [alias](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/process-development/aliases) (variable) called `cfgData`, with the content of `tenant://Settings` as serialized XML. Using `model="newsilent"` for an `alias` will create a temporary document.
 
 **Line 38 - 42**
-The change `operation` is then used on `$cfgData` (notice the `$` since we are referring to an `alias`). We set `store` as a child to our `change` `operation`, with the `type="prepend"`, and selecting the from the root in the document using `select="/db:result"`. This means we want to add a new node at the end of the selected document (`db:result`), and what is added is the child of `store`, i.e. `<db:container name="Fake" xlink:actuate="onRequest" xlink:href="home://"/>`.
+The change `operation` is then used on `$cfgData` (notice the `$` since we are referring to an `alias`). We set `store` as a child to our `change` `operation`, with the `type="prepend"`, and selecting the from the root in the document using `select="/db:result"`. This means we want to add a new node at the start of the selected element (`db:result`), and what is added is the child of `store`, i.e. `<db:container name="Fake" xlink:actuate="onRequest" xlink:href="home://"/>`.
 
 **Line 43 - 45**
 We then proceed to use the [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) `operation`, binding our temporary document `$cfgData` to the `myTab` `component`. The `rule` on **line 13 - 15** will then make sure the correct items and their names are visualized properly.
@@ -1366,7 +1376,7 @@ It is also possible to do localization of strings within process documents, whic
 
 **Line 3** Specify location of localization files in the application manifest's settings
 
-**Line 8** To enable localization for any attribute in a view, use the `l:` namespace prefix. For example, to localize the value attribute of a label component, replace `value` with `l:value`. The localization system will then look up the corresponding translation key. If a translation is available, it will be used; otherwise, the original key will be displayed as-is. For instance, setting `l:value="Stream"` would output `Mediastream` if the translation is defined in sv_SE.xml.
+**Line 8** To enable localization for any attribute in a view, use the `l:` namespace prefix. For example, to localize the text attribute of a label component, replace `text` with `l:text`. The localization system will then look up the corresponding translation key. If a translation is available, it will be used; otherwise, the original key will be displayed as-is. For instance, setting `l:text="Stream"` would output `Mediastream` if the translation is defined in sv_SE.xml.
 
 **Applying locale**
 
@@ -1378,7 +1388,7 @@ It is also possible to do localization of strings within process documents, whic
 
    <view name="localeView" title="localeExample" icon="icon://rocket">
     <panel name="MainPanel" type="rows" scroll="true">
-      <label l:value="Stream"/> <!-- Will output "Mediastream" in Swedish language -->
+      <label l:text="Stream"/> <!-- Will output "Mediastream" in Swedish language -->
     </panel>
    </view>
    <process>
@@ -1491,19 +1501,21 @@ Here we use the database `operation` on an object specified in the `value` attri
 
 This concept shows how to build a page head catalog style.
 
+The toolbar, buttonbox and grid used here are As-is components, kept for existing apps; in a new app use a columns panel with buttons, and a table.
+
 #### Code Snippet
 
 **UI page head over a list of things.** *(runnable)*
 
 ```xml
 <view name="bar1View" title="bar1" icon="icon://balloons" height="300" width="600">
-  <panel type="rows" bgcolor="#fff">
-    <panel type="columns" height="40" padding="8" bgcolor="#eee">
+  <panel type="rows">
+    <panel type="columns" height="40" padding="8">
       <image src="icon://shopping_cart" width="24" height="24"/>
-      <label text="Name it" size="20" padding="10"/>
+      <label text="Name it" class="xios-type-display" padding="10"/>
     </panel>
-    <panel type="columns" valign="center" height="38" style="border-bottom: 1px solid lightblue;">
-      <label text="Items" size="16" style="padding-left: 8px;"/>
+    <panel type="columns" valign="center" height="38" style="border-bottom: 1px solid var(--xios-color-outline-variant, #d9d9d9);">
+      <label text="Items" class="xios-type-heading" style="padding-left: 8px;"/>
       <panel type="flow" width="fill" height="32" align="right">
         <toolbar name="aBar" width="auto" height="32" draggable="false">
           <buttonbox name="tCategories" text="Categories" icon="icon://view_list" style="border: 0; background-color: #fff;"/>
@@ -1556,6 +1568,8 @@ The buttons making up the toolbar.
 
 This concept shows how the currently selected tab from a tabstrip bound to containers binds the grid component to the same container as represented by the currently selected tab.
 
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
+
 > **Note:** Although different tabs are selected, it is the same panel and grid within the tabstrip that represents the selected tab. This is why the data binding for the grid is changed whenever a new tab is selected.
 
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
@@ -1606,7 +1620,7 @@ If logged in, you can run the code directly here. Feel free to copy the parts yo
 #### Code Explanation
 
 **Line 4**
-The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will visualize the content of our `home://Settings` container with a "fake" tab at the beginning showing the objects in our `tenant://Settings` container. How this is visualized is stated on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
+The start of our [tabstrip](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) component. This [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip) will show one tab for each container in our `tenant://Settings` container. How this is visualized is stated on **line 13 - 15** in the `rule` for the `tabstrip`. Note that the `tabstrip` needs to have a [panel](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel) element within it, and that any [rules](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/using-components/rules) are put after closing the [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel).
 
 **Line 6 - 10**
 We put a [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) within our [`tabstrip`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tabstrip)s [`panel`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/panel). This [`grid`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) will show one `row` for each `db:object` (object / file) in corresponding to the selected tab, as can be seen in the `bindTab` `step` starting on **line 29**. Each `row` will have one `column` `match`:ing the `@name` attribute for that `db:object` and showing it as it is using `display="."`.
@@ -1647,6 +1661,8 @@ The `bindTab` `step` first creates an `alias` (variable) called `selectedTab` us
 ## Set selection on a UI component
 
 This concept shows how to affect the user interface by making programmatic selections, simulating a user clicking on the user interface.
+
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
 
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
 
@@ -1693,7 +1709,7 @@ If logged in, you can run the code directly here. Feel free to copy the parts yo
 #### Code Explanation
 
 **Line 5 - 8**
-Each `row` in our [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) will `match` one `db:object` in the document we bind it to. Each `row` will have one `column` showing the corresponding `db:object`'s name, using `match="@name"` (which will display that information due to `display="."`), and and when each `db:object` was published using `match="@publish"`. In this `display` attribute we use `translate()` to put spacing between the date and the time of the `published` value.
+Each `row` in our [grid](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/grid) will `match` one `db:object` in the document we bind it to. Each `row` will have one `column` showing the corresponding `db:object`'s name, using `match="@name"` (which will display that information due to `display="."`), and and when each `db:object` was published using `match="@published"`. In this `display` attribute we use `translate()` to put spacing between the date and the time of the `published` value.
 
 **Line 19 - 23**
 Any `step` with `id="start"` will always run first, as soon as the process code is loaded. This `step` will bind the content of `home://Applications` to the `myFiles` `component`.
@@ -1787,13 +1803,13 @@ You can run the code directly here, and copy the parts you need for your applica
 <view name="styleButton" title="Style Button" icon="icon://lightbulb_on">
   <style>
     #styledButton {
-      color: #0f0;
-      background-color: #4a7;
+      color: var(--xios-color-on-secondary, #fff);
+      background-color: var(--xios-color-secondary, #5fc259);
       border-radius: 0px;
     }
     #styledButton:hover {
-      color: #afa;
-      background-color: #285;
+      color: var(--xios-color-on-secondary, #fff);
+      background-color: var(--xios-color-secondary-hover, #6fd269);
       border-radius: 0px;
       text-decoration: underline;
     }
@@ -1808,7 +1824,7 @@ You can run the code directly here, and copy the parts you need for your applica
 #### Code Explanation
 
 **Line 2 - 14**
-The [style](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/look-and-feel/style) element is always put at the top of (and within) the [`view`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) element. Within `style` you use regular CSS to change the look of a component, by using `#` before the name of the component.
+The [style](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/ui-development/look-and-feel/style) element is always put at the top of (and within) the [`view`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/view) element. Within `style` you use regular CSS to change the look of a component, by using `#` before the name of the component. The colors are the theme's token variables, such as `var(--xios-color-secondary)`, so the button follows the theme and its dark variant.
 
 **Line 16 - 17**
 Here we insert two [button](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/button) components, one that is styled and one that has default styling according to the theme of the application or view.
@@ -1830,6 +1846,8 @@ Here we insert two [button](https://robinsbackend-robinsbackend-portal.cloudback
 ## Transform data using XSL
 
 This concept shows how to transform data using XSL.
+
+The render component used here is an As-is component, kept for existing apps.
 
 > **Note:** The XSL file can be put anywhere in your project's folder structure, but we recommend putting it in `layout`. For a deployed application the `href` in the [`render`](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/render) component would then point to e.g. `host://layout/myXSL.xsl`
 
@@ -1861,7 +1879,7 @@ This concept shows how to transform data using XSL.
   </resources>
 
   <view name="xslView" title="XSL Transform of Data" icon="icon://lightbulb_on" width="420" height="250">
-    <panel type="rows" width="100%" height="100%" padding="15" bgcolor="#fff">
+    <panel type="rows" width="100%" height="100%" padding="15">
       <render name="render" href="xios://apps/help/layout/menu.xsl"/>
     </panel>
   </view>
@@ -1989,6 +2007,34 @@ E.g., https://temp-171868-ban.cloudbackend.cloud/?cty=SE&qty=42
 **Line 3 - 4**
 Select each `key` in the URL query string into an `alias`.
 
+#### Page and runtime documents
+
+The page's environment is served as two XML documents. Read them with a plain reference, like any other document.
+
+- `host://.url`: the page URL, `<url href="..." domain="..." subdomain="..." hash="..."><param key="k">value</param><hashparam key="k">value</hashparam><segment>...</segment></url>`. Changing it changes the page URL. A fragment of key=value pairs, such as `#password=...`, is also read as `hashparam`; a fragment is never sent to the server. A `password` there is taken out of the address bar as the page starts and is only kept in this document. As in a query string, a + in a value is read as a space, so write it %2B.
+- `xios://Runtime`: settings from the host page, `<runtime><param key="k">value</param></runtime>`. It holds the string, number and boolean values of `boot.params`, and `boot.tenant` and `boot.tenantId`. It is built once and is read-only.
+
+**URL parameter first, then the host page, then the manifest** *(fragment, not runnable)*
+
+```xml
+<alias name="tenant" value="host://.url#/url/param[@key='tenant']"/>
+<alias name="tenant" value="xios://Runtime#/runtime/param[@key='tenant']" when="empty"/>
+<alias name="tenant" value="$package#/application/login/tenant" when="empty"/>
+```
+
+A host page passes settings in `boot.params`:
+
+**Host page** *(not runnable)*
+
+```javascript
+var boot = {
+  startup: "myapp.xml",
+  params: { username: "demo", loginLogo: "images/logo.png" }
+};
+```
+
+> **Note:** **Deprecated:** the `url-param()` function; use `host://.url` references instead. Reading a JavaScript global with `=name`, for example `=boot.tenant`, is deprecated too and reports a warning; use `xios://Runtime`. The old top-level globals `username`, `password` and `loginLogo` still show up in `xios://Runtime`, with a warning, until the host page moves them into `boot.params`.
+
 ### Used Building Blocks
 
 **Other:**
@@ -2002,6 +2048,8 @@ Select each `key` in the URL query string into an `alias`.
 ## Using temporary documents
 
 This concept shows how to use temporary in-memory XML document that is not stored in the database, but can be accessed and used like any database object.
+
+The grid used here is an As-is component, kept for existing apps; in a new app use a table.
 
 You can run the code directly here, and copy the parts you need for your application.
 
@@ -2093,6 +2141,8 @@ Here we use the [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.c
 
 This concept shows to [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) a [bush (tree)](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/bush) component to a container hierarchy. If you are going to visualize XML documents (and not the database hierarchy) we advise you look at the [Visualize XML with a tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts/visualize-xml-with-a-tree) concept. The bush component use lazy loading to only retrieve data from the database when the node in the tree is visited.
 
+The bush used here is an As-is component, kept for existing apps; in a new app use a tree.
+
 If logged in, you can run the code directly here. Feel free to copy the parts you need for your application.
 
 #### Code Snippet
@@ -2156,7 +2206,9 @@ Any `step` with `id="start"` will always run first, as soon as the process code 
 
 ## Visualize XML with a tree
 
-This concept shows to [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) a [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree) component to a object hierarchy. If you are going to visualize more of an container hierarchy we advise you look at the [Visualize the database with a tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts/visualize-the-database-with-a-tree) concept.
+This concept shows to [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/operations/bind) a [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/legacytree) component to a object hierarchy. If you are going to visualize more of an container hierarchy we advise you look at the [Visualize the database with a tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/guides/code-concepts/visualize-the-database-with-a-tree) concept.
+
+The legacytree used here is an As-is component, kept for existing apps; in a new app use a tree.
 
 You can run the code directly here, and copy the parts you need for your application.
 
@@ -2169,11 +2221,11 @@ You can run the code directly here, and copy the parts you need for your applica
   <view name="bindTree" title="Binding to Tree" icon="icon://lightbulb_on">
     <panel type="rows" width="100%" height="100%" padding="5">
       <!-- Tree component is typically used to visualize a object hierarchy, e.g. the content of a document or listing emails. -->
-      <tree name="myTree" width="100%" height="100%" theme="liquid" tree-expand="true" rename="false" bgcolor="#fff">
+      <legacytree name="myTree" width="100%" height="100%" theme="liquid" tree-expand="true" rename="false" bgcolor="#fff">
         <rule match="list" display="@name" icon="icon://list_style_numbered" open="true"/>
         <rule match="item" display="@name" icon="icon://pencil"/>
         <rule match="item/text" display="."/>
-      </tree>
+      </legacytree>
     </panel>
   </view>
 
@@ -2215,7 +2267,7 @@ Here we use the [bind](https://robinsbackend-robinsbackend-portal.cloudbackend.c
 
 **UI Components:**
 
-- [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/tree)
+- [tree](https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/xios3/docs/reference/components/legacytree)
 
 **Process Operations:**
 

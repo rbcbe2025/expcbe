@@ -27,9 +27,9 @@
       <panel name="nav" type="rows" class="xios-card" width="200" height="100%" padding="12" gap="8">
         <label text="{{APP_TITLE}}" class="xios-type-label"/>
         <iconlist name="navList" layout="vertical" iconsize="20" itemheight="40" rename="false" deselect="false" scroll="false" width="100%" height="fill">
-          <item name="items" text="{{ITEMS_TITLE}}" icon="icon://clipboard-check?look=lucide&amp;color={{ICON_COLOR}}" selected="true"/>
-          <item name="people" text="People" icon="icon://users?look=lucide&amp;color={{ICON_COLOR}}"/>
-          <item name="settings" text="Settings" icon="icon://settings?look=lucide&amp;color={{ICON_COLOR}}"/>
+          <item name="navItems" text="{{ITEMS_TITLE}}" icon="icon://clipboard-check?look=lucide&amp;color={{ICON_COLOR}}" selected="true"/>
+          <item name="navPeople" text="People" icon="icon://users?look=lucide&amp;color={{ICON_COLOR}}"/>
+          <item name="navSettings" text="Settings" icon="icon://settings?look=lucide&amp;color={{ICON_COLOR}}"/>
         </iconlist>
       </panel>
 
