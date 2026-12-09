@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="boardProcess">
+  <trigger view="App" component="menu" event="Select" step="open"/>
+  <trigger view="App" component="redo" event="Select" step="open"/>
+  <trigger view="App" component="rdeo" event="Select" step="open"/>
+  <trigger view="Notes" event="Loaded" step="open"/>
+  <step id="open">
+    <alias name="shown" value="{#App#redo} {#App#sort}" model="value"/>
+  </step>
+</process>

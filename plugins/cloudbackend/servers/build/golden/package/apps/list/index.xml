@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An application in a sub-folder of the package, with a manifest of its own (README.md beside package/). -->
+<application xmlns:xlink="http://www.w3.org/1999/xlink" name="list" instances="1">
+  <about version="1.0"><description>List</description></about>
+  <view name="App" screen="phone" xlink:actuate="onRequest" xlink:href="views/app-phone.xml"/>
+  <view name="App" screen="(min-width: 601px)" xlink:actuate="onRequest" xlink:href="views/app.xml"/>
+  <process xlink:actuate="onRequest" xlink:href="processes/app.xml"/>
+</application>

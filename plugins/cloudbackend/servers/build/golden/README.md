@@ -26,6 +26,13 @@ The package sets off every rule except G00, G15 (a font file over 200 KB) and G1
 limits): those two would make the fixture larger than the rules it tests, and each engine's own
 suite covers them. Every file is text and ASCII except the one character G09 is there for.
 
+`package/apps/board/` and `package/apps/list/` are two applications in sub-folders, each with a
+manifest of its own that declares the view `App` twice, a phone twin and a desktop twin; `list` also
+has a pair of twins named `Help` that no manifest declares. They hold G19 to one reading: a process
+is read against the views of the application whose folder holds it, both twins of a view count, and
+a name that only the other application or the outer one has is a finding (four of them: a wrong
+spelling, the outer application's view, and one component of each other's).
+
 When the grammar or the engine changes on purpose:
 
 ```sh

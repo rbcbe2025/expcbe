@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<view name="Help" mode="main" title="Help">
+  <panel name="root" type="rows">
+    <button name="narrow" text="narrow"/>
+  </panel>
+</view>

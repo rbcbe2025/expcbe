@@ -198,6 +198,30 @@
         },
         {
           "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 5,
+          "message": "apps/board/processes/app.xml line 5: trigger names component 'rdeo', which view 'App' does not have"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 6,
+          "message": "apps/board/processes/app.xml line 6: trigger names view 'Notes', which no view declares"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 8,
+          "message": "apps/board/processes/app.xml line 8: #App#sort: component 'sort' is not in view 'App'"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/list/processes/app.xml",
+          "line": 4,
+          "message": "apps/list/processes/app.xml line 4: trigger names component 'menu', which view 'App' does not have"
+        },
+        {
+          "rule": "G19",
           "file": "processes/notes.xml",
           "line": 5,
           "message": "processes/notes.xml line 5: trigger names component 'svae', which view 'Notes' does not have"
@@ -388,6 +412,30 @@
         },
         {
           "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 5,
+          "message": "apps/board/processes/app.xml line 5: trigger names component 'rdeo', which view 'App' does not have"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 6,
+          "message": "apps/board/processes/app.xml line 6: trigger names view 'Notes', which no view declares"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 8,
+          "message": "apps/board/processes/app.xml line 8: #App#sort: component 'sort' is not in view 'App'"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/list/processes/app.xml",
+          "line": 4,
+          "message": "apps/list/processes/app.xml line 4: trigger names component 'menu', which view 'App' does not have"
+        },
+        {
+          "rule": "G19",
           "file": "processes/notes.xml",
           "line": 5,
           "message": "processes/notes.xml line 5: trigger names component 'svae', which view 'Notes' does not have"
@@ -471,6 +519,30 @@
           "file": "views/view.xml",
           "line": 13,
           "message": "views/view.xml line 13: <option> is not a XIOS/3 component"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 5,
+          "message": "apps/board/processes/app.xml line 5: trigger names component 'rdeo', which view 'App' does not have"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 6,
+          "message": "apps/board/processes/app.xml line 6: trigger names view 'Notes', which no view declares"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/board/processes/app.xml",
+          "line": 8,
+          "message": "apps/board/processes/app.xml line 8: #App#sort: component 'sort' is not in view 'App'"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/list/processes/app.xml",
+          "line": 4,
+          "message": "apps/list/processes/app.xml line 4: trigger names component 'menu', which view 'App' does not have"
         },
         {
           "rule": "G19",

@@ -310,6 +310,7 @@ export class Package {
     this.manifestViews = []; this.manifestProcesses = [];
     this.viewFiles = {}; this.processFiles = {};
     this.viewNames = new Set(); this.viewComponents = new Map();
+    this.scopes = [];
     this.tenantTarget = false;
     this.index();
   }
@@ -319,6 +320,14 @@ export class Package {
       if (tag === 'view' && path !== MANIFEST) this.viewFiles[path] = xf;
       else if (tag === 'process' && path !== MANIFEST) this.processFiles[path] = xf;
     }
+    // The applications in the package: the root manifest's (its view names are this.viewNames), and one for every
+    // index.xml in a sub-folder whose root element is <application> (a desktop that carries its apps as sub-folders).
+    // Each has its own views, and a process is read against the views of the application whose folder holds it (G19).
+    this.scopes = [{ base: '', manifest: this.manifest, viewNames: this.viewNames, viewComponents: this.viewComponents }];
+    for (const [path, xf] of Object.entries(this.xml)) {
+      if (path !== MANIFEST && posix.basename(path) === MANIFEST && localName(xf.root.tag) === 'application') this.scopes.push({ base: posix.dirname(path), manifest: xf, viewNames: new Set(), viewComponents: new Map() });
+    }
+    for (const scope of this.scopes) this.indexViews(scope);
     if (!this.manifest) return;
     const root = this.manifest.root;
     for (const child of root.children) {
@@ -329,19 +338,35 @@ export class Package {
     const settingsPath = findtext(root, 'settings/path') || '';
     const share = (findtext(root, 'share') || '').trim().toLowerCase();
     this.tenantTarget = settingsPath.trim().startsWith('tenant://') || share === 'true';
-    const namesOf = (name) => { if (!this.viewComponents.has(name)) this.viewComponents.set(name, new Set()); return this.viewComponents.get(name); };
-    for (const view of this.manifestViews) {
+  }
+  /** The application a file belongs to: the deepest sub-folder application whose folder holds it, else the root's. */
+  scopeOf(path) {
+    let best = this.scopes[0];
+    for (const scope of this.scopes) if (scope.base && path.startsWith(scope.base + '/') && scope.base.length > best.base.length) best = scope;
+    return best;
+  }
+  /** One application's view names and the component names under each: every file and inline view its manifest
+   *  declares under a name is that view (a phone and a desktop twin are one view), and a view file in its folder
+   *  that no declaration names is a view too. */
+  indexViews(scope) {
+    if (!scope.manifest) return;
+    const namesOf = (name) => { if (!scope.viewComponents.has(name)) scope.viewComponents.set(name, new Set()); return scope.viewComponents.get(name); };
+    for (const view of children(scope.manifest.root, 'view')) {
       const name = view.attrib.name || '';
-      if (name) this.viewNames.add(name);
+      if (name) scope.viewNames.add(name);
       const names = namesOf(name);
-      const target = this.resolve(MANIFEST, view.attrib[XLINK_HREF] || '');
+      const target = this.resolve(scope.manifest.path, view.attrib[XLINK_HREF] || '');
       if (target && this.xml[target]) for (const c of componentNames(this.xml[target].root)) names.add(c);
       if (view.children.length) for (const c of componentNames(view)) names.add(c);
     }
-    // a view file nobody declared still names a view
-    for (const xf of Object.values(this.viewFiles)) {
+    // a view file nobody declared still names a view, and the files that share such a name are one view; a file that
+    // repeats a declared name adds nothing, the manifest says which files are that view
+    const declared = new Set(scope.viewNames);
+    for (const [path, xf] of Object.entries(this.viewFiles)) {
       const name = xf.root.attrib.name || '';
-      if (name && !this.viewNames.has(name)) { this.viewNames.add(name); for (const c of componentNames(xf.root)) namesOf(name).add(c); }
+      if (!name || declared.has(name) || this.scopeOf(path) !== scope) continue;
+      scope.viewNames.add(name);
+      for (const c of componentNames(xf.root)) namesOf(name).add(c);
     }
   }
   /** The package path an href in fromPath points at; '' for an external or dynamic reference; null when it escapes. */
@@ -651,38 +676,42 @@ const RULES = {
     }
   },
   G19(pkg, report) {
-    if (!pkg.viewNames.size) return;
-    const has = (view, comp) => (pkg.viewComponents.get(view) || new Set()).has(comp);
-    for (const [xf, root] of pkg.processDocs()) for (const elem of iter(root)) {
-      const tag = localName(elem.tag);
-      if (tag === 'trigger' && 'view' in elem.attrib) {
-        const view = elem.attrib.view, comp = elem.attrib.component || '';
-        if (!view.includes('{') && !comp.includes('{')) {
-          if (!pkg.viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `trigger names view ${repr(view)}, which no view declares` });
-          else if (comp && !has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `trigger names component ${repr(comp)}, which view ${repr(view)} does not have` });
-        }
-      }
-      if (tag === 'component' && 'view' in elem.attrib && 'name' in elem.attrib) {
-        const view = elem.attrib.view, comp = elem.attrib.name;
-        if (!view.includes('{') && !comp.includes('{')) {
-          if (!pkg.viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `<component view=${repr(view)}> names a view no view declares` });
-          else if (!has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `component ${repr(comp)} is not in view ${repr(view)}` });
-        }
-      }
-      if (tag === 'operation' && elem.attrib.name === 'action' && (elem.attrib.value || '').startsWith('#')) {
-        const view = elem.attrib.value.slice(1).split('#')[0];
-        if (!view.includes('{') && pkg.viewNames.has(view)) {
-          for (const child of elem.children) if (localName(child.tag) === 'component') {
-            const comp = child.attrib.name || '';
-            if (comp && !comp.includes('{') && !has(view, comp)) report.add('G19', { file: xf.path, line: child.line, detail: `component ${repr(comp)} is not in view ${repr(view)}` });
+    for (const [xf, root] of pkg.processDocs()) {
+      // a process is read against the views of its own application: the root's, or a sub-folder's with its own manifest
+      const { viewNames, viewComponents } = pkg.scopeOf(xf.path);
+      if (!viewNames.size) continue;
+      const has = (view, comp) => (viewComponents.get(view) || new Set()).has(comp);
+      for (const elem of iter(root)) {
+        const tag = localName(elem.tag);
+        if (tag === 'trigger' && 'view' in elem.attrib) {
+          const view = elem.attrib.view, comp = elem.attrib.component || '';
+          if (!view.includes('{') && !comp.includes('{')) {
+            if (!viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `trigger names view ${repr(view)}, which no view declares` });
+            else if (comp && !has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `trigger names component ${repr(comp)}, which view ${repr(view)} does not have` });
           }
-        } else if (!view.includes('{') && view) report.add('G19', { file: xf.path, line: elem.line, detail: `action on view ${repr(view)}, which no view declares` });
-      }
-      const sources = [...Object.values(elem.attrib), ...(elem.text ? [elem.text] : [])];
-      for (const source of sources) for (const m of source.matchAll(VIEW_COMPONENT_REF)) {
-        const [, view, comp] = m;
-        if (!pkg.viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `#${view}#${comp} names view ${repr(view)}, which no view declares` });
-        else if (!has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `#${view}#${comp}: component ${repr(comp)} is not in view ${repr(view)}` });
+        }
+        if (tag === 'component' && 'view' in elem.attrib && 'name' in elem.attrib) {
+          const view = elem.attrib.view, comp = elem.attrib.name;
+          if (!view.includes('{') && !comp.includes('{')) {
+            if (!viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `<component view=${repr(view)}> names a view no view declares` });
+            else if (!has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `component ${repr(comp)} is not in view ${repr(view)}` });
+          }
+        }
+        if (tag === 'operation' && elem.attrib.name === 'action' && (elem.attrib.value || '').startsWith('#')) {
+          const view = elem.attrib.value.slice(1).split('#')[0];
+          if (!view.includes('{') && viewNames.has(view)) {
+            for (const child of elem.children) if (localName(child.tag) === 'component') {
+              const comp = child.attrib.name || '';
+              if (comp && !comp.includes('{') && !has(view, comp)) report.add('G19', { file: xf.path, line: child.line, detail: `component ${repr(comp)} is not in view ${repr(view)}` });
+            }
+          } else if (!view.includes('{') && view) report.add('G19', { file: xf.path, line: elem.line, detail: `action on view ${repr(view)}, which no view declares` });
+        }
+        const sources = [...Object.values(elem.attrib), ...(elem.text ? [elem.text] : [])];
+        for (const source of sources) for (const m of source.matchAll(VIEW_COMPONENT_REF)) {
+          const [, view, comp] = m;
+          if (!viewNames.has(view)) report.add('G19', { file: xf.path, line: elem.line, detail: `#${view}#${comp} names view ${repr(view)}, which no view declares` });
+          else if (!has(view, comp)) report.add('G19', { file: xf.path, line: elem.line, detail: `#${view}#${comp}: component ${repr(comp)} is not in view ${repr(view)}` });
+        }
       }
     }
   },

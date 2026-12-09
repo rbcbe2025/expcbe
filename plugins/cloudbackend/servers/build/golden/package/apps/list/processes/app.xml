@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="listProcess">
+  <trigger view="App" component="sort" event="Select" step="open"/>
+  <trigger view="App" component="menu" event="Select" step="open"/>
+  <step id="open">
+    <alias name="help" value="{#Help#wide}" model="value"/>
+    <operation name="bind" value="home://List/Items">
+      <component view="App" name="sort" select="/db:result"/>
+    </operation>
+  </step>
+</process>

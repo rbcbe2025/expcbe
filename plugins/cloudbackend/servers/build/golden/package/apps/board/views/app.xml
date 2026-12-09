@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<view name="App" mode="main" title="Board">
+  <panel name="root" type="rows">
+    <button name="menu" text="menu"/>
+    <button name="redo" text="redo"/>
+  </panel>
+</view>

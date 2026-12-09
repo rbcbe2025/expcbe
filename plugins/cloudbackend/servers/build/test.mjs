@@ -350,6 +350,80 @@ test('G19: triggers and references resolve', () => {
   assert.deepEqual(lint(withProcess(PROCESS.replace("{format-date('now', 'yyyy-MM-dd')}", '{#Notes#m{$n}} {#Notes#mx{$n}}')), 'build', ['G19']).errors, []);
 });
 
+// An application in a sub-folder of another package (a desktop that carries its apps): an index.xml below the root
+// whose root element is <application>. Its manifest declares the view App twice, a phone twin and a desktop twin, and
+// its process names one component in each of the four forms G19 reads.
+const NESTED_MANIFEST = `<?xml version="1.0" encoding="UTF-8"?>
+<application xmlns:xlink="http://www.w3.org/1999/xlink" name="nested" instances="1">
+  <about version="1.0"><description>Nested</description></about>
+  <view name="App" screen="phone" xlink:actuate="onRequest" xlink:href="views/app-phone.xml"/>
+  <view name="App" screen="(min-width: 601px)" xlink:actuate="onRequest" xlink:href="views/app.xml"/>
+  <process xlink:actuate="onRequest" xlink:href="processes/app.xml"/>
+</application>
+`;
+const twin = (name, components) => `<view name="${name}">\n  <panel name="root" type="rows">\n${components.map((c) => `    <button name="${c}" text="${c}"/>`).join('\n')}\n  </panel>\n</view>\n`;
+const usesComponent = (view, component) => `<process name="app">
+  <trigger view="${view}" component="${component}" event="Select" step="go"/>
+  <step id="go">
+    <alias name="v" value="{#${view}#${component}}" model="value"/>
+    <operation name="bind" value="home://Nested/Items">
+      <component view="${view}" name="${component}" select="/db:result"/>
+    </operation>
+    <operation name="action" value="#${view}">
+      <component name="${component}" action="focus"/>
+    </operation>
+  </step>
+</process>
+`;
+/** The app apps/<id>/: the components of its phone twin, of its desktop twin, and the one its process names. */
+const nested = (id, phone, desktop, used) => [
+  f(`apps/${id}/index.xml`, NESTED_MANIFEST),
+  f(`apps/${id}/views/app-phone.xml`, twin('App', phone)),
+  f(`apps/${id}/views/app.xml`, twin('App', desktop)),
+  f(`apps/${id}/processes/app.xml`, usesComponent('App', used)),
+];
+const g19 = (files) => lint(files, 'build', ['G19']).errors;
+
+test('G19: an application in a sub-folder is read against its own manifest, both twins of a view', () => {
+  // the phone twin comes first in the folder and lacks redo: the manifest's two declarations are one view
+  assert.deepEqual(g19([...good(), ...nested('board', ['menu'], ['menu', 'redo'], 'redo')]), []);
+  assert.deepEqual(g19([...good(), ...nested('board', ['menu', 'more'], ['menu'], 'more')]), []);
+  const typo = g19([...good(), ...nested('board', ['menu'], ['menu', 'redo'], 'rdeo')]);
+  assert.deepEqual(typo.map((e) => [e.file, e.line]), [['apps/board/processes/app.xml', 2], ['apps/board/processes/app.xml', 4], ['apps/board/processes/app.xml', 6], ['apps/board/processes/app.xml', 9]]);
+  for (const e of typo) assert.match(e.message, /'rdeo'/);
+});
+
+test('G19: two applications in sub-folders with the same view name are each read against their own views', () => {
+  const board = nested('board', ['menu'], ['menu', 'redo'], 'redo');
+  assert.deepEqual(g19([...good(), ...board, ...nested('list', ['rows'], ['rows', 'sort'], 'sort')]), []);
+  // menu is board's: in list it is a wrong name, whichever app comes first in the folder
+  for (const files of [[...good(), ...board, ...nested('list', ['rows'], ['rows', 'sort'], 'menu')], [...good(), ...nested('aaa', ['rows'], ['rows', 'sort'], 'menu'), ...board]]) {
+    const errors = g19(files), wrong = files.find((x) => x.content.includes('component="menu"')).path;
+    assert.equal(errors.length, 4, JSON.stringify(errors));
+    for (const e of errors) { assert.equal(e.file, wrong); assert.match(e.message, /'menu'/); }
+  }
+});
+
+test('G19: the views of an application in a sub-folder are not the outer application\'s', () => {
+  const outer = withProcess(PROCESS.replace('<trigger view="Notes" event="Loaded"', '<trigger view="App" event="Loaded"'));
+  const errors = g19([...outer, ...nested('board', ['menu'], ['menu'], 'menu')]);
+  assert.deepEqual(errors.map((e) => [e.file, e.message.includes('no view declares')]), [['processes/notes.xml', true]]);
+  // and the outer application's views are not the nested one's
+  const inner = nested('board', ['menu'], ['menu'], 'menu').map((x) => (x.path.endsWith('processes/app.xml') ? f(x.path, usesComponent('Notes', 'save')) : x));
+  assert.equal(g19([...good(), ...inner]).length, 4);
+  // a view the outer manifest declares by a path into the sub-folder is the outer application's too
+  const declared = MANIFEST.replace('<process xlink:actuate', '<view name="App" xlink:actuate="onRequest" xlink:href="apps/board/views/app.xml"/>\n  <process xlink:actuate');
+  assert.deepEqual(g19([f('index.xml', declared), ...outer.slice(1), ...nested('board', ['menu'], ['menu'], 'menu')]), []);
+});
+
+test('G19: view files no manifest declares that share a name are one view', () => {
+  const files = [...withProcess(PROCESS.replace("{format-date('now', 'yyyy-MM-dd')}", '{#Extra#wide}')), f('views/extra-phone.xml', twin('Extra', ['narrow'])), f('views/extra.xml', twin('Extra', ['narrow', 'wide']))];
+  assert.deepEqual(g19(files), []);
+  // a file that repeats a declared view's name adds nothing to it: the manifest says which files are that view
+  const stale = [...withProcess(PROCESS.replace("{format-date('now', 'yyyy-MM-dd')}", '{#Notes#legacy}')), f('views/old.xml', twin('Notes', ['legacy']))];
+  assert.match(g19(stale)[0].message, /'legacy' is not in view 'Notes'/);
+});
+
 test('G20: the login order and actuate', () => {
   const login = MANIFEST.replace('<settings/>', '<settings/>\n  <login><title>Notes</title></login>');
   assert.ok(lint(withManifest(login), 'build', ['G20']).errors.some((e) => e.message.includes('no <process')));
