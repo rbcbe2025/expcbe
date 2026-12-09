@@ -33,6 +33,15 @@ is read against the views of the application whose folder holds it, both twins o
 a name that only the other application or the outer one has is a finding (four of them: a wrong
 spelling, the outer application's view, and one component of each other's).
 
+`package/apps/forms/` is a third, and its manifest is the trap. It holds the rules that read a
+manifest's own declarations to one reading: they read every application's manifest, not only the
+root's, and name that file. Its findings are G01 (`<about>` without a version, a version on
+`<process>`), G02 (`App` declared twice with no `screen=`), G08 (a custom tag that shadows a native
+one, and one that is no XML name) and G20 (`<login>` without the login process, `onLoad` on its own
+view and process). It also carries a view and a process inline, which are read as a view file and a
+process file are: G03 in the view, G04 and G19 in the process. G10 and G18 still read the root
+manifest only.
+
 When the grammar or the engine changes on purpose:
 
 ```sh

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<process name="formsProcess">
+  <trigger view="App" component="send" event="Select" step="send"/>
+  <step id="send">
+    <alias name="sent" value="yes" model="value"/>
+  </step>
+</process>

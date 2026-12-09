@@ -320,21 +320,18 @@ export class Package {
       if (tag === 'view' && path !== MANIFEST) this.viewFiles[path] = xf;
       else if (tag === 'process' && path !== MANIFEST) this.processFiles[path] = xf;
     }
-    // The applications in the package: the root manifest's (its view names are this.viewNames), and one for every
-    // index.xml in a sub-folder whose root element is <application> (a desktop that carries its apps as sub-folders).
-    // Each has its own views, and a process is read against the views of the application whose folder holds it (G19).
-    this.scopes = [{ base: '', manifest: this.manifest, viewNames: this.viewNames, viewComponents: this.viewComponents }];
+    // The applications in the package: the root manifest's (its declarations and view names are this.manifestViews,
+    // this.manifestProcesses, this.viewNames), and one for every index.xml in a sub-folder whose root element is
+    // <application> (a desktop that carries its apps as sub-folders). Each has its own views: a process is read
+    // against the views of the application whose folder holds it (G19), and the rules that read a manifest's own
+    // declarations read each application's (G01, G02, G08, G20).
+    this.scopes = [{ base: '', manifest: this.manifest, manifestViews: this.manifestViews, manifestProcesses: this.manifestProcesses, viewNames: this.viewNames, viewComponents: this.viewComponents }];
     for (const [path, xf] of Object.entries(this.xml)) {
-      if (path !== MANIFEST && posix.basename(path) === MANIFEST && localName(xf.root.tag) === 'application') this.scopes.push({ base: posix.dirname(path), manifest: xf, viewNames: new Set(), viewComponents: new Map() });
+      if (path !== MANIFEST && posix.basename(path) === MANIFEST && localName(xf.root.tag) === 'application') this.scopes.push({ base: posix.dirname(path), manifest: xf, manifestViews: [], manifestProcesses: [], viewNames: new Set(), viewComponents: new Map() });
     }
     for (const scope of this.scopes) this.indexViews(scope);
     if (!this.manifest) return;
     const root = this.manifest.root;
-    for (const child of root.children) {
-      const tag = localName(child.tag);
-      if (tag === 'view') this.manifestViews.push(child);
-      else if (tag === 'process') this.manifestProcesses.push(child);
-    }
     const settingsPath = findtext(root, 'settings/path') || '';
     const share = (findtext(root, 'share') || '').trim().toLowerCase();
     this.tenantTarget = settingsPath.trim().startsWith('tenant://') || share === 'true';
@@ -345,13 +342,20 @@ export class Package {
     for (const scope of this.scopes) if (scope.base && path.startsWith(scope.base + '/') && scope.base.length > best.base.length) best = scope;
     return best;
   }
-  /** One application's view names and the component names under each: every file and inline view its manifest
-   *  declares under a name is that view (a phone and a desktop twin are one view), and a view file in its folder
-   *  that no declaration names is a view too. */
+  /** The applications that have a manifest: the root's when index.xml is one, and every one in a sub-folder. */
+  applications() { return this.scopes.filter((scope) => scope.manifest); }
+  /** One application's declarations, its view names and the component names under each: every file and inline view
+   *  its manifest declares under a name is that view (a phone and a desktop twin are one view), and a view file in
+   *  its folder that no declaration names is a view too. */
   indexViews(scope) {
     if (!scope.manifest) return;
+    for (const child of scope.manifest.root.children) {
+      const tag = localName(child.tag);
+      if (tag === 'view') scope.manifestViews.push(child);
+      else if (tag === 'process') scope.manifestProcesses.push(child);
+    }
     const namesOf = (name) => { if (!scope.viewComponents.has(name)) scope.viewComponents.set(name, new Set()); return scope.viewComponents.get(name); };
-    for (const view of children(scope.manifest.root, 'view')) {
+    for (const view of scope.manifestViews) {
       const name = view.attrib.name || '';
       if (name) scope.viewNames.add(name);
       const names = namesOf(name);
@@ -384,15 +388,16 @@ export class Package {
     if (joined.startsWith('../') || joined === '..' || joined.startsWith('/')) return null;
     return joined;
   }
-  /** Every process: the root of each process file, and each inline process in the manifest. */
+  /** Every process: the root of each process file, and each inline process in a manifest (the root's, then every
+   *  sub-folder application's). */
   processDocs() {
     const docs = Object.values(this.processFiles).map((xf) => [xf, xf.root]);
-    if (this.manifest) for (const p of this.manifestProcesses) if (p.children.length) docs.push([this.manifest, p]);
+    for (const app of this.applications()) for (const p of app.manifestProcesses) if (p.children.length) docs.push([app.manifest, p]);
     return docs;
   }
   viewDocs() {
     const docs = Object.values(this.viewFiles).map((xf) => [xf, xf.root]);
-    if (this.manifest) for (const v of this.manifestViews) if (v.children.length) docs.push([this.manifest, v]);
+    for (const app of this.applications()) for (const v of app.manifestViews) if (v.children.length) docs.push([app.manifest, v]);
     return docs;
   }
   extension(path) { const base = posix.basename(path); return base.includes('.') ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : ''; }
@@ -473,24 +478,29 @@ const RULES = {
     if (!xf || localName(xf.root.tag) !== 'application') {
       report.add('G01', { file: MANIFEST, line: 1, detail: `the root element is <${xf ? localName(xf.root.tag) : '?'}>, not <application>` }); return;
     }
-    const about = find(xf.root, 'about');
-    if (!about) report.add('G01', { file: MANIFEST, line: 1, detail: 'the manifest has no <about> element' });
-    else if (!about.attrib.version) report.add('G01', { file: MANIFEST, line: about.line, detail: '<about> has no version attribute' });
-    for (const proc of pkg.manifestProcesses) if ('version' in proc.attrib) report.add('G01', { file: MANIFEST, line: proc.line, detail: '<process> carries a version attribute' });
+    // the root manifest, and the manifest of every application in a sub-folder
+    for (const app of pkg.applications()) {
+      const file = app.manifest.path, about = find(app.manifest.root, 'about');
+      if (!about) report.add('G01', { file, line: 1, detail: 'the manifest has no <about> element' });
+      else if (!about.attrib.version) report.add('G01', { file, line: about.line, detail: '<about> has no version attribute' });
+      for (const proc of app.manifestProcesses) if ('version' in proc.attrib) report.add('G01', { file, line: proc.line, detail: '<process> carries a version attribute' });
+    }
     for (const [path, pxf] of Object.entries(pkg.processFiles)) if ('version' in pxf.root.attrib) report.add('G01', { file: path, line: pxf.root.line, detail: '<process> carries a version attribute' });
   },
   G02(pkg, report) {
     for (const path of pkg.order) if (posix.basename(path).toLowerCase() === 'view.xml') report.add('G02', { file: path, line: 1, detail: 'a view file named view.xml' });
-    const seen = new Map();
-    for (const view of pkg.manifestViews) {
-      const name = view.attrib.name || '';
-      if (name) { if (!seen.has(name)) seen.set(name, []); seen.get(name).push([view.line, view.attrib.screen || '']); }
-    }
-    for (const [name, decls] of seen) {
-      if (decls.length < 2) continue;
-      const screens = decls.map((d) => d[1]);
-      if (screens.includes('') || new Set(screens).size !== screens.length) {
-        report.add('G02', { file: MANIFEST, line: decls[1][0], detail: `view name ${repr(name)} is declared ${decls.length} times without a distinct screen= on each` });
+    for (const app of pkg.applications()) {
+      const seen = new Map();
+      for (const view of app.manifestViews) {
+        const name = view.attrib.name || '';
+        if (name) { if (!seen.has(name)) seen.set(name, []); seen.get(name).push([view.line, view.attrib.screen || '']); }
+      }
+      for (const [name, decls] of seen) {
+        if (decls.length < 2) continue;
+        const screens = decls.map((d) => d[1]);
+        if (screens.includes('') || new Set(screens).size !== screens.length) {
+          report.add('G02', { file: app.manifest.path, line: decls[1][0], detail: `view name ${repr(name)} is declared ${decls.length} times without a distinct screen= on each` });
+        }
       }
     }
   },
@@ -553,13 +563,14 @@ const RULES = {
     }
   },
   G08(pkg, report) {
-    if (!pkg.manifest) return;
-    const components = find(pkg.manifest.root, 'components');
-    for (const comp of components ? children(components, 'component') : []) {
-      const tag = (comp.attrib.tag || comp.attrib.name || '').trim();
-      if (tag === '') continue;
-      if (!NCNAME.test(tag)) report.add('G08', { file: MANIFEST, line: comp.line, detail: `component tag ${repr(tag)} is not an XML name` });
-      else if (NATIVE_COMPONENT_NAMES.has(tag)) report.add('G08', { file: MANIFEST, line: comp.line, severity: 'warning', detail: `component tag ${repr(tag)} shadows a native component of the same name` });
+    for (const app of pkg.applications()) {
+      const file = app.manifest.path, components = find(app.manifest.root, 'components');
+      for (const comp of components ? children(components, 'component') : []) {
+        const tag = (comp.attrib.tag || comp.attrib.name || '').trim();
+        if (tag === '') continue;
+        if (!NCNAME.test(tag)) report.add('G08', { file, line: comp.line, detail: `component tag ${repr(tag)} is not an XML name` });
+        else if (NATIVE_COMPONENT_NAMES.has(tag)) report.add('G08', { file, line: comp.line, severity: 'warning', detail: `component tag ${repr(tag)} shadows a native component of the same name` });
+      }
     }
   },
   G09(pkg, report) {
@@ -716,19 +727,20 @@ const RULES = {
     }
   },
   G20(pkg, report) {
-    if (!pkg.manifest) return;
-    const login = find(pkg.manifest.root, 'login');
-    if (!login) return;
-    const loginProcs = pkg.manifestProcesses.filter((p) => (p.attrib[XLINK_HREF] || '').trim() === LOGIN_PROCESS_HREF);
-    const others = pkg.manifestProcesses.filter((p) => !loginProcs.includes(p));
-    if (!loginProcs.length) report.add('G20', { file: MANIFEST, line: login.line, detail: '<login> is declared but no <process xlink:href="xios://apps/login.xml"/> loads the login application' });
-    else {
-      const first = loginProcs[0];
-      if ((first.attrib[XLINK_ACTUATE] || '') !== 'onLoad') report.add('G20', { file: MANIFEST, line: first.line, detail: 'the login process must have xlink:actuate="onLoad"' });
-      if (others.length && others[0].line < first.line) report.add('G20', { file: MANIFEST, line: others[0].line, detail: 'the main process precedes the login process' });
+    for (const app of pkg.applications()) {
+      const file = app.manifest.path, login = find(app.manifest.root, 'login');
+      if (!login) continue;
+      const loginProcs = app.manifestProcesses.filter((p) => (p.attrib[XLINK_HREF] || '').trim() === LOGIN_PROCESS_HREF);
+      const others = app.manifestProcesses.filter((p) => !loginProcs.includes(p));
+      if (!loginProcs.length) report.add('G20', { file, line: login.line, detail: '<login> is declared but no <process xlink:href="xios://apps/login.xml"/> loads the login application' });
+      else {
+        const first = loginProcs[0];
+        if ((first.attrib[XLINK_ACTUATE] || '') !== 'onLoad') report.add('G20', { file, line: first.line, detail: 'the login process must have xlink:actuate="onLoad"' });
+        if (others.length && others[0].line < first.line) report.add('G20', { file, line: others[0].line, detail: 'the main process precedes the login process' });
+      }
+      for (const proc of others) if ((proc.attrib[XLINK_ACTUATE] || '') !== 'onRequest') report.add('G20', { file, line: proc.line, detail: 'the app\'s own <process> must have xlink:actuate="onRequest"' });
+      for (const view of app.manifestViews) if ((view.attrib[XLINK_ACTUATE] || '') !== 'onRequest') report.add('G20', { file, line: view.line, detail: 'the app\'s own <view> must have xlink:actuate="onRequest"' });
     }
-    for (const proc of others) if ((proc.attrib[XLINK_ACTUATE] || '') !== 'onRequest') report.add('G20', { file: MANIFEST, line: proc.line, detail: 'the app\'s own <process> must have xlink:actuate="onRequest"' });
-    for (const view of pkg.manifestViews) if ((view.attrib[XLINK_ACTUATE] || '') !== 'onRequest') report.add('G20', { file: MANIFEST, line: view.line, detail: 'the app\'s own <view> must have xlink:actuate="onRequest"' });
   },
 };
 

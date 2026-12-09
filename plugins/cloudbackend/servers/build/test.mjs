@@ -435,6 +435,67 @@ test('G20: the login order and actuate', () => {
   assert.ok(lint(withManifest(wrongOrder), 'build', ['G20']).errors.some((e) => e.message.includes('precedes')));
 });
 
+// The manifest of an application in a sub-folder with a trap for each manifest rule: <about> without a version and
+// version on <process> (G01), App declared twice without screen= (G02), a custom tag that shadows a native one and one
+// that is no XML name (G08), <login> without the login process and onLoad on its own view and process (G20).
+const NESTED_TRAPS = `<?xml version="1.0" encoding="UTF-8"?>
+<application xmlns:xlink="http://www.w3.org/1999/xlink" name="nested" instances="1">
+  <about><description>Nested</description></about>
+  <login><title>Nested</title></login>
+  <components>
+    <component name="Meter" tag="status" class="CA_Meter"/>
+    <component name="Tag" tag="9tag" class="CA_Tag"/>
+  </components>
+  <view name="App" xlink:actuate="onLoad" xlink:href="views/app-phone.xml"/>
+  <view name="App" xlink:actuate="onRequest" xlink:href="views/app.xml"/>
+  <process version="1" xlink:actuate="onLoad" xlink:href="processes/app.xml"/>
+</application>
+`;
+
+test('G01, G02, G08, G20: the manifest of an application in a sub-folder is read as the root manifest is', () => {
+  const app = nested('board', ['menu'], ['menu'], 'menu'), at = 'apps/board/index.xml';
+  const trapped = [...good(), f(at, NESTED_TRAPS), ...app.slice(1)];
+  const found = (files, rule) => { const r = lint(files, 'build', [rule]); return [...r.errors.map((e) => ['error', e.file, e.line]), ...r.warnings.map((e) => ['warning', e.file, e.line])]; };
+  assert.deepEqual(found(trapped, 'G01'), [['error', at, 3], ['error', at, 11]]);
+  assert.deepEqual(lint(trapped, 'build', ['G01']).errors.map((e) => /<about> has no version|<process> carries a version/.test(e.message)), [true, true]);
+  assert.deepEqual(found(trapped, 'G02'), [['error', at, 10]]);
+  assert.match(lint(trapped, 'build', ['G02']).errors[0].message, /'App' is declared 2 times/);
+  assert.deepEqual(found(trapped, 'G08'), [['error', at, 7], ['warning', at, 6]]);
+  assert.deepEqual(found(trapped, 'G20'), [['error', at, 4], ['error', at, 9], ['error', at, 11]]);
+  assert.match(lint(trapped, 'build', ['G20']).errors[0].message, /^apps\/board\/index\.xml line 4: <login> is declared but no <process/);
+  // an application in a sub-folder that is in order adds nothing, and the root manifest's findings keep their file
+  for (const rule of ['G01', 'G02', 'G08', 'G20']) assert.deepEqual(found([...good(), ...app], rule), [], rule);
+  const rootToo = [f('index.xml', MANIFEST.replace('<about version="1.0">', '<about>')), ...trapped.slice(1)];
+  assert.deepEqual(found(rootToo, 'G01'), [['error', at, 3], ['error', at, 11], ['error', 'index.xml', 4]]);
+});
+
+// The manifest of an application in a sub-folder that carries its view and its process inline.
+const NESTED_INLINE = `<?xml version="1.0" encoding="UTF-8"?>
+<application xmlns:xlink="http://www.w3.org/1999/xlink" name="nested" instances="1">
+  <about version="1.0"><description>Nested</description></about>
+  <view name="App" xlink:actuate="onLoad">
+    <panel name="root" type="rows">
+      <label name="when" text="{bogus-fn(1)}"/>
+    </panel>
+  </view>
+  <process name="nestedProcess" xlink:actuate="onLoad">
+    <trigger view="App" component="when" event="Select" step="go"/>
+    <trigger view="App" component="gone" event="Select" step="go"/>
+    <step id="go">
+      <operation name="call" step="go"/>
+    </step>
+  </process>
+</application>
+`;
+
+test('an inline view and an inline process in the manifest of an application in a sub-folder are read', () => {
+  const at = 'apps/board/index.xml', files = [...good(), f(at, NESTED_INLINE)];
+  const errors = (rule) => lint(files, 'build', [rule]).errors.map((e) => [e.file, e.line]);
+  assert.deepEqual(errors('G03'), [[at, 6]]); // the inline view
+  assert.deepEqual(errors('G04'), [[at, 13]]); // the inline process
+  assert.deepEqual(errors('G19'), [[at, 11]]); // read against the inline view: 'when' is in it, 'gone' is not
+});
+
 // ---- inputs, the parser, the package -----------------------------------------------------------------------------------
 
 test('an unknown rule, profile, empty input and an escaping path are refused', () => {

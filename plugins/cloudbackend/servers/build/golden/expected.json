@@ -114,9 +114,27 @@
       "errors": [
         {
           "rule": "G01",
+          "file": "apps/forms/index.xml",
+          "line": 4,
+          "message": "<about> has no version attribute"
+        },
+        {
+          "rule": "G01",
+          "file": "apps/forms/index.xml",
+          "line": 17,
+          "message": "<process> carries a version attribute"
+        },
+        {
+          "rule": "G01",
           "file": "processes/notes.xml",
           "line": 2,
           "message": "<process> carries a version attribute"
+        },
+        {
+          "rule": "G02",
+          "file": "apps/forms/index.xml",
+          "line": 11,
+          "message": "view name 'App' is declared 2 times without a distinct screen= on each"
         },
         {
           "rule": "G02",
@@ -132,9 +150,21 @@
         },
         {
           "rule": "G03",
+          "file": "apps/forms/index.xml",
+          "line": 14,
+          "message": "apps/forms/index.xml line 14: bogus-fn() is not an allowed function"
+        },
+        {
+          "rule": "G03",
           "file": "processes/notes.xml",
           "line": 16,
           "message": "processes/notes.xml line 16: formatDate() is not an allowed function"
+        },
+        {
+          "rule": "G04",
+          "file": "apps/forms/index.xml",
+          "line": 21,
+          "message": "apps/forms/index.xml line 21: <operation name=\"call\"> uses step= instead of value="
         },
         {
           "rule": "G04",
@@ -171,6 +201,12 @@
           "file": "views/view.xml",
           "line": 4,
           "message": "views/view.xml line 4: href=\"../../outside.css\" escapes the package root"
+        },
+        {
+          "rule": "G08",
+          "file": "apps/forms/index.xml",
+          "line": 8,
+          "message": "apps/forms/index.xml line 8: component tag '9tag' is not an XML name"
         },
         {
           "rule": "G08",
@@ -216,6 +252,12 @@
         },
         {
           "rule": "G19",
+          "file": "apps/forms/index.xml",
+          "line": 19,
+          "message": "apps/forms/index.xml line 19: trigger names component 'tpi', which view 'Help' does not have"
+        },
+        {
+          "rule": "G19",
           "file": "apps/list/processes/app.xml",
           "line": 4,
           "message": "apps/list/processes/app.xml line 4: trigger names component 'menu', which view 'App' does not have"
@@ -246,6 +288,24 @@
         },
         {
           "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 5,
+          "message": "apps/forms/index.xml line 5: <login> is declared but no <process xlink:href=\"xios://apps/login.xml\"/> loads the login application"
+        },
+        {
+          "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 10,
+          "message": "apps/forms/index.xml line 10: the app's own <view> must have xlink:actuate=\"onRequest\""
+        },
+        {
+          "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 17,
+          "message": "apps/forms/index.xml line 17: the app's own <process> must have xlink:actuate=\"onRequest\""
+        },
+        {
+          "rule": "G20",
           "file": "index.xml",
           "line": 20,
           "message": "index.xml line 20: the app's own <view> must have xlink:actuate=\"onRequest\""
@@ -258,6 +318,12 @@
         }
       ],
       "warnings": [
+        {
+          "rule": "G08",
+          "file": "apps/forms/index.xml",
+          "line": 7,
+          "message": "apps/forms/index.xml line 7: component tag 'status' shadows a native component of the same name"
+        },
         {
           "rule": "G08",
           "file": "index.xml",
@@ -286,9 +352,27 @@
       "errors": [
         {
           "rule": "G01",
+          "file": "apps/forms/index.xml",
+          "line": 4,
+          "message": "<about> has no version attribute"
+        },
+        {
+          "rule": "G01",
+          "file": "apps/forms/index.xml",
+          "line": 17,
+          "message": "<process> carries a version attribute"
+        },
+        {
+          "rule": "G01",
           "file": "processes/notes.xml",
           "line": 2,
           "message": "<process> carries a version attribute"
+        },
+        {
+          "rule": "G02",
+          "file": "apps/forms/index.xml",
+          "line": 11,
+          "message": "view name 'App' is declared 2 times without a distinct screen= on each"
         },
         {
           "rule": "G02",
@@ -304,9 +388,21 @@
         },
         {
           "rule": "G03",
+          "file": "apps/forms/index.xml",
+          "line": 14,
+          "message": "apps/forms/index.xml line 14: bogus-fn() is not an allowed function"
+        },
+        {
+          "rule": "G03",
           "file": "processes/notes.xml",
           "line": 16,
           "message": "processes/notes.xml line 16: formatDate() is not an allowed function"
+        },
+        {
+          "rule": "G04",
+          "file": "apps/forms/index.xml",
+          "line": 21,
+          "message": "apps/forms/index.xml line 21: <operation name=\"call\"> uses step= instead of value="
         },
         {
           "rule": "G04",
@@ -343,6 +439,12 @@
           "file": "views/view.xml",
           "line": 4,
           "message": "views/view.xml line 4: href=\"../../outside.css\" escapes the package root"
+        },
+        {
+          "rule": "G08",
+          "file": "apps/forms/index.xml",
+          "line": 8,
+          "message": "apps/forms/index.xml line 8: component tag '9tag' is not an XML name"
         },
         {
           "rule": "G08",
@@ -430,6 +532,12 @@
         },
         {
           "rule": "G19",
+          "file": "apps/forms/index.xml",
+          "line": 19,
+          "message": "apps/forms/index.xml line 19: trigger names component 'tpi', which view 'Help' does not have"
+        },
+        {
+          "rule": "G19",
           "file": "apps/list/processes/app.xml",
           "line": 4,
           "message": "apps/list/processes/app.xml line 4: trigger names component 'menu', which view 'App' does not have"
@@ -460,6 +568,24 @@
         },
         {
           "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 5,
+          "message": "apps/forms/index.xml line 5: <login> is declared but no <process xlink:href=\"xios://apps/login.xml\"/> loads the login application"
+        },
+        {
+          "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 10,
+          "message": "apps/forms/index.xml line 10: the app's own <view> must have xlink:actuate=\"onRequest\""
+        },
+        {
+          "rule": "G20",
+          "file": "apps/forms/index.xml",
+          "line": 17,
+          "message": "apps/forms/index.xml line 17: the app's own <process> must have xlink:actuate=\"onRequest\""
+        },
+        {
+          "rule": "G20",
           "file": "index.xml",
           "line": 20,
           "message": "index.xml line 20: the app's own <view> must have xlink:actuate=\"onRequest\""
@@ -472,6 +598,12 @@
         }
       ],
       "warnings": [
+        {
+          "rule": "G08",
+          "file": "apps/forms/index.xml",
+          "line": 7,
+          "message": "apps/forms/index.xml line 7: component tag 'status' shadows a native component of the same name"
+        },
         {
           "rule": "G08",
           "file": "index.xml",
@@ -537,6 +669,12 @@
           "file": "apps/board/processes/app.xml",
           "line": 8,
           "message": "apps/board/processes/app.xml line 8: #App#sort: component 'sort' is not in view 'App'"
+        },
+        {
+          "rule": "G19",
+          "file": "apps/forms/index.xml",
+          "line": 19,
+          "message": "apps/forms/index.xml line 19: trigger names component 'tpi', which view 'Help' does not have"
         },
         {
           "rule": "G19",

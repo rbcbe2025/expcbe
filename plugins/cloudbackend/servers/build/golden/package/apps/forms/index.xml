@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An application in a sub-folder whose manifest sets off the rules that read a manifest (README.md beside package/). -->
+<application xmlns:xlink="http://www.w3.org/1999/xlink" name="forms" instances="1">
+  <about><description>Forms</description></about>
+  <login><title>Forms</title></login>
+  <components>
+    <component name="Meter" tag="status" class="CA_Meter"/>
+    <component name="Tag" tag="9tag" class="CA_Tag"/>
+  </components>
+  <view name="App" xlink:actuate="onLoad" xlink:href="views/app.xml"/>
+  <view name="App" xlink:actuate="onRequest" xlink:href="views/app.xml"/>
+  <view name="Help" xlink:actuate="onRequest">
+    <panel name="root" type="rows">
+      <label name="tip" text="{bogus-fn(1)}"/>
+    </panel>
+  </view>
+  <process version="1" xlink:actuate="onLoad" xlink:href="processes/app.xml"/>
+  <process name="formsInline" xlink:actuate="onRequest">
+    <trigger view="Help" component="tpi" event="Select" step="resend"/>
+    <step id="resend">
+      <operation name="call" step="resend"/>
+    </step>
+  </process>
+</application>

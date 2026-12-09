@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<view name="App" mode="main" title="Forms">
+  <panel name="root" type="rows">
+    <button name="send" text="Send"/>
+  </panel>
+</view>
