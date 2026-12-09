@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TOKEN = 'a1b2c3d4e5f6a7b8c9d0';
@@ -243,6 +244,11 @@ test('deploy: boot page, datatypes, webshare, pipeline record; a second deploy r
   assert.match(r.next, /^verify_deployment\. Test, Live and a domain are console steps/); assert.doesNotMatch(r.next, /Shared|Staging|Production/);
   const boot = project().docs.get('index.html').bytes.toString();
   assert.match(boot, /tenant:"acme"/); assert.match(boot, /tenantId:"777"/); assert.match(boot, /\/xios\/boot\.js/);
+  // the promotion panel (2026-12-09): built from login-promo.json as text only
+  assert.match(boot, /cbePromo\.check\(/); assert.match(boot, /textContent/); assert.doesNotMatch(boot, /innerHTML/);
+  // the card never jumps (measured 2026-12-09: 290 px, 265 ms after it showed): the file is fetched at boot and the
+  // layout rules go into each login frame on its load event, before the 250 ms wait of the card fix
+  assert.match(boot, /early\(f\);setTimeout\(function\(\)\{fit\(f,0\);\},250\);/); assert.match(boot, /\bload\(\);new MutationObserver/);
   // the sign-in fields (measured 2026-11-30): the text box fills its 44 px field, and the focus ring's variable is set from the button
   assert.match(boot, /\.signupCard \.xios-input input\{[^}]*height:auto!important;align-self:stretch;margin:0!important/);
   assert.match(boot, /add\(d,"cbe-fit",css\);tint\(d,0\);/); assert.match(boot, /setProperty\("--signup-primary-bg",c\)/);
@@ -598,6 +604,32 @@ test('stdio: ten tools, each titled and annotated, and a refusal comes back as a
   assert.match(lines.find((l) => l.id === 1).result.instructions, /A new app gets a console Project, where Test and Live start: create_project \(an account change, so ask first\)/);
   const refused = lines.find((l) => l.id === 3).result;
   assert.equal(refused.isError, true); assert.match(refused.content[0].text, /Not signed in/);
+});
+
+test('boot page: the promotion panel library reads login-promo.json and index.xml, and refuses anything else', () => {
+  const page = readFileSync(join(HERE, 'files', 'index.html'), 'utf8');
+  const lib = /<script id="cbe-promo-lib">([\s\S]*?)<\/script>/.exec(page);
+  assert.ok(lib, 'a side-effect-free <script id="cbe-promo-lib"> in the boot page');
+  const ctx = {}; vm.runInNewContext(lib[1], ctx); const { check, info } = ctx.cbePromo;
+  const feature = (icon, title) => ({ icon, title, text: 'One line.' });
+  const valid = { accent: '#6057d2', headline: "Your team's week, on one board.", text: 'Every request becomes a task.',
+    features: [feature('calendar', 'Plan the week'), feature('users', 'Share with your team'), feature('bell', 'Never miss a date')] };
+  const with_ = (change) => { const p = JSON.parse(JSON.stringify(valid)); change(p); return JSON.stringify(p); };
+  const ok = check(JSON.stringify(valid));
+  assert.equal(ok.headline, valid.headline); assert.equal(ok.accent, '#6057d2'); assert.equal(ok.features.length, 3); assert.equal(ok.text, valid.text);
+  assert.equal(check('<html><body>the boot page a webshare serves for a missing file</body></html>'), null);
+  assert.equal(check(with_((p) => p.features.pop())), null);
+  assert.equal(check(with_((p) => { p.features[0].icon = '../x'; })), null);
+  assert.equal(check(with_((p) => { p.accent = 'red;background:url(x)'; })), null);
+  assert.equal(check(with_((p) => { p.headline = 'x'.repeat(49); })), null);
+  assert.notEqual(check(with_((p) => { p.headline = 'å'.repeat(48); })), null);
+  assert.equal(check(with_((p) => { p.headline = '<b>bold</b>'; })).headline, '<b>bold</b>', 'markup is kept as text, never parsed');
+  const xml = (icon, login) => `<application name="t" icon="${icon}" instances="1"><about version="1.2"><description>T</description></about>${login}</application>`;
+  assert.deepEqual({ ...info(xml('icon://clipboard-check?look=lucide&amp;color=4338ca', '<login session="true"><background dark="false">login-bg.svg</background></login>')) },
+    { icon: 'clipboard-check', version: '1.2', dark: false });
+  assert.equal(info(xml('icon://folder?color=4338ca', '')).icon, null);
+  assert.equal(info(xml('icon://folder?look=lucide', '')).dark, true);
+  assert.equal(info('<application/>').version, null);
 });
 
 test.after(() => { fake.close(); for (const d of [SESSIONS, SHARE, PKG, ...TMP]) rmSync(d, { recursive: true, force: true }); });
