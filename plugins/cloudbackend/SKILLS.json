@@ -3,16 +3,16 @@
   "skills": [
     {
       "name": "cloudbackend-rest-api",
-      "version": "2026.12.9",
-      "content_hash": "1f1d2c5a08936613",
-      "sha256": "6127dfb1201fab7b27001e2d35472dc889340f530d41811a1ef07a8d67b6a5fb",
+      "version": "2026.12.9.2",
+      "content_hash": "54d1e9d1f6669dc1",
+      "sha256": "bfaa2091a5fe5d5411fb6c5ddb825bd1f3888e920107eeb0da022f04f22816cf",
       "files": 15
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.12.9.4",
-      "content_hash": "363a977706966f5d",
-      "sha256": "58b7314a67cb870598f069c3bfa4cadd760c0509519c37f98ca4f549e655b21f",
+      "version": "2026.12.9.5",
+      "content_hash": "fe9258f83b1e2f13",
+      "sha256": "994f2021fb3f195e1252a5df1d9f2568fe9b25fa80bf2ca7cd375b9b2db7908f",
       "files": 27
     },
     {
