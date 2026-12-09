@@ -34,8 +34,8 @@ runtime change no screen: if one would, stop and ask.
 | App icon | W2 | `icon=` on `<application>`, Lucide with look and colour (xios3-app-basics `icons.md`) | `designkit.py icons` clean |
 | Icons and tooltips | W4 | an icon on every button and menu item the direction gives one; every icon-only one has `title=`, its tooltip and its name for screen readers | the views read once for `title=`; no lint rule yet |
 | Descriptions and help texts | W4, W7 | `<about><description>`; a short line on each form and on each feature with rules; the empty state and first-run line (`data-logic.md`); the manual's section per screen | each screen has its line |
-| Login with app promotion | W2 | sign in, sign up, forgot password, kept session (`login.md`); the promotion goes in what the login element offers: the description line and the background image | `designkit.py login` clean; the owner chose the promotion |
-| Powered by CloudBackend and version pills | W2 | **planned** in the design kit; until then a text in the header or the status line, the version equal to `<about version>` | the shown version equals the manifest's |
+| Login with app promotion | W2 | sign in, sign up, forgot password, kept session; the `promo` block approved or removed: a panel beside the card, the promise as its line (`login.md`, App promotion) | `designkit.py login` clean; the owner chose the promotion |
+| Powered by CloudBackend and version pills | W2 | on the sign-in page with the promotion; in the app **planned**: a text in the header or the status line, the version equal to `<about version>` | the shown version equals the manifest's |
 | Light and dark | W2 | one appearance per theme today (the kit's `night` direction; the console's Light or Dark); a switch is a kit gap | the owner's choice recorded |
 | Theme and responsive layout | W2, W5 | the token theme over every component (`theme.md`), phone and desktop views, probes at 390 px | `designkit.py check` clean |
 | Account page | W4 | who is signed in, a visible Sign out, password reset through the login, the plan, Upgrade, the deletion request | each probe passes |

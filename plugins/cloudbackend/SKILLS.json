@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09",
+  "generated": "2026-12-10",
   "skills": [
     {
       "name": "cloudbackend-rest-api",
@@ -10,9 +10,9 @@
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.12.9.5",
-      "content_hash": "fe9258f83b1e2f13",
-      "sha256": "994f2021fb3f195e1252a5df1d9f2568fe9b25fa80bf2ca7cd375b9b2db7908f",
+      "version": "2026.12.10",
+      "content_hash": "0a8492c7172914b9",
+      "sha256": "ebded8ad1c793469c223a2519d84275ded1de3142e568998e746ebe6e55a85fe",
       "files": 27
     },
     {
@@ -31,9 +31,9 @@
     },
     {
       "name": "xios3-app-basics",
-      "version": "2026.12.8",
-      "content_hash": "37d4edbd3b052896",
-      "sha256": "3a9a21fc75e1d57227901d13b84941246a24a208cb0407ed457137252b1064f8",
+      "version": "2026.12.10.2",
+      "content_hash": "d509b6cef952395f",
+      "sha256": "6329056de5b722503c234e4627482329b1d002b3ce15a1c3433dbc87f6937c4c",
       "files": 39
     }
   ]

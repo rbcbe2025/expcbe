@@ -14,6 +14,8 @@
     python3 scripts/designkit.py app --design design/design.json --out app --login
         -> the same app behind the runtime's login screen: sign in, sign up and forgot password, the CloudBackend
            PaaS sign-in's look (a dark grid page, the logo above a white card), logo.svg and login-bg.svg written.
+           With an approved "promo" block in design.json also login-promo.json (the panel beside the card) and the
+           promise as the card's line; a draft block stops it (references/login.md, App promotion).
     python3 scripts/designkit.py login app
         -> the login screen is complete: all three ways in, the texts, the logo and page, the wiring; exit 1 if not.
     python3 scripts/designkit.py icons app
@@ -240,8 +242,44 @@ h1{{font:var(--xios-weight-bold) 28px/1.15 var(--xios-font-display);margin:0 0 4
 <div class="card"><p class="label">{design["item_word"]}s</p><div class="row sel"><i></i><div><div class="t">First {design["item_word"]}</div><div class="d">2026-10-09</div></div></div><div class="row"><i></i><div><div class="t">Second {design["item_word"]}</div><div class="d">2026-10-08</div></div></div><p class="sub" style="margin:10px 0 0;font-size:var(--xios-text-sm)">Empty state: "{v["empty"]}"</p></div>
 <div class="card"><h2>Voice</h2><span class="status">{v["first_run"]}</span><span class="status ok">{v["saved"]}</span><span class="status err">{v["failed"]}</span></div>
 </div>
-</body></html>
+{promo_preview_html(design)}</body></html>
 """
+
+
+def promo_preview_html(design: dict) -> str:
+    """The sign-in page with the promotion, for the W2 approval: the panel beside the card at desktop width, the card
+    with the promise at phone width (references/login.md, App promotion). Empty without a promo block."""
+    p = design.get("promo")
+    if not p:
+        return ""
+    app, accent, c = esc(design["app"]), promo_accent(design), login_colour(design)
+    draft = ('' if p.get("status") == "approved" else
+             '<p class="sub" style="margin:0 0 10px;color:var(--xios-color-error)">Draft: rewrite from docs/spec.md, then set '
+             '"status": "approved" in design.json, or remove the block for no promotion.</p>')
+    feats = "".join(
+        f'<div style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px"><i style="flex:none;width:28px;height:28px;'
+        f'border-radius:8px;background:{accent}38"></i><div><div style="color:#eaf1fb;font-weight:600;font-size:14px">'
+        f'{esc(f["title"])}</div><div style="color:#94a3b8;font-size:12px">{esc(f["text"])}</div></div></div>' for f in p["features"])
+    pill = 'display:inline-block;font-size:11px;color:#cbd5e1;border:1px solid #ffffff2e;background:#ffffff14;border-radius:99px;padding:2px 9px;margin-right:6px'
+    pills = f'<span style="{pill}">Powered by CloudBackend</span><span style="{pill}">v1.0</span>'
+    card = (f'<div style="background:#fff;border-radius:14px;padding:18px;box-shadow:0 12px 30px -10px #0008">'
+            f'<div style="text-align:center;font-weight:600;color:#16375d;font-size:18px">Log in</div>'
+            f'<div style="text-align:center;color:#64748b;font-size:12px;margin:4px 0 12px">{esc(p["headline"])} Log in to {app}.</div>'
+            f'<div style="height:30px;border-radius:9px;background:#0f172a0d;margin:0 0 8px"></div>'
+            f'<div style="height:30px;border-radius:9px;background:#0f172a0d;margin:0 0 12px"></div>'
+            f'<div style="height:32px;border-radius:9px;background:{c}"></div></div>')
+    page = "background:radial-gradient(circle at 50% 30%,#0f1a33,#070b14);border-radius:12px"
+    return (f'<div class="card" style="margin-top:20px"><h2>Sign-in page</h2>{draft}'
+            f'<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start">'
+            f'<div style="{page};flex:1 1 560px;min-height:360px;padding:36px;display:flex;gap:36px;align-items:flex-start">'
+            f'<div style="flex:1"><i style="display:block;width:40px;height:40px;border-radius:11px;background:{accent};margin:0 0 14px"></i>'
+            f'<div style="color:#fff;font:700 28px/1.15 var(--xios-font-display);letter-spacing:-.02em;margin:0 0 8px">{esc(p["headline"])}</div>'
+            f'<div style="color:#a5b4cf;font-size:14px;margin:0 0 16px">{esc(p["text"])}</div>{feats}<div style="margin-top:14px">{pills}</div></div>'
+            f'<div style="flex:0 0 260px;margin-top:8px">{card}</div></div>'
+            f'<div style="{page};flex:0 0 220px;min-height:360px;padding:24px 12px">{card}'
+            f'<div style="text-align:center;margin-top:12px">{pills}</div></div></div>'
+            f'<p class="sub" style="margin:10px 0 0;font-size:var(--xios-text-sm)">Wide screens with the plugin\'s boot page: the panel beside the card. '
+            f'Phones, and any other boot page: the card with the promise.</p></div>\n')
 
 
 def slugify(name: str) -> str:
@@ -273,6 +311,7 @@ def make_design(app: str, idea: str, item: str = "item", direction: str | None =
     problems = check_seeds(design["seeds"])
     if problems:
         raise SystemExit("contrast:\n  " + "\n  ".join(problems))
+    design["promo"] = draft_promo(design)
     return design
 
 
@@ -283,6 +322,8 @@ def write_app(design: dict, out: Path, items: str | None = None, sample: str | N
     out = Path(out)
     if out.exists() and any(out.iterdir()) and not force:
         raise SystemExit(f"{out} is not empty; add --force to write into it")
+    if login:
+        refuse_promo(design, out, login_page)
     items_url = items or f"home://{design['app']}/{design['item_word'].capitalize()}s"
     parent, _, name = items_url.rpartition("/")
     sample_url = sample or f"home://Applications/{design['slug']}/data/items.xml"
@@ -320,6 +361,9 @@ def write_app(design: dict, out: Path, items: str | None = None, sample: str | N
         (out / "login-bg.svg").write_text(login_bg_svg(login_page), encoding="utf-8")
         reveal_signout(out)
         n += 2
+        if promo_approved(design):
+            (out / "login-promo.json").write_text(promo_json(design, login_page), encoding="utf-8")
+            n += 1
     return n
 
 
@@ -494,8 +538,125 @@ def esc(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
+# ---------------------------------------------------------------- the promotion beside the login card
+
+# Opt-in per app (references/login.md, App promotion): brief writes a draft "promo" block, the owner approves it at
+# W2, and only an approved block reaches the app, as login-promo.json beside index.xml and as the card's line. The
+# plugin's boot page draws the panel from that file; without the file, or with another boot page, the page is the
+# card alone, as before.
+PROMO_LIMITS = {"headline": 48, "text": 110, "title": 32, "feature": 70}
+PROMO_PAGE = {"dark": "#0f1a33", "light": "#eef2f8"}   # the lighter end of each login page, the hardest for the accent
+
+
+def draft_promo(design: dict) -> dict:
+    """A draft to rewrite from docs/spec.md: the idea as the headline, visible placeholders for the rest."""
+    idea = design["idea"].strip().rstrip(".")
+    headline = (idea[:1].upper() + idea[1:])[:PROMO_LIMITS["headline"] - 1] + "."
+    text = f"One line from docs/spec.md: what {design['app']} does for whom."[:PROMO_LIMITS["text"]]
+    return {"status": "draft", "headline": headline, "text": text,
+            "features": [{"icon": "check", "title": t, "text": "One line from docs/spec.md."}
+                         for t in ("First feature", "Second feature", "Third feature")]}
+
+
+def promo_approved(design: dict) -> bool:
+    return (design.get("promo") or {}).get("status") == "approved"
+
+
+def promo_accent(design: dict, page: str = "dark") -> str:
+    """The panel's icon colour: the primary seed lightened (dark page) or darkened (light page) until it reaches 3:1
+    against the page, the WCAG figure for marks that are not text. The card's colour is darkened for white instead."""
+    c, toward, bg = design["seeds"]["primary"], ("#ffffff" if page == "dark" else "#000000"), PROMO_PAGE[page]
+    for _ in range(20):
+        if contrast(c, bg) >= 3.0:
+            break
+        c = mix(c, toward, 0.08)
+    return c.lower()
+
+
+def promo_data(design: dict, page: str = "dark") -> dict:
+    """What login-promo.json holds: the accent, the headline, the line and the three features, without the status.
+    A missing key stays missing (None), for check_promo to name."""
+    p = design.get("promo") if isinstance(design.get("promo"), dict) else {}
+    feats = p.get("features")
+    if isinstance(feats, list):
+        feats = [{k: f.get(k) for k in ("icon", "title", "text")} if isinstance(f, dict) else f for f in feats]
+    return {"accent": promo_accent(design, page), "headline": p.get("headline"), "text": p.get("text"), "features": feats}
+
+
+def promo_json(design: dict, page: str = "dark") -> str:
+    """login-promo.json, written with \\uXXXX escapes: lint's G09 refuses non-ASCII in a package's files."""
+    return json.dumps(promo_data(design, page), indent=1) + "\n"
+
+
+def refuse_promo(design: dict, out: Path, page: str = "dark") -> None:
+    """Stops app --login before it writes anything when the promotion is not ready: a draft, any status but
+    "approved", an approved block check_promo refuses, or an earlier login-promo.json left in out/ without a block."""
+    if "promo" not in design:
+        stale = Path(out) / "login-promo.json"
+        if stale.exists():
+            raise SystemExit(f"{stale} is from an earlier promotion and design.json has no promo block now: move it out "
+                             "of the app (archive it), or the boot page keeps drawing the panel")
+        return
+    p = design["promo"]
+    status = p.get("status") if isinstance(p, dict) else None
+    if status == "draft":
+        raise SystemExit('design.json: the promo block is a draft; rewrite it from docs/spec.md and set "status": '
+                         '"approved", or remove the block for no promotion (references/login.md, App promotion)')
+    if status != "approved":
+        raise SystemExit(f'design.json: the promo block\'s "status" is {status!r}; set "approved" to publish it, or '
+                         'remove the block for no promotion (references/login.md, App promotion)')
+    problems = check_promo(promo_data(design, page), page)
+    if problems:
+        raise SystemExit("design.json: the promo block cannot be published: " + "; ".join(problems))
+
+
+def check_promo(promo: dict, page: str = "dark") -> list:
+    """login-promo.json as the boot page reads it: a headline and a line, exactly three features, the length limits
+    (in characters), Lucide icon names, and an accent written #rrggbb that reaches 3:1 against the page."""
+    if not isinstance(promo, dict):
+        return ["not a JSON object"]
+    problems = []
+    for key in ("headline", "text"):
+        v = promo.get(key)
+        if not isinstance(v, str) or not v.strip():
+            problems.append(f"no {key}")
+        elif len(v) > PROMO_LIMITS[key]:
+            problems.append(f"the {key} has {len(v)} characters; at most {PROMO_LIMITS[key]}")
+    feats = promo.get("features")
+    if not isinstance(feats, list) or len(feats) != 3:
+        problems.append(f"{len(feats) if isinstance(feats, list) else 'no'} features; exactly 3")
+    else:
+        names = lucide_names()
+        for i, f in enumerate(feats, 1):
+            if not isinstance(f, dict):
+                problems.append(f"feature {i} is not an object")
+                continue
+            if not isinstance(f.get("icon"), str) or f.get("icon") not in names:
+                problems.append(f"feature {i}: {f.get('icon')!r} is not a Lucide icon name (assets/lucide-names.txt)")
+            for key, limit in (("title", "title"), ("text", "feature")):
+                v = f.get(key)
+                if not isinstance(v, str) or not v.strip():
+                    problems.append(f"feature {i} has no {key}")
+                elif len(v) > PROMO_LIMITS[limit]:
+                    problems.append(f"feature {i}: the {key} has {len(v)} characters; at most {PROMO_LIMITS[limit]}")
+    words = [promo.get("headline"), promo.get("text")] + [
+        f.get(k) for f in (feats if isinstance(feats, list) else []) if isinstance(f, dict) for k in ("title", "text")]
+    if any(isinstance(w, str) and ("docs/spec.md" in w or re.fullmatch(r"(First|Second|Third) feature", w.strip()))
+           for w in words):
+        problems.append("the draft's placeholder words are still there; rewrite them from docs/spec.md")
+    accent = promo.get("accent")
+    if not isinstance(accent, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        problems.append(f"accent {accent!r} is not written #rrggbb")
+    elif contrast(accent, PROMO_PAGE[page]) < 3.0:
+        problems.append(f"accent {accent} reads {contrast(accent, PROMO_PAGE[page]):.1f}:1 on the {page} page; at least 3:1")
+    return problems
+
+
 def login_xml(design: dict, page: str = "dark") -> str:
     app, c = esc(design["app"]), login_colour(design)
+    head = "".join(ch if ord(ch) < 128 else f"&#{ord(ch)};" for ch in esc(design["promo"]["headline"])) \
+        if promo_approved(design) else ""   # character references, as the copyright sign: lint's G09 is ASCII only
+    promise = f"{head} Log in to {app}." if head else f"Welcome back. Log in to {app}."
     return (f'  <!-- The login screen: the runtime\'s own login application, the CloudBackend PaaS sign-in\'s shape (the logo above\n'
             f'       a white card, the fields, one full-width button) with all three ways in: sign in, sign up (create) and\n'
             f'       forgot password (reset). Keep create and reset: without them their links do not show. session="true"\n'
@@ -506,7 +667,7 @@ def login_xml(design: dict, page: str = "dark") -> str:
             f'    <background dark="{"true" if page == "dark" else "false"}">login-bg.svg</background>\n'
             f'    <logo>logo.svg</logo>\n'
             f'    <title>Log in</title>\n'
-            f'    <description>Welcome back. Log in to {app}.</description>\n'
+            f'    <description>{promise}</description>\n'
             f'    <button>Log in</button>\n'
             f'    <buttonColor>{c}</buttonColor>\n'
             f'    <linkColor>{c}</linkColor>\n'
@@ -610,6 +771,21 @@ def check_login(folder: Path) -> list:
         problems.append("every <view> must be xlink:actuate=\"onRequest\", or it opens before the user signs in")
     if views and views[0].get("screen") == "phone":
         problems.append("the first <view> is the phone one: after sign-in the login opens the first view, so declare the desktop view first")
+    pf = Path(folder) / "login-promo.json"
+    if pf.exists():   # the promotion is opt-in: checked only when the app has one
+        bg = login.find("background")
+        page = "light" if bg is not None and bg.get("dark") == "false" else "dark"
+        try:
+            promo = json.loads(pf.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            problems.append(f"login-promo.json: {e}")
+        else:
+            problems += [f"login-promo.json: {p}" for p in check_promo(promo, page)]
+            head = promo.get("headline") if isinstance(promo, dict) else None
+            if isinstance(head, str) and head.strip() and not (login.findtext("description") or "").strip().startswith(head.strip()):
+                problems.append("login-promo.json: the card's <description> does not start with the headline "
+                                "(designkit.py app --login writes both; if the promotion was dropped, remove "
+                                "login-promo.json from the app)")
     return problems
 
 

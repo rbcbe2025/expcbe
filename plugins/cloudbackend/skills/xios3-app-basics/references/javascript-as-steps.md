@@ -94,7 +94,7 @@ export async function onItemCreated() {
     setValue(view.getComponent("newText"), text);                // textarea: an <input> drops line breaks
     // the PROCESS stores it: have the step that follows run storeText, or call it from a step
   } catch (e) {
-    console.error("compute", e);                                 // a throw here stops the calling step for good
+    console.error("compute", e);                                 // a throw here loses its message (and, before 2026.11.0, the run)
     setValue(view.getComponent("newText"), "");
   }
 }
@@ -119,7 +119,7 @@ What each piece does, as measured:
 | `sys.baxide.httpRequest(url, { responseType: "arraybuffer" })` | An authenticated download, for example an uploaded recording: `sys.baxide.href + "documents/" + containerId + "/" + objectId + "/1"` is the first stream. |
 | `<upload name="…" hide="true"/>` | `uploader.setDestination(containerHref)`, then `uploader.uploadStart(uniqueName, accept)` opens the file picker; `FileUploadStarted` and `FileUploadComplete` are its events. |
 | `<operation name="debug" value="…"/>` | Prints to the browser console; the cheapest trace there is. |
-| `error="stepId"` on a step | Runs that step when one of the step's operations fails (a `change` on a missing document, a refused `callService`). A JavaScript step that *throws* is different: the error is logged and the calling step never continues, so catch inside the export. The `error=` step does not run for it either, so the catch must end the run itself and show the error: otherwise the screen stays in its working state until a reload. |
+| `error="stepId"` on a step | Runs that step when one of the step's operations fails (a `change` on a missing document, a refused `callService`). A JavaScript step that *throws* or rejects counts as a failed operation on 2026.11.0, the release CloudBackend PaaS serves: the `error=` step runs, but `!#/error/description` holds only the runtime's `Error occurred in JS step '<export>'`, not your message. On 2026.9.0 and older the calling step never continued and the `error=` step did not run (measured 2026-12-04 and 2026-12-09). So catch inside the export, put the message where the screen shows it, and end the run there. |
 | A step that runs itself again | A direct self-call is refused ("Cyclic step call to 'x' from 'x'"). A trigger the step fires at itself while it is still running (an event on a hidden component that the trigger listens to) is dropped without a word: a triggered step runs at most once at a time, so a chain of rounds stalls after the first. Fire the next round from a timer once the step has ended (60 ms worked), fire it again once if it has not started 2 s later, and guard so a round never runs twice (measured 2026-11-12). |
 
 ## Writes: the process, never the script

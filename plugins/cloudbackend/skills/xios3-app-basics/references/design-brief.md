@@ -48,6 +48,12 @@ border, muted text, selection) as approximations, type specimens in the directio
 line, and the voice. Open it in a browser, or describe it in five lines. Ask one question: this, or one of
 the two nearest directions? Then stop asking about the look.
 
+`design.json` also carries a draft `promo` block, and the page ends with the sign-in page it would give: the
+panel beside the card at desktop width, the card with the promise at phone width. Its words come from
+`docs/spec.md` (what the app does, for whom, and the three features a new user cares about most). The same
+question approves them (`"status": "approved"`) or drops the block; `app --login` refuses a draft
+(`login.md`, App promotion).
+
 When the user has brand assets, take them here: a primary colour (`--primary`), a font name (edit
 `font-display` in `design.json`; a web font is an `@import` at the top of `styles/app.css`, which costs a
 network fetch on every start), a logo file (the login screen needs it as a full `https://` URL; the app's

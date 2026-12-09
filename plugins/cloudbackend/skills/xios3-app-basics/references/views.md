@@ -2,7 +2,7 @@
 
 Views, panel layouts, components, attributes, events, actions, methods, rules and look and feel.
 
-24 topics from the published XIOS/3 documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+24 topics from the published XIOS/3 documentation, generated on 2026-12-10. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 

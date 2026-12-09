@@ -90,7 +90,8 @@ generated, not drawn:
 
 1. **Brief.** `python3 scripts/designkit.py brief --app "Planboard" --idea "…" --item project` writes
    `design/design-brief.md`, `theme.xml`, `moodboard.html` and `design.json` (`--direction`, `--primary #hex`).
-2. **Show, ask once**: "this look, or another direction?" (offer the two nearest). The only design question.
+2. **Show, ask once**: "this look, or another direction?" (offer the two nearest). The only design question; with a
+   login, also the `promo` words (`references/login.md`).
 3. **Generate.** `python3 scripts/designkit.py app --design design/design.json --items "home://Planboard/Projects"
    --out app [--login]`: manifest with the theme, desktop and phone views, process, detail stylesheet, the two
    components, sample data (`--sample` runs before the container exists). `references/layouts.md` explains each file.
@@ -175,7 +176,7 @@ has none now (singularity-database). Any web server: `references/deployment.md`.
   component (a transparent `textarea`), the process writes (`database`, `change` + `save`), read it back; `call` waits for an exported function's promise; free text into
   a JSON body needs a JSON-escaped copy (`javascript-as-steps.md`).
 - `<script href>` under `<process>` needs an XML `<step id="start">`; declare `<iframe id="win">` in a boot page;
-  a failed operation and `error=`; `xsl:for-each` with `call-template`, never `apply-templates` over many nodes; links
+  a failed operation and `error=`, a throwing JavaScript step included; `xsl:for-each` with `call-template`, never `apply-templates` over many nodes; links
   inside a `render`; ASCII files on a webshare; an unknown path answers 200 with `index.html`; no URL prefix
   beginning `xios`; preloads in the boot page; test with latency and a held drag; under
   `/app/` each view loads `theme.css`; delete with `silent="true"` (`references/hosted-runtime-pitfalls.md`).
@@ -202,8 +203,8 @@ standard library, no network).
 
 ## Version
 
-xios3-app-basics 2026.12.8, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+xios3-app-basics 2026.12.10.2, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.12.8, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `xios3-app-basics` than 2026.12.10.2, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.12.8&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fxios3-app-basics%2F2026.12.10.2&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fxios3-app-basics the first time the skill is used in a session.

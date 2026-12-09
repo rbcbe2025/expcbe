@@ -1,4 +1,4 @@
-# Pitfalls measured on the hosted runtime (2026.9.0)
+# Pitfalls measured on the hosted runtime (2026.9.0 and 2026.11.0)
 
 Found while building and publishing a large XIOS/3 application that boots the hosted runtime from a `boot.js` page
 and is served from a CloudBackend webshare. Some never show on your own machine (the start-step race, the host's
@@ -6,8 +6,9 @@ headers and fallbacks); the rest show anywhere but are easy to miss. SKILL.md "P
 this page has the detail and the fix.
 
 Measured on 2026.6.0 in September and October 2026, and again on 2026-11-20 on 2026.9.0 (the release CloudBackend
-PaaS served that day) beside 2026.6.0, in Chrome on a local page that boots the hosted runtime. An item says so
-where the two releases differ. The webshare items are the host's behaviour and were not part of that run.
+PaaS served that day) beside 2026.6.0, in Chrome on a local page that boots the hosted runtime. Measured again on
+2026-12-04 and 2026-12-09 on 2026.11.0, the release CloudBackend PaaS serves since early December 2026. An item says
+so where the releases differ. The webshare items are the host's behaviour and were not part of that run.
 
 - **Declare the runtime's frame in your boot page.** If the page has no `<iframe id="win">`,
   `boot.js` creates one whose document arrives asynchronously. As soon as `system.js`
@@ -15,7 +16,8 @@ where the two releases differ. The webshare items are the host's behaviour and w
   properties of null (reading 'style')", and the page stays on its loading screen. On a webshare it
   failed in most cold loads, and preloading `system.js` makes it likelier: with `system.js` already in
   memory when `boot.js` ran, 9 of 24 cold loads failed on 2026.9.0 and 5 of 24 on 2026.6.0, and none of 24
-  on either with the frame declared. Declare
+  on either with the frame declared. 2026.11.0 fixed it: in the same test none of 24 failed without the frame,
+  in two runs. Keep the frame all the same, for an app that may boot an older release. Declare
   `<iframe id="win" name="win" title="..."></iframe>` with no `src` after your loading message, and
   follow it with `<script>boot.win = document.getElementById("win").contentWindow;</script>`. Size it
   in CSS (absolute, full size, no border), and keep anything the reader must click, such as a
@@ -37,11 +39,16 @@ where the two releases differ. The webshare items are the host's behaviour and w
   `Process: <name>, step: <id>` and the step goes on to its next operation. With `error=""` the step goes
   on and the process logs nothing. So a step that names a handler now stops where it used to continue:
   read each one before an app moves to 2026.9.0. On either release, check the result (an alias or a
-  document the step should have produced). A JavaScript step that throws is the same on both: the console
-  gets an ordinary log line (`Error occurred in JS step`), not an error; the calling step never continues;
-  its `error=` handler does not run; and later triggers on that view stop firing. A step whose promise
-  rejects logs the same line and stops its caller the same way. So catch errors inside your JavaScript
-  steps.
+  document the step should have produced). 2026.11.0 handles these the same way as 2026.9.0.
+- **A JavaScript step that throws: a failed operation on 2026.11.0, a dead end before it.** On 2026.11.0 (production)
+  a `call` to an export that throws, or whose promise rejects, fails the operation like any other: with
+  `error="handler"` the handler runs and the step stops; with no `error=` the console gets a
+  `Process: <name>, step: <id>` line with `Error occurred in JS step '<export>'` and the step goes on. The handler's
+  `!#/error/description` is that runtime text; the message your code threw reaches neither `description` nor
+  `details`. On 2026.9.0 and 2026.6.0 the console got an ordinary log line (`Error occurred in JS step`), the
+  calling step never continued, its `error=` handler did not run, and later triggers on that view stopped firing.
+  So catch errors inside your JavaScript steps on every release: it is the only way to keep your own message,
+  and on an older release the only way the run ends cleanly.
 - **Render stylesheets:** use `xsl:for-each` with `xsl:call-template` for lists — `xsl:apply-templates`
   over many nodes is far slower in the runtime's XSLT engine — and emit no `<br/>`, which becomes two
   line breaks. Both hold on 2026.9.0: a 2,181-link tree took 84 to 93 ms from click to page with

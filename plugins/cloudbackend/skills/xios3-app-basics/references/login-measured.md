@@ -3,6 +3,20 @@
 The dated measurements behind `login.md`, on Development deployments of the design kit's app with the runtime a
 CloudBackend deployment boots.
 
+## How the runtime keeps the session
+
+The login application hands the attribute to the CloudBackend channel as `<login session="…">`. With `true`, the
+runtime's authenticator stores the session the sign-in returns in the browser's `localStorage` (`:session_<tenant>`, with
+`:expire_<tenant>` seven days ahead), moves the expiry forward on every request, and on the next load resumes the stored
+session instead of showing the sign-in page; a rejected session brings the sign-in page back. Its logout removes both
+keys. Without the attribute nothing is stored, so every reload signs the user out (read in the runtime's `system.js`,
+2026.6.0 and 2026.9.0).
+
+The kit's example carries a `signOut` button (hidden until the login option reveals it) whose step runs the runtime's
+logout, which ends the session and brings the sign-in page back. Without `silent="true"` the runtime first asks "Log
+Off? Do you really want to log off?" in a dialog of its own, in words that do not match a Sign out button. A shared
+computer keeps the user signed in for up to a week of use, which belongs in the app's help text when it matters.
+
 ## Measured
 
 2026-11-05, on a Development deployment of the kit's app, with the runtime a CloudBackend deployment boots:
@@ -51,6 +65,16 @@ CloudBackend deployment boots.
   emulation) opened the app straight away with no sign-in page; Sign out (then still with the runtime's confirm) removed
   both keys and brought the sign-in page back. Session state is per browser: a sign-in in one browser does not carry to
   another.
+
+- **App promotion** (2026-12-09, a kit app with an approved `promo` block deployed with the plugin's boot page, runtime
+  2026.11.0). From 1,240 px the panel stands beside the card, top-aligned with the card's wrapper, and the pair is centred
+  (540 px panel, 64 px gap, 470 px card): at 1,280 px it starts at x 103. At 1,239 px and below the panel is hidden and
+  the two pills sit under the copyright line (at 390 px the card stays 366 px wide, the pills centred). The sign-up and
+  reset pages keep the panel. The light page (`<background dark="false">`) takes dark text and a white icon on the
+  accent. The Lucide masks load from icons.xios3.com. A missing `login-promo.json` answers 200 with the boot page, which
+  the boot page refuses: no panel and no console error. The runtime draws `login-bg.svg` at its own 1,600 × 1,000 from the top
+  left (`background-size: auto`), which left a black band at 1,920 × 1,080; since 2026-12-10 the plugin's boot page
+  scales it to cover a larger screen, and 1,280 and 1,440 are pixel for pixel as before.
 
 Not measured yet:
 
