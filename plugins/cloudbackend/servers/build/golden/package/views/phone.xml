@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <view name="Notes" mode="main" title="Notes">
+  <style><![CDATA[
+    .xios-root { --note-gap: calc(var(--xios-space-2) * 2); }
+    .xios-button { background: rgba(0, 0, 0, 0.08); }
+  ]]></style>
   <panel name="root" type="rows">
     <button name="save" text="Save"/>
+    <label name="saved" text="{upper-case(@name)}"/>
   </panel>
 </view>

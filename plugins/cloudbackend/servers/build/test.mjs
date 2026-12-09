@@ -173,6 +173,20 @@ test('G03: operators, node tests and the measured login-data and url-param are n
   assert.match(error.message, /bogus-fn\(\)/);
 });
 
+test('G03: no CSS in a view\'s <style> is read as XPath', () => {
+  // the tenant checks a view's <style> as CSS, rule by rule: a brace there opens a rule, never an expression
+  const cdata = '  <style><![CDATA[\n    .xios-root { --gap: calc(var(--xios-space-2) * 2); }\n    .xios-button { background: rgba(0, 0, 0, 0.08); }\n  ]]></style>\n';
+  const plain = '  <style>\n    .xios-label { width: calc(100% - var(--gap)); }\n  </style>\n';
+  for (const style of [cdata, plain]) {
+    const view = VIEW.replace('  <panel name="root"', `${style}  <panel name="root"`);
+    assert.deepEqual(lint(withView(view), 'build', ['G03']).errors, []);
+    const still = view.replace('<button name="save" text="Save"/>', '<button name="save" text="{upper-case(@name)}"/>');
+    const [error, ...more] = lint(withView(still), 'build', ['G03']).errors;
+    assert.deepEqual(more, []);
+    assert.match(error.message, /upper-case\(\)/);
+  }
+});
+
 test('G06: a script needs a start step', () => {
   const process = PROCESS.replace('<trigger view="Notes" event="Loaded" step="init"/>', '<script href="notes.v1.js"/>\n  <trigger view="Notes" event="Loaded" step="init"/>');
   const files = [...withProcess(process), f('processes/notes.v1.js', 'export function init() {}\n')];

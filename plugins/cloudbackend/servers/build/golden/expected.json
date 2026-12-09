@@ -161,6 +161,12 @@
           "message": "processes/notes.xml line 16: formatDate() is not an allowed function"
         },
         {
+          "rule": "G03",
+          "file": "views/phone.xml",
+          "line": 9,
+          "message": "views/phone.xml line 9: upper-case() is not an allowed function"
+        },
+        {
           "rule": "G04",
           "file": "apps/forms/index.xml",
           "line": 21,
@@ -397,6 +403,12 @@
           "file": "processes/notes.xml",
           "line": 16,
           "message": "processes/notes.xml line 16: formatDate() is not an allowed function"
+        },
+        {
+          "rule": "G03",
+          "file": "views/phone.xml",
+          "line": 9,
+          "message": "views/phone.xml line 9: upper-case() is not an allowed function"
         },
         {
           "rule": "G04",

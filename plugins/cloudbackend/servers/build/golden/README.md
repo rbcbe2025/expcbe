@@ -26,6 +26,11 @@ The package sets off every rule except G00, G15 (a font file over 200 KB) and G1
 limits): those two would make the fixture larger than the rules it tests, and each engine's own
 suite covers them. Every file is text and ASCII except the one character G09 is there for.
 
+`package/views/phone.xml` holds G03 to the tenant's reading of a view's `<style>`: the tenant checks
+it as CSS, rule by rule, so the `var()`, `rgba()` and `calc()` in it are no findings, while the
+`upper-case()` in its label's `text=` (an XPath 2.0 function the tenant does not have) is one.
+`tests/test_golden.py` also checks that the record holds nothing else for that file.
+
 `package/apps/board/` and `package/apps/list/` are two applications in sub-folders, each with a
 manifest of its own that declares the view `App` twice, a phone twin and a desktop twin; `list` also
 has a pair of twins named `Help` that no manifest declares. They hold G19 to one reading: a process

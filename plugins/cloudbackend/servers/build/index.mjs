@@ -508,13 +508,16 @@ const RULES = {
     const allowed = report.grammar.allowedFunctions;
     for (const [xf, root] of [...pkg.viewDocs(), ...pkg.processDocs()]) {
       for (const elem of iter(root)) {
-        if (localName(elem.tag) === 'script') continue;
+        const tag = localName(elem.tag);
+        if (tag === 'script') continue;
         const sources = [];
         for (const [attr, value] of Object.entries(elem.attrib)) {
           if (['select', 'test', 'match'].includes(attrLocal(attr))) sources.push(value);
           sources.push(...expressions(value));
         }
-        if (elem.text) sources.push(...expressions(elem.text));
+        // a view's <style> is CSS, which the tenant checks rule by rule: a brace there opens a rule, and
+        // var(), rgba() or calc() in it are CSS functions, never XPath (its attributes are still read)
+        if (elem.text && tag !== 'style') sources.push(...expressions(elem.text));
         for (const source of sources) {
           const stripped = source.replace(QUOTED, "''");
           for (const m of stripped.matchAll(FUNCTION_CALL)) if (!allowed.has(m[1]) && !NOT_FUNCTIONS.has(m[1])) report.add('G03', { file: xf.path, line: elem.line, function: m[1] });
