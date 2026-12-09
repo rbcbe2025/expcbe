@@ -252,6 +252,9 @@ test('deploy: boot page, datatypes, webshare, pipeline record; a second deploy r
   // the sign-in fields (measured 2026-11-30): the text box fills its 44 px field, and the focus ring's variable is set from the button
   assert.match(boot, /\.signupCard \.xios-input input\{[^}]*height:auto!important;align-self:stretch;margin:0!important/);
   assert.match(boot, /add\(d,"cbe-fit",css\);tint\(d,0\);/); assert.match(boot, /setProperty\("--signup-primary-bg",c\)/);
+  // the page background (measured 2026-12-10): the runtime draws it at its own size from the top left, so the kit's
+  // 1,600 x 1,000 page left a black band on a larger screen; there it covers, and smaller screens keep it as it was
+  assert.match(boot, /@media \(min-width:1601px\),\(min-height:1001px\)\{#\\\\!bgimage\{background-size:cover!important\}\}/);
   assert.ok(project().docs.get('.types.xml').bytes.length > 10000);
   assert.match(shares[0].description, /^Stage: Development, Deploy: 4242 \[\[\]\] Plugin probe, Project: probe, ProjectHref: home:\/\/Applications\/probe$/);
   const stored = folders.get(folders.get(PIPES).children.get('probe')).docs.get('probe_pipeline'), rec = stored.bytes.toString();
