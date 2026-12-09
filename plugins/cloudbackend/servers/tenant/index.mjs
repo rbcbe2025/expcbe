@@ -25,7 +25,7 @@ import { dirname, join, posix, resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lint } from '../build/index.mjs';
-import { ToolError, extOf, packageAt, textFiles } from '../shared/package-folder.mjs';
+import { ToolError, extOf, isText, packageAt, textFiles } from '../shared/package-folder.mjs';
 
 export { ToolError };
 
@@ -404,7 +404,8 @@ async function uploadProject({ path, project_name, project, tenant, lint: runLin
   const { root, files } = packageAt(path);
   let linted = 'skipped (lint: false)';
   if (runLint) {
-    const res = lint(textFiles(files), 'build');
+    // as lint_project reads a folder: the files not read as text (an image, a PDF) are in the package too, so a link to one resolves (G07)
+    const res = lint(textFiles(files), 'build', null, { binaries: files.filter((f) => !isText(f.rel)).map((f) => f.rel) });
     if (!res.ok) {
       const lines = res.errors.slice(0, 30).map((e) => `${e.rule} ${e.file}${e.line ? `:${e.line}` : ''} ${e.message}${e.fix ? ` (fix: ${e.fix})` : ''}`);
       throw new ToolError(`Nothing was uploaded: lint_project (profile build) found ${res.errors.length} error(s) in ${root}.\n${lines.join('\n')}`);

@@ -404,6 +404,21 @@ test('deploy: a 300-character manifest description still reads back as serving t
   assert.equal(again.share, 'reused'); assert.equal(again.share_note, undefined);
 });
 
+test('upload lints as lint_project does by folder: a link to a binary file of the package resolves, a missing one is refused', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cbe-tenant-binary-')); TMP.push(dir);
+  writeFileSync(join(dir, 'index.xml'), readFileSync(join(PKG, 'index.xml')));
+  mkdirSync(join(dir, 'views')); mkdirSync(join(dir, 'media'));
+  writeFileSync(join(dir, 'views', 'main.xml'), '<view xmlns:xlink="http://www.w3.org/1999/xlink" name="Main" version="1" title="Plugin probe">\n  <panel name="root" type="rows" width="100%" height="100%">\n'
+    + '    <image name="logo" href="../media/logo.png"/>\n    <label name="guide" text="Guide" xlink:href="../media/guide.pdf"/>\n  </panel>\n</view>\n');
+  writeFileSync(join(dir, 'media', 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 255]));
+  writeFileSync(join(dir, 'media', 'guide.pdf'), Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0, 255]));
+  const r = await run('upload_project', { path: dir, project_name: 'withbinaries' });
+  assert.match(r.lint, /0 errors/); assert.equal(r.uploaded, 4);
+  assert.deepEqual([...folders.get(folderOf('withbinaries').children.get('media')).docs.keys()].sort(), ['guide.pdf', 'logo.png']);
+  rmSync(join(dir, 'media', 'guide.pdf'));
+  await assert.rejects(run('upload_project', { path: dir, project_name: 'withbinaries' }), /Nothing was uploaded[\s\S]*1 error[\s\S]*G07[\s\S]*guide\.pdf/);
+});
+
 test('a webshare whose description the tenant cut is read by its folder: reused, listed and verified, and its cut ProjectHref never trusted', async () => {
   for (const name of ['shopping', 'sho']) await run('upload_project', { path: PKG, project_name: name });
   // the share an earlier deploy left on 2026-11-30: 255 characters, ending in the start of the project's address
