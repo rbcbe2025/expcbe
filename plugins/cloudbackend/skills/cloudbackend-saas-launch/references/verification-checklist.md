@@ -50,7 +50,8 @@ state per row, and record their pass/fail per probe as *user-run*.
 ## 3. Writes, by read-back
 
 A document changed in JavaScript is a copy; the process writes. For every probe that writes, read the
-stored document back (`read_project_file`, or the CLI's `cat`, or the Database Explorer) and compare the
+stored document back (the deploy connector's `read_project_file`, the CLI's `cat` or the Database Explorer) and
+compare the
 value; put the read-back in `evidence/`. xios3-app-basics "Pitfalls measured on a console-loaded
 application" has the five write traps.
 

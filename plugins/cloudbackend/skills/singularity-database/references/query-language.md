@@ -2,7 +2,7 @@
 
 The search grammar shared by REST POST /query and XIOS/3 searches.
 
-2 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+2 topics from the published CloudBackend documentation, generated on 2026-12-09. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 

@@ -1,8 +1,8 @@
 # The CRM — e-mail to your users
 
-The built-in CRM sends the e-mails a deployed application's users get: verification and welcome mails, reminders, account deletion. Setting it up (Owner only, relay host), mails, rules, templates, settings and deploying them.
+The built-in CRM sends the e-mails a deployed application's users get: verification and welcome mails, reminders, account deletion. Connecting a mail host, writing the mails, their design, the rules that send them, and publishing.
 
-1 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+1 topics from the published CloudBackend documentation, generated on 2026-12-09. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 

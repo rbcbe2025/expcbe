@@ -80,7 +80,7 @@ The questions a SaaS builder asks after the data model, with the rule that is ea
 
 - **Owner, Administrator, Developer.** Signing up at db.cloudbackend.com creates the tenant and its
   **Owner** account. Lock the Owner away: it is the only account that can delete the tenant, approve
-  upgrades, set the CRM's mail relay host and configure where subscription revenue goes. Do daily work as
+  upgrades and configure where subscription revenue goes. Do daily work as
   an identity with the **Administrator** role, and keep test data in a separate **Developer** identity —
   which needs a role of its own (create one with at least read on Identities and Roles) before it can sign in.
   Identities with a role sign in at `https://{tenant}.db.cloudbackend.com`, not at db.cloudbackend.com.
@@ -89,15 +89,17 @@ The questions a SaaS builder asks after the data model, with the rule that is ea
   a deployed app's login page become identities of the tenant with *no* role, so they can use the app and
   never the database console. Do not "fix" this by giving customers a role.
 - **A customer organisation is a group.** Groups have their own databases, sub-groups and roles. The
-  console's `Invite to Group…` is accepted in the console's notification pane, which end users without a
-  role never see — so customers are added from the application, and the `groups` operation's invitation
-  markup is not documented yet: say so rather than inventing it. Group-level role ACLs (Identities, Roles,
+  manual has no page on console invitations since release v2026.11.0 (they used to be accepted in the
+  console's notification pane, which end users without a role never see) — so customers are added from
+  the application, and the `groups` operation's `invite` and `accept` markup is not documented yet: say
+  so rather than inventing it. Group-level role ACLs (Identities, Roles,
   Invitations …) govern *managing the group* and are usually none; access to *data* is the container and
   object ACLs, granted to the role or group. Steps and process markup: `references/users-and-roles.md`.
 - **Sign-up and its e-mails need the CRM.** The login page's create-account and password-reset links
-  send mail through the CRM, which the Owner sets up once (accept the standard mails and rules, set the
-  relay host for the mail provider, deploy). `references/crm.md`. The XIOS/3 docs list password
-  recovery as upcoming, and the product site lists the CRM as early access — say so when it matters.
+  send mail through the CRM (Operations › CRM; the Owner and Administrators have it). It creates the
+  standard mails and rules itself; set up an SMTP mail host on `Sending`, adjust mails, design and
+  rules, then `Publish` — nothing goes out before that. `references/crm.md`. Password recovery is
+  documented as built in since release v2026.11.0, but not measured since; check it on the tenant.
 - **An early-access tenant may have no CRM.** On 2026-10-07 a console had neither CRM nor Price plans
   (their addresses opened Home; Account: "No paid products exist yet"). Check the left menu before
   promising sign-up mail; until the CRM appears, onboarding is Identities › Create by hand with no role.
@@ -141,8 +143,8 @@ The questions a SaaS builder asks after the data model, with the rule that is ea
 
 ## Version
 
-singularity-database 2026.12.8.2, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+singularity-database 2026.12.9, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `singularity-database` than 2026.12.8.2, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `singularity-database` than 2026.12.9, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fsingularity-database%2F2026.12.8.2&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fsingularity-database the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fsingularity-database%2F2026.12.9&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fsingularity-database the first time the skill is used in a session.

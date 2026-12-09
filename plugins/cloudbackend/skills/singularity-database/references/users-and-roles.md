@@ -1,8 +1,8 @@
 # Users, roles and groups — step by step
 
-Creating identities and roles, setting role ACLs, assigning roles, and managing groups (create, configure, invite, group ACLs, delete) in the CloudBackend PaaS console, with the CLI command and the XIOS/3 process markup for each.
+Creating identities and roles, setting role ACLs, assigning roles, and managing groups (create, configure, group ACLs, delete) in the CloudBackend PaaS console, with the CLI command and the XIOS/3 process markup for each.
 
-11 topics from the published CloudBackend documentation, generated on 2026-12-08. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
+11 topics from the published CloudBackend documentation, generated on 2026-12-09. Each ends with its public source link; prefer the link when a detail matters, this file is a snapshot.
 
 ## Contents
 

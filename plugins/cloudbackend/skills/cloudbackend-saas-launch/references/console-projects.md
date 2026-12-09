@@ -1,6 +1,7 @@
 # A product as a project in the console: design, website, docs and the app
 
-Hand-written, measured 2026-11-26 in the CloudBackend PaaS console's **Projects** section, on a throwaway project.
+Hand-written, measured 2026-11-26 in the **Projects** section of the CloudBackend PaaS console
+(`https://<tenant>.db.cloudbackend.com/`, where the user signs in themselves), on a throwaway project.
 Use it when the work goes through the console instead of the plugin's tenant server (Claude Desktop chat,
 claude.ai), or when the owner wants a website and user docs beside the app. Sections 1 to 6 are **console**: a
 click path, no API; section 7 is the same project made by the tenant server's tools. Labels are quoted as the console shows them; where a screen differs, the console wins, and the

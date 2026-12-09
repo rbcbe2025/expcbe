@@ -1,19 +1,19 @@
 {
-  "generated": "2026-12-08",
+  "generated": "2026-12-09",
   "skills": [
     {
       "name": "cloudbackend-rest-api",
-      "version": "2026.12.8",
-      "content_hash": "e1d7188020ff3b54",
-      "sha256": "8a7bc1f9ccd628ae1a670825b5e856466efd565017e96926fe0bbdf105f5278d",
+      "version": "2026.12.9",
+      "content_hash": "1f1d2c5a08936613",
+      "sha256": "6127dfb1201fab7b27001e2d35472dc889340f530d41811a1ef07a8d67b6a5fb",
       "files": 15
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.12.8",
-      "content_hash": "d778434a1e5a9c22",
-      "sha256": "ad47f74a921d4524114126c83072d0af5a8ad20fe4278c61c8ce6236d7a2c41c",
-      "files": 26
+      "version": "2026.12.9.4",
+      "content_hash": "363a977706966f5d",
+      "sha256": "58b7314a67cb870598f069c3bfa4cadd760c0509519c37f98ca4f549e655b21f",
+      "files": 27
     },
     {
       "name": "cloudbackend-sdk",
@@ -24,9 +24,9 @@
     },
     {
       "name": "singularity-database",
-      "version": "2026.12.8.2",
-      "content_hash": "6ef7ed336b499aaa",
-      "sha256": "b0becfddc496de98946776586bb32e2c5e6874e22ad255171b2cc34da65c8e4f",
+      "version": "2026.12.9",
+      "content_hash": "a02c544d5ad33682",
+      "sha256": "d1ea232a30d7d185012e2625fc686ac95469eadb9385bc368ca840dae64046be",
       "files": 9
     },
     {

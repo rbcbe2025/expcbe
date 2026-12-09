@@ -107,7 +107,7 @@ phase's work and question; open it at W0.
 | Phase | Does | Gate (evidence line) |
 | --- | --- | --- |
 | W0 Open | context file, opening round, plan card; the route files take: the tenant server (`tenant_status`; else `tenant_signin`, the user signs in on its page; then `tenant_status` with `wait_seconds`), else the console with the user's help (`references/deploy-rules.md`) | plan card sent: `W0 open — plan card; client; route; browser` |
-| W1 Spec | `docs/spec.md` (`references/project-layout.md`): v1 vs v2, screens, records, roles and ACLs, channels each with a cost line, SEO/GEO, probes | user yes |
+| W1 Spec | `docs/spec.md` (`references/project-layout.md`): v1 vs v2, screens, records, roles and ACLs, channels each with a cost line, SEO/GEO, probes, a decision per row of `references/launch-register.md` | user yes |
 | W2 Design | xios3-app-basics design kit: brief, mood board, token theme, phone and desktop | the direction confirmed |
 | W3 Data | launch-path step 1 (singularity-database) | its check |
 | W4 Build | the kit's first version, then views and processes; `lint_project` profile `build` before **every** upload; `create_project` (ask first), `upload_project`, `deploy` with `project` (Private Preview) | lint 0 errors; `W4 build — lint …; upload N files ok; deploy dev <url> <UTC>` |
@@ -115,7 +115,7 @@ phase's work and question; open it at W0.
 | W6 Harden | `references/security-legal-checklist.md`, the login gate re-verified, `references/seo-geo-on-a-webshare.md`, `lint_project` profile `ship`; `reports/validation.md` | lint ship 0 errors |
 | W7 Document | README, INSTALL, REQUIREMENTS, manual (a section per screen), `docs/api.md`, probes dated | they exist |
 | W8 Ship | `upload_project` with `project`, then the console (xios3-app-basics `deployment-pipeline.md`): Project › Test as → Mark as Verified → Make Live → Connect Domain; `verify_deployment` after **each** move | Live verified; the domain on the address card |
-| W9 Report | `benchmark_project`, then `scripts/report.mjs` (`references/reports.md`); `references/benchmark-baseline.md` cited | every row has a Source |
+| W9 Report | `benchmark_project`, then `scripts/report.mjs` (`references/reports.md`); `references/benchmark-baseline.md` cited; the register's status per row | every row has a Source |
 
 **Sub-agents** (Claude Code): `xios3-view-author` and `xios3-process-author` in parallel on separate files at W4,
 `xios3-ui-tester` at W5. Without them, the same work in the order data → view → process → lint → probes.
@@ -145,8 +145,8 @@ and `create_project` change the account: ask the owner first. Reading needs no y
 2. Open the owner skill for that step and do the work there; give console actions as exact paths, owner-only ones marked.
 3. End with the step's check; tick it only when the user confirmed it (a deferred step says why). Test identities are
    the user's to create and sign in with, in a private window: say so at the pre-flight and when a step needs one.
-4. Keep evidence: for anything the app writes, the stored document read back (`read_project_file` or the CLI's `cat`),
-   never the screen.
+4. Keep evidence: for anything the app writes, the stored document read back (deploy connector, CLI `cat` or Database
+   Explorer), never the screen.
 
 Clients: Claude Code and Cowork run every step with the plugin's servers (sub-agents in Claude Code; the desktop app's
 built-in browser opens the sign-in page); in Claude Desktop chat and claude.ai files go up through the console's
@@ -165,19 +165,22 @@ realm may add CloudBackend's deploy connector (`references/deploy-connector.md`)
 
 ## Bundled references
 
-- `references/launch-path.md` (generated): the path, one section per step.
-- `references/build-phases.md`: W0–W9 in full, the sub-agents and the routes.
-- `references/deploy-rules.md`: what each tool does and returns, the REST rules; `deploy-connector.md`: a realm account's connector.
-- `references/tenant-grammar.md` (`.json`: the build server's table): lint rules G01–G20 and their fixes.
-- `references/project-layout.md`, `references/verification-checklist.md`, `references/security-legal-checklist.md`, `references/seo-geo-on-a-webshare.md`, `references/ai-and-integrations-via-proxy.md`, `references/benchmark-method.md`, `references/benchmark-baseline.md`.
-- `references/reports.md`: every project's documents and reports; `sharing.md`: what may be sent; `library.md`: reuse.
-- `references/proxy-and-channels.md` (generated): the manual's proxy pages.
-- `references/returning-tasks.md`: a field, a screen, access, prices, a release, a rollback, a domain.
+All in `references/`:
+
+- `launch-path.md` (generated): the path, one section per step.
+- `build-phases.md`: W0–W9 in full, the sub-agents and the routes.
+- `deploy-rules.md`: what each tool does and returns, the REST rules; `deploy-connector.md`: a realm account's connector.
+- `tenant-grammar.md` (`.json`: the build server's table): lint rules G01–G20 and their fixes.
+- `launch-register.md`: what every app decides, builds or rules out.
+- `project-layout.md`, `verification-checklist.md`, `security-legal-checklist.md`, `seo-geo-on-a-webshare.md`, `ai-and-integrations-via-proxy.md`, `benchmark-method.md`, `benchmark-baseline.md`.
+- `reports.md`: every project's documents and reports; `sharing.md`: what may be sent; `library.md`: reuse.
+- `proxy-and-channels.md` (generated): the manual's proxy pages.
+- `returning-tasks.md`: a field, a screen, access, prices, a release, a rollback, a domain.
 
 ## Version
 
-cloudbackend-saas-launch 2026.12.8, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+cloudbackend-saas-launch 2026.12.9.4, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-saas-launch` than 2026.12.8, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-saas-launch` than 2026.12.9.4, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-saas-launch%2F2026.12.8&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-saas-launch the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-saas-launch%2F2026.12.9.4&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-saas-launch the first time the skill is used in a session.

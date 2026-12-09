@@ -21,8 +21,8 @@ rules for pushing files by hand. Routes and their order: `build-phases.md` (W0).
 The session lives in a file only the user can read and is never in a tool result; a 401 deletes it, and
 `tenant_signin` starts a new one.
 
-**A new app gets a console Project**, where Test starts: `create_project` (ask first), then `project` on
-`upload_project` and `deploy` (`console-projects.md`, section 7).
+**A new app gets a console Project**, where Test starts: `create_project` (ask first), `upload_project`, `deploy` with
+`project`; once verified, `upload_project` with `project` (`console-projects.md`, section 7).
 
 Where the sign-in page opens, and never over SSH: `build-phases.md`, W0. Test, Live and a domain are console
 steps on every route.

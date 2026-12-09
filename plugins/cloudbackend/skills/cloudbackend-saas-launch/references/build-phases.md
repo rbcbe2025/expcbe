@@ -45,7 +45,8 @@ the pricing line. Every channel row carries its cost line: provider, model or pl
 it, and what one call costs at the expected size (`ai-and-integrations-via-proxy.md`); with no model chosen yet,
 an estimate from the provider's published price for the default model, marked *estimate*. A channel added after
 W1, an AI call above all, is a spec change: its row with the cost line goes into `docs/spec.md` before it is
-wired. Then `report.mjs init` for `docs/REQUIREMENTS.md` (`reports.md`). One question, skipped when the plan
+wired. Every row of `launch-register.md` gets its decision under `## Launch register` (v1, v2, not for this app,
+or gap, each with its reason). Then `report.mjs init` for `docs/REQUIREMENTS.md` (`reports.md`). One question, skipped when the plan
 card settled it: "v1 is these N features; the rest is v2 — yes?"
 Gate: `docs/spec.md` exists and the user said yes. Evidence: `W1 spec — docs/spec.md: N features, N screens, N kinds · user yes <UTC>`.
 
@@ -94,7 +95,7 @@ Gate: lint 0 errors, upload done, deploy returned a URL. Evidence: `W4 build —
    repair loop). Without a browser tool, hand the probes over in the same reply, not as an offer: the table with
    exact URLs and the expected state per row, a fresh private window, and a request for pass or fail per probe;
    record the answers as *user-run*.
-3. Every document the app writes is read back (`read_project_file`, or the CLI's `cat`) before a write is believed.
+3. Every document the app writes is read back before a write is believed (`verification-checklist.md`, section 3).
 4. Load timings and Lighthouse: `perf.mjs` and `lighthouse.mjs` (`reports.md`), or run by the user
    (*user-run*), or "not run"; with the route, the preset, the profile and the date.
 No question, except "may I download Lighthouse?" or "paste the numbers" when nothing here can run it.
@@ -149,7 +150,8 @@ readout (in Claude Code, `/cost`) in `evidence/client.json`, or left out. Then `
 writes `reports/benchmark.md` and `reports/wins.md` with a Source on every row: lines by who maintains them, time
 and tokens per phase, the W5 rows. `benchmark-method.md` says how each row is obtained and worded;
 `benchmark-baseline.md` is the reference table cited beside it, never merged into it. Copy the table into
-`## Benchmark` and the reply with its Source column. Then `sharing.md`: what the user may send to CloudBackend,
+`## Benchmark` and the reply with its Source column. Give every register row its status in `docs/spec.md` and put
+the count line of `launch-register.md` in the reply, naming each gap. Then `sharing.md`: what the user may send to CloudBackend,
 asked once. Then hand over steps 4, 5 and 6 if pending, and step 8.
 One question: "build the React twin for a like-for-like row? About twice the tokens and an hour; default no."
 Gate: every row has a Source; no comparison row exists without a twin measured on the same spec. Evidence: `W9 report — benchmark N rows (N measured, N reference, N not on this client); twin: not built <UTC>`.

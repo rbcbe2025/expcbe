@@ -36,7 +36,13 @@ Then, on **every** other call:
 Authorization: WRAP access_token=<session>
 ```
 
-Log out with `DELETE /login`. `GET /healthcheck` needs no token.
+Log out with `DELETE /login`. `GET /healthcheck` needs no token. Neither does `GET /version`, whatever its
+card says: it answers the server's release as plain text (`26.1208.1-…` on 2026-12-09), which tells you
+that you reach the API and which release you are talking to.
+
+**Do not retry a failed login in a loop.** After too many wrong passwords in 15 minutes, for the identity
+or from your address, the server answers `429` with a `Retry-After` header (seconds). Until the block ends
+the right password is refused too, and each new block lasts twice as long. Wait, then ask the user again.
 
 **The trap that costs the most time:** the published OpenAPI specification declares no security scheme,
 so a client generated from it (openapi-generator, Kiota, orval, …) sends *no* Authorization header and
@@ -195,6 +201,7 @@ Identity tag (73). Tenant administration: the Tenant tag (75).
 | `401` | No or expired token — or a generated client that never sent one (§1). Log in again. |
 | `403` | Token fine, ACL says no (§3). |
 | `404` | Wrong id, or an object/container that was deleted. |
+| `429` | Too many failed sign-ins, MFA codes or webshare passwords (§1); the spec lists it on 5 operations. Wait the seconds in `Retry-After`. It is not a wrong password and not a lost session. |
 | `500` | Server-side. Retry once; then report with the request body. |
 
 Parse responses as XML, never with string matching: namespaces (`atom:`, `dc:`, `db:`) are real, and
@@ -235,8 +242,8 @@ its own skill, `singularity-database`; the native C++/Java/Swift libraries are `
 
 ## Version
 
-cloudbackend-rest-api 2026.12.8, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+cloudbackend-rest-api 2026.12.9, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-rest-api` than 2026.12.8, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-rest-api` than 2026.12.9, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-rest-api%2F2026.12.8&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-rest-api the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-rest-api%2F2026.12.9&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-rest-api the first time the skill is used in a session.

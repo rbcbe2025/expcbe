@@ -96,6 +96,9 @@ README, manual (one section per screen), api.md; agent notes
 
 ## Pricing
 free v1 | invoice (launch step 6)
+
+## Launch register (every row of launch-register.md; status filled in at W9)
+| Row | Decision: v1, v2, not for this app, gap | Reason | Status |
 ```
 
 ## Template: `docs/README.md`

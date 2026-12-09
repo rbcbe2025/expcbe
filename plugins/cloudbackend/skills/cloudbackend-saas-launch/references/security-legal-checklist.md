@@ -37,7 +37,7 @@ have reviewed; the workflow drafts placeholders and says so.
 
 - Does: TLS on every address, a Let's Encrypt certificate for a connected domain, the login screen,
   identities and roles, container and object ACLs, proxies that keep keys out of the browser.
-- Does not: a password-recovery flow on every tenant (documented as upcoming; it depends on the CRM), a
+- Does not: a password-recovery flow on every tenant (documented since v2026.11.0, unmeasured; its mail needs the CRM), a
   subscription-status check, a captcha source for in-app sign-up without the CRM, a test mode for payments.
   `references/launch-path.md` "What is not settled yet" has the list with sources; say so at the row,
   with the source, instead of promising.

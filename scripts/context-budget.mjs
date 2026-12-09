@@ -16,13 +16,16 @@ import {PLUGIN_DIR, fail} from './lib.mjs';
 // Raised to 28,700 on 2026-11-28 (Robin's choice): the Deployments board measured 2026-11-27 rewrote
 // deployment-pipeline.md (+4,500 bytes); moving its console-upload sections out and tightening launch-path step 7
 // took back 3,000, and the rest (~28,600) is the new board's click path, which a run needs.
-const LIMITS = {alwaysTokens: 800, skillBytes: 16384, descriptionChars: 500, buildRunTokens: 28700};
+// Raised to 31,100 on 2026-12-09 (Robin's choice): the launch register (references/launch-register.md, ~2,300 tokens)
+// is read at W1 so every new app decides each of its rows in docs/spec.md, and again at W9 for the status.
+const LIMITS = {alwaysTokens: 800, skillBytes: 16384, descriptionChars: 500, buildRunTokens: 31100};
 const RUN = [   // [skill, file, section heading or null]: a typical build-and-deploy run, phase by phase
   ['cloudbackend-saas-launch', 'SKILL.md'], ['xios3-app-basics', 'SKILL.md'],
   ['cloudbackend-saas-launch', 'references/build-phases.md'],
   ['cloudbackend-saas-launch', 'references/launch-path.md', /^#+ Pre-flight/i],
   ['cloudbackend-saas-launch', 'references/launch-path.md', /^#+ 1\. /],
   ['cloudbackend-saas-launch', 'references/project-layout.md'],
+  ['cloudbackend-saas-launch', 'references/launch-register.md'],   // W1 decides every row; W9 re-reads it for the status
   ['xios3-app-basics', 'references/layouts.md'],   // design-brief.md is read only without a shell (the kit's script writes the brief)
   ['xios3-app-basics', 'references/login.md'],
   ['cloudbackend-saas-launch', 'references/tenant-grammar.md'], ['cloudbackend-saas-launch', 'references/deploy-rules.md'],
