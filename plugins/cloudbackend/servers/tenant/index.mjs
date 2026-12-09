@@ -390,7 +390,8 @@ async function createProject({ name, tenant }) {
     status: created ? 'created: a group of type project under the account, private, with a drive of its own; it counts toward the account\'s group limit' : 'already there: the group was left as it is',
     code: `p${p.id}://Development, each app in a folder of its own`, pipeline,
     console: `https://${s.tenant}.db.cloudbackend.com/ shows it under Projects; the console adds Resources/Settings/project.xml itself when the Project is opened`,
-    next: `upload_project with project "${p.name}" puts the app in Development, which the Deployments board's Project card reads; deploy with project "${p.name}" keeps the Private Preview on the same row.`,
+    next: `upload_project without project puts the user's own copy in home://Applications, and deploy with project "${p.name}" publishes that copy as the Private Preview on this Project's row. `
+      + `Once verify_deployment passes, upload_project with project "${p.name}" puts the app in Development, which the Deployments board's Project card reads.`,
   };
 }
 
@@ -610,7 +611,9 @@ function backupRecord(tenant, name, bytes) {
 }
 
 async function writePipeline(s, { projectName, slug, url, project = null }) {
-  const now = new Date().toISOString().slice(0, 19), container = `home://Applications/${projectName}`;
+  // Local time, as the console stamps every card and history line (its format-date('yyyy-MM-ddTHH:mm:ss')): a UTC stamp
+  // put this card an hour before the Project card of the same minute (measured 2026-12-09), and the board sorts by it.
+  const now = localStamp(), container = `home://Applications/${projectName}`;
   const card = { slug, url, container, user: s.name, userName: s.username, now };
   let pipes, key, name, dir, fresh;
   if (project) {

@@ -140,8 +140,13 @@ export const contribute = (project, piece) => { seen.push(['contribute', project
 export const send = async (project, opts) => { seen.push(['send', project, opts]); return { sent: false, reason: '"## Sharing" has no "numbers: yes"' }; };
 `);
 Object.assign(process.env, { CBE_API: `${BASE}/v1`, CBE_AUTH: `${BASE}/auth`, CBE_SHARE_URL: `${BASE}/share/{host}`, CBE_SESSION_DIR: SESSIONS, CBE_SHARE_SCRIPT: join(SHARE, 'share.mjs') });
+// A zone that is never UTC, so a UTC stamp where the console writes local time is nine hours off on any computer.
+process.env.TZ = 'Asia/Tokyo';
 const T = await import('./index.mjs');
 const run = (name, args = {}) => T.TOOLS[name].run(args);
+/** Whether a record's date (yyyy-MM-ddTHH:mm:ss, no zone) is this computer's local time now, as the console's
+ *  format-date('yyyy-MM-ddTHH:mm:ss') writes every date in a pipeline record and a copy's record. */
+const isLocalNow = (stamp) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(stamp) && Math.abs(new Date(stamp) - Date.now()) < 60000;
 
 const PKG = mkdtempSync(join(tmpdir(), 'cbe-tenant-pkg-'));
 const put = (rel, text) => { mkdirSync(dirname(join(PKG, rel)), { recursive: true }); writeFileSync(join(PKG, rel), text); };
@@ -246,6 +251,9 @@ test('deploy: boot page, datatypes, webshare, pipeline record; a second deploy r
   const stored = folders.get(folders.get(PIPES).children.get('probe')).docs.get('probe_pipeline'), rec = stored.bytes.toString();
   assert.match(rec, /<development><deploy version="1.0" internal-version="probe" href="[^"]+acme-sara-probe"/); assert.match(r.pipeline, /^wrote .*byte for byte, stored as text\/xml/);
   assert.equal(stored.type, 'text/xml', 'the stored type is fixed after the upload'); assert.equal(stored.keys.root, 'pipelines');
+  // the card and its history line are stamped in local time (measured 2026-12-09: a UTC card read an hour before its Project card)
+  const cardDates = [...rec.matchAll(/ date="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(cardDates.length >= 2 && cardDates.every(isLocalNow), `local time, not UTC, in ${cardDates}`);
   const again = await run('deploy', { project_name: 'probe' });
   assert.equal(again.share, 'reused'); assert.match(again.pipeline, /^updated .*probe_pipeline/); assert.equal(shares.length, 1);
   const rec2 = folders.get(folders.get(PIPES).children.get('probe')).docs.get('probe_pipeline').bytes.toString();
@@ -440,7 +448,8 @@ test('create_project: the group, Development and the pipeline as the console mak
   assert.equal(projectGroups.length, 0);
   const r = await run('create_project', { name: ' Tasks ' });
   assert.equal(r.project, 'Tasks'); assert.match(r.status, /^created/); assert.equal(r.drive, `p${r.project_id}://`);
-  assert.match(r.next, /upload_project with project "Tasks".*deploy with project "Tasks"/);
+  // the order that works: deploy publishes the copy in home, so the upload into the Project comes after the preview is verified
+  assert.match(r.next, /^upload_project without project .*home:\/\/Applications.*deploy with project "Tasks" publishes that copy.*Once verify_deployment passes, upload_project with project "Tasks" puts the app in Development/);
   const g = projectGroups[0], root = folders.get(g.folderId), code = `p${g.id}://Development`;
   assert.equal(r.project_id, g.id);
   assert.deepEqual(g.form, { name: 'Tasks', alias: 'sara', application: 'open', visibility: 'private', type: 'project' });
@@ -497,6 +506,10 @@ test('deploy with project: the Private Preview card goes into the copy\'s record
   assert.match(record(), new RegExp(`^<pipelines name="Tasks"><copy pipeline="p${g.id}://Deployments/pipeline\\.xml" client="Web" folder="home://Applications/tasks" from-version="" from-print="" copy-print="" made="[0-9T:-]{19}"/>`
     + '<pipeline name="Web"><development><deploy version="1\\.0" internal-version="tasks" href="[^"]+acme-sara-tasks"[^>]*container="home://Applications/tasks"'));
   assert.match(record(), /<\/deploy><\/development><\/pipeline><\/pipelines>$/);
+  // one clock in the record: the card's dates are local time like the copy's made=, so the Private Preview card and the
+  // Project card of the same minute show the same hour on the board
+  const stamps = [...record().matchAll(/ (?:made|date)="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(stamps.length >= 3 && stamps.every(isLocalNow), `local time, not UTC, in ${stamps}`);
   assert.ok(!folders.get(PIPES).children.has('tasks'), 'no tenant-wide pipeline for an app in a Project');
   const again = await run('deploy', { project_name: 'tasks', project: g.id });
   assert.equal(again.share, 'reused'); assert.match(again.pipeline, /^updated home:\/\/Settings\/Copies\/p\d+__tasks\.xml \(the Private Preview card tasks/);

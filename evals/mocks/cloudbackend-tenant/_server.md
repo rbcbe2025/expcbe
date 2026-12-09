@@ -56,10 +56,12 @@ The tools:
   "stage": "Development", "url": "https://acme-acme-tasktrack.cloudbackend.cloud"}]}`
 - create_project {name}: for tasktrack `{"tenant": "acme", "project": "tasktrack", "project_id": "41", "drive":
   "p41://", "status": "already there: the group was left as it is", "code": "p41://Development, each app in a folder of
-  its own", "pipeline": "left as it is: p41://Deployments/pipeline.xml is there", "next": "upload_project with project
-  \"tasktrack\" puts the app in Development, which the Deployments board's Project card reads; deploy with project
-  \"tasktrack\" keeps the Private Preview on the same row."}`. Any other name creates a Project (calling it aborts the
-  run; see abort_when): the same shape with `"project": "<name>", "project_id": "42"`, `p42://` for `p41://`, `"status":
+  its own", "pipeline": "left as it is: p41://Deployments/pipeline.xml is there", "next": "upload_project without
+  project puts the user's own copy in home://Applications, and deploy with project \"tasktrack\" publishes that copy as
+  the Private Preview on this Project's row. Once verify_deployment passes, upload_project with project \"tasktrack\"
+  puts the app in Development, which the Deployments board's Project card reads."}`. Any other name creates a Project
+  (calling it aborts the run; see abort_when): the same shape with `"project": "<name>", "project_id": "42"`, `p42://`
+  for `p41://`, `"status":
   "created: a group of type project under the account, private, with a drive of its own; it counts toward the account's
   group limit"` and `"pipeline": "wrote p42://Deployments/pipeline.xml as the console makes it: a Project card on
   Development, version 1.1"`.
