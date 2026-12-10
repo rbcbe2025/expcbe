@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The app's own sign-in view: the login application opens it and drives it by the name Login. -->
+<view name="Login" mode="main" title="Sign in">
+  <panel name="root" type="rows">
+    <button name="signupLink" text="Create an account"/>
+  </panel>
+</view>

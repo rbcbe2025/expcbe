@@ -21,4 +21,9 @@
       <operation name="call" step="resend"/>
     </step>
   </process>
+  <!-- what the runtime allows, so no finding: a default variant beside a phone one (G02), and a process loaded
+       before sign-in that only drives the sign-in view Login (G20) -->
+  <view name="Guide" xlink:actuate="onRequest" xlink:href="views/guide.xml"/>
+  <view name="Guide" screen="phone" xlink:actuate="onRequest" xlink:href="views/guide-phone.xml"/>
+  <process xlink:actuate="onLoad" xlink:href="processes/signup.xml"/>
 </application>

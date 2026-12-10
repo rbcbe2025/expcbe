@@ -49,6 +49,8 @@ const PLATFORM_HOSTS = ['.cloudbackend.com', '.cloudbackend.cloud'];
 // Internal schemes a link may use without pointing at a package file.
 const EXTERNAL_SCHEMES = ['http:', 'https:', 'xios:', 'home:', 'tenant:', 'icon:', 'data:', 'mailto:', 'tel:', 'javascript:', 'blob:', 'about:', 'host:'];
 const LOGIN_PROCESS_HREF = 'xios://apps/login.xml';
+// The view the login application opens before sign-in and drives by this name (its own, or the app's <login><view>).
+const SIGNIN_VIEW = 'Login';
 export const PROFILES = ['build', 'ship'];
 const SEVERITIES = ['error', 'warning', 'info'];
 
@@ -495,12 +497,14 @@ const RULES = {
         const name = view.attrib.name || '';
         if (name) { if (!seen.has(name)) seen.set(name, []); seen.get(name).push([view.line, view.attrib.screen || '']); }
       }
+      // Variants of one view share its name: the runtime keeps the first whose screen= query matches, and the one
+      // without screen= only when none does. Two with the same screen= (two without one included) are the finding,
+      // on the declaration that repeats it.
       for (const [name, decls] of seen) {
         if (decls.length < 2) continue;
-        const screens = decls.map((d) => d[1]);
-        if (screens.includes('') || new Set(screens).size !== screens.length) {
-          report.add('G02', { file: app.manifest.path, line: decls[1][0], detail: `view name ${repr(name)} is declared ${decls.length} times without a distinct screen= on each` });
-        }
+        const screens = new Set();
+        const repeat = decls.find(([, screen]) => { if (screens.has(screen)) return true; screens.add(screen); return false; });
+        if (repeat) report.add('G02', { file: app.manifest.path, line: repeat[0], detail: `view name ${repr(name)} is declared ${decls.length} times without a distinct screen= on each` });
       }
     }
   },
@@ -734,7 +738,16 @@ const RULES = {
       const file = app.manifest.path, login = find(app.manifest.root, 'login');
       if (!login) continue;
       const loginProcs = app.manifestProcesses.filter((p) => (p.attrib[XLINK_HREF] || '').trim() === LOGIN_PROCESS_HREF);
-      const others = app.manifestProcesses.filter((p) => !loginProcs.includes(p));
+      // A process loaded before sign-in that only drives the sign-in view (an app's own sign-up on its own sign-in
+      // view): after sign-in the login application starts the first process that is not onLoad, so it is not the
+      // main process and may stay onLoad. Every trigger in it names the view Login, and it has at least one.
+      const signinOnly = (p) => {
+        if ((p.attrib[XLINK_ACTUATE] || '') !== 'onLoad') return false;
+        const root = p.children.length ? p : pkg.processFiles[pkg.resolve(file, p.attrib[XLINK_HREF] || '')]?.root;
+        const triggers = root ? [...iter(root)].filter((e) => localName(e.tag) === 'trigger') : [];
+        return triggers.length > 0 && triggers.every((t) => t.attrib.view === SIGNIN_VIEW);
+      };
+      const others = app.manifestProcesses.filter((p) => !loginProcs.includes(p) && !signinOnly(p));
       if (!loginProcs.length) report.add('G20', { file, line: login.line, detail: '<login> is declared but no <process xlink:href="xios://apps/login.xml"/> loads the login application' });
       else {
         const first = loginProcs[0];

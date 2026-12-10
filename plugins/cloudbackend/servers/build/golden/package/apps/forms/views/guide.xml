@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<view name="Guide" mode="main" title="Guide">
+  <panel name="root" type="rows">
+    <button name="close" text="Close"/>
+  </panel>
+</view>

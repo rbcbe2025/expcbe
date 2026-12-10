@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Loaded before sign-in (onLoad), it only drives the sign-in view Login: not the main process, so no G20 finding. -->
+<process name="formsSignup">
+  <trigger view="Login" component="signupLink" event="Select" step="show"/>
+  <step id="show">
+    <alias name="shown" value="yes" model="value"/>
+  </step>
+</process>

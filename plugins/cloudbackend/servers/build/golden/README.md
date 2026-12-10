@@ -47,6 +47,14 @@ view and process). It also carries a view and a process inline, which are read a
 process file are: G03 in the view, G04 and G19 in the process. G10 and G18 still read the root
 manifest only.
 
+Two declarations at the end of that manifest must give no finding, and an engine that flags either
+fails the record. `Guide` has a variant without `screen=` beside a phone variant: the runtime keeps
+the first variant whose query matches, and the one without `screen=` only when none does. Only two
+variants with the same `screen=` are a G02. `processes/signup.xml` is loaded `onLoad` and every
+trigger in it names the view `Login`, the sign-in view the login application drives by that name
+(`views/login.xml`). After sign-in the login application starts the first process that is not
+`onLoad`, so this process is not the main process and is no G20.
+
 When the grammar or the engine changes on purpose:
 
 ```sh

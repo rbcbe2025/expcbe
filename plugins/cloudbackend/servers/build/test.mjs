@@ -158,6 +158,19 @@ test('G02: the same view name with distinct screens is allowed', () => {
   assert.deepEqual([...rulesOf(lint(withManifest(twice), 'build', ['G02']).errors)], ['G02']);
 });
 
+test('G02: one variant without screen= is the one kept when no query matches; two with the same screen= are a finding', () => {
+  const one = '<view name="Notes" xlink:actuate="onLoad" xlink:href="views/notes.xml"/>';
+  const phone = '<view name="Notes" screen="phone" xlink:actuate="onLoad" xlink:href="views/notes.xml"/>';
+  const g02 = (views) => lint(withManifest(MANIFEST.replace(one, views)), 'build', ['G02']).errors;
+  // the default first and a phone variant after it, as the runtime documents (and workshop is built)
+  assert.deepEqual(g02(`${one}\n  ${phone}`), []);
+  assert.deepEqual(g02(`${phone}\n  ${one}`), []);
+  // two defaults, or two variants with one query: the finding is on the declaration that repeats it
+  assert.deepEqual(g02(`${one}\n  ${phone}\n  ${phone}`).map((e) => e.line), [17]);
+  assert.deepEqual(g02(`${one}\n  ${phone}\n  ${one}`).map((e) => e.line), [17]);
+  assert.match(g02(`${one}\n  ${phone}\n  ${phone}`)[0].message, /'Notes' is declared 3 times without a distinct screen= on each/);
+});
+
 test('G03: unknown functions are named, methods and quoted text are not', () => {
   const r = lint(withProcess(PROCESS.replace("{format-date('now', 'yyyy-MM-dd')}", "{formatDate('now')} {#Notes#search.getValue()}")), 'build', ['G03']);
   assert.deepEqual(r.errors.map((e) => e.rule), ['G03']);
@@ -447,6 +460,33 @@ test('G20: the login order and actuate', () => {
   const wrongOrder = fixed.replace('<process xlink:actuate="onLoad" xlink:href="xios://apps/login.xml"/>\n  ', '')
     .replace('<process xlink:actuate="onRequest" xlink:href="processes/notes.xml"/>', '<process xlink:actuate="onRequest" xlink:href="processes/notes.xml"/>\n  <process xlink:actuate="onLoad" xlink:href="xios://apps/login.xml"/>');
   assert.ok(lint(withManifest(wrongOrder), 'build', ['G20']).errors.some((e) => e.message.includes('precedes')));
+});
+
+// A process an app loads before sign-in to drive its own sign-in view: the login application opens that view and drives
+// it by the name Login, and after sign-in starts the first process that is not onLoad.
+const SIGNIN = `<?xml version="1.0" encoding="UTF-8"?>
+<process name="signup">
+  <trigger view="Login" component="signupLink" event="Select" step="show"/>
+  <step id="show"/>
+</process>
+`;
+
+test('G20: a process loaded before sign-in that only drives the sign-in view (Login) is allowed, nothing else', () => {
+  const manifest = (order) => MANIFEST.replace('<settings/>', '<settings/>\n  <login><title>Notes</title></login>').replace(
+    '<view name="Notes" xlink:actuate="onLoad" xlink:href="views/notes.xml"/>\n  <process xlink:actuate="onLoad" xlink:href="processes/notes.xml"/>',
+    `${order}\n  <view name="Notes" xlink:actuate="onRequest" xlink:href="views/notes.xml"/>\n  <process xlink:actuate="onRequest" xlink:href="processes/notes.xml"/>`);
+  const login = '<process xlink:actuate="onLoad" xlink:href="xios://apps/login.xml"/>';
+  const signup = '<process xlink:actuate="onLoad" xlink:href="processes/signup.xml"/>';
+  const g20 = (process, order = `${login}\n  ${signup}`) => lint([...withManifest(manifest(order)), f('processes/signup.xml', process)], 'build', ['G20']).errors;
+  assert.deepEqual(g20(SIGNIN), []);
+  assert.deepEqual(g20(SIGNIN, `${signup}\n  ${login}`), []); // before the login process too: it is not the main process
+  // the line of the sign-up process (17): one that also listens to the app's own view, or to nothing, is still a finding
+  const also = SIGNIN.replace('<step id="show"/>', '<trigger view="Notes" component="save" event="Select" step="show"/>\n  <step id="show"/>');
+  assert.deepEqual(g20(also).map((e) => [e.line, e.message.includes('must have xlink:actuate="onRequest"')]), [[17, true]]);
+  assert.deepEqual(g20('<process name="signup"><step id="show"/></process>').map((e) => e.line), [17]);
+  // written inline in the manifest, the same reading
+  const inline = `<process xlink:actuate="onLoad">\n    <trigger view="Login" component="signupLink" event="Select" step="show"/>\n    <step id="show"/>\n  </process>`;
+  assert.deepEqual(g20(SIGNIN, `${login}\n  ${inline}`), []);
 });
 
 // The manifest of an application in a sub-folder with a trap for each manifest rule: <about> without a version and
