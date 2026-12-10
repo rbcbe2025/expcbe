@@ -3,9 +3,9 @@
   "skills": [
     {
       "name": "cloudbackend-rest-api",
-      "version": "2026.12.9.2",
-      "content_hash": "54d1e9d1f6669dc1",
-      "sha256": "bfaa2091a5fe5d5411fb6c5ddb825bd1f3888e920107eeb0da022f04f22816cf",
+      "version": "2026.12.10",
+      "content_hash": "588aec22631e3b6b",
+      "sha256": "69e690390a6dbc33334375ccf195bfb59379e08f696bfb6bf499b03171858079",
       "files": 15
     },
     {

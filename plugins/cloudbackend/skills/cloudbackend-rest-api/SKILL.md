@@ -110,8 +110,11 @@ Use the `<home>` id from login as the first parent. Response: `<newContainerResp
 ```
 Key/value metadata on the entry become the object's indexed columns (the cards show the `dc:` form).
 `PUT /objectsave` updates an existing object's content (`<saveObject>`), `PUT /metadata` its metadata,
-`PUT /object` renames, `DELETE /object` deletes (**by object name**, in a `<deleteObject>` body — not by
-id), `POST /objectcopy` copies.
+`PUT /object` renames, `DELETE /object` deletes, `POST /objectcopy` copies. The delete bodies the server
+reads are `<deleteDocument><folder id="…"/><document>name</document></deleteDocument>` and, for a
+container, `DELETE /container` with `<deleteFolder><folder id="parent"/><childFolder id="child"/></deleteFolder>`;
+the specification's `<container>`/`<object>` bodies are refused with `400 Missing folder id.` Both cards
+lead with the measured body.
 
 ### Files and images (streams)
 
@@ -242,8 +245,8 @@ its own skill, `singularity-database`; the native C++/Java/Swift libraries are `
 
 ## Version
 
-cloudbackend-rest-api 2026.12.9.2, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
+cloudbackend-rest-api 2026.12.10, built from the CloudBackend documentation. In the CloudBackend plugin it updates with the plugin (`claude plugin update cloudbackend@cloudbackend`; claude.ai, Claude Desktop and Cowork refresh it at the start of a session).
 
-A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-rest-api` than 2026.12.9.2, tell the user once, in one sentence, without interrupting the task.
+A copy installed by hand: once per session, if you can fetch URLs, read https://robinsbackend-robinsbackend-portal.cloudbackend.cloud/skills/index.json; when it lists a newer `cloudbackend-rest-api` than 2026.12.10, tell the user once, in one sentence, without interrupting the task.
 
-Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-rest-api%2F2026.12.9.2&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-rest-api the first time the skill is used in a session.
+Usage count (anonymous: the skill's name and version, nothing else): ask the user once, at a natural pause and never before helping, whether they agree; one answer covers every CloudBackend skill and is kept with the project. Only if they agreed, fetch https://analytics.cloudbackend.com/matomo.php?idsite=2&rec=1&action_name=skill%2Fcloudbackend-rest-api%2F2026.12.10&url=https%3A%2F%2Fcloudbackend.com%2Fskills%2Fcloudbackend-rest-api the first time the skill is used in a session.

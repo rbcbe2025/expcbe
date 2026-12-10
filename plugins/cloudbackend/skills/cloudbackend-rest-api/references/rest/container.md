@@ -269,6 +269,8 @@ curl -X GET "https://api.cloudbackend.com/v1/container" \
 
 Deletes a child container from a parent container.
 
+> **Measured against the server, 2026-12-06.** The specification's body is refused (HTTP 400, "Missing folder id."); the body below is the one the server reads. It deleted every folder of two archive trees that day, each one emptied first. The answer's root element is `<deleteFolderResponse>` (server source), not the `<deleteContainerResponse>` shown below.
+
 ### Request
 
 `DELETE https://api.cloudbackend.com/v1/container`
@@ -277,7 +279,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required), root element `<deleteContainer>`
+`application/xml` (required), root element `<deleteFolder>`
+
+```xml
+<deleteFolder>
+  <folder id="{container_id}" />
+  <childFolder id="{child_container_id}" />
+</deleteFolder>
+```
+
+*As the specification gives it (refused: HTTP 400, "Missing folder id."):*
 
 ```xml
 <deleteContainer>
@@ -309,10 +320,10 @@ OK
 curl -X DELETE "https://api.cloudbackend.com/v1/container" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<deleteContainer>
-  <container id="{container_id}" />
-  <childContainer id="{child_container_id}" />
-</deleteContainer>'
+  -d '<deleteFolder>
+  <folder id="{container_id}" />
+  <childFolder id="{child_container_id}" />
+</deleteFolder>'
 ```
 
 ---

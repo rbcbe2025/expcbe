@@ -192,6 +192,8 @@ curl -X POST "https://api.cloudbackend.com/v1/object" \
 
 Deletes an object from a container.
 
+> **Measured against the server, 2026-12-09.** The specification's body is refused (HTTP 400, "Missing folder id."); the body below is the one the server reads. It deleted 461 files on 2026-12-06; a name that is not in the container answers `404 Document not found.` `<document id="{object_id}"/>` deletes by id instead. The answer's root element is `<deleteDocumentResponse>` (server source), not the `<deleteObjectResponse>` shown below.
+
 ### Request
 
 `DELETE https://api.cloudbackend.com/v1/object`
@@ -200,7 +202,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required), root element `<deleteObject>`
+`application/xml` (required), root element `<deleteDocument>`
+
+```xml
+<deleteDocument>
+  <folder id="{container_id}" />
+  <document>{object_name}</document>
+</deleteDocument>
+```
+
+*As the specification gives it (refused: HTTP 400, "Missing folder id."):*
 
 ```xml
 <deleteObject>
@@ -232,10 +243,10 @@ OK
 curl -X DELETE "https://api.cloudbackend.com/v1/object" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<deleteObject>
-  <container id="{container_id}" />
-  <object>{object_name}</object>
-</deleteObject>'
+  -d '<deleteDocument>
+  <folder id="{container_id}" />
+  <document>{object_name}</document>
+</deleteDocument>'
 ```
 
 ---
