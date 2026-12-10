@@ -5,7 +5,7 @@
   "rules": [
     {"id": "G00", "profile": "build", "severity": "error", "title": "Schema validation", "message": "The manifest and every XML file reachable through xlink:href validate against the published schemas", "fix": "Read the validator's message; the reference card for the element names its attributes and children"},
     {"id": "G01", "profile": "build", "severity": "error", "title": "Manifest shape", "message": "index.xml has the root <application>; version sits on <about>, never on <process>", "fix": "Move version to <about version=\"...\">", "measured": "2026-10-07"},
-    {"id": "G02", "profile": "build", "severity": "error", "title": "View file names", "message": "No view file is named view.xml; view names are unique", "fix": "Name views after their screen"},
+    {"id": "G02", "profile": "build", "severity": "error", "title": "View file names", "message": "No view file is named view.xml; view names are unique, except the variants of one view, each with its own screen= and at most one without", "fix": "Name views after their screen"},
     {"id": "G03", "profile": "build", "severity": "error", "title": "XPath functions", "message": "Expressions use only the XPath functions the tenant's verifier accepts; number() is rejected", "fix": "Rewrite with the functions the reference documents", "allowed_xpath_functions": {"status": "to be measured on a tenant", "known_rejected": ["number"], "warn_outside": "XPath 1.0 core"}},
     {"id": "G04", "profile": "build", "severity": "error", "title": "call value=", "message": "The call operation names its target with value=, not step=", "fix": "<operation name=\"call\" value=\"...\"/>; a bare <call axis step> is valid only inside navigate"},
     {"id": "G05", "profile": "build", "severity": "error", "title": "Flattened HTML in views", "message": "No <select>, <option> or <a> in a view: the tenant's view dialect flattens them; raw HTML renders only through listview XSL", "fix": "Use the reference's components, or move the markup into listview XSL"},
@@ -23,6 +23,6 @@
     {"id": "G17", "profile": "build", "severity": "info", "title": "proxy under channel", "message": "<proxy> under a channel operation: expected, deploy with Deploy Anyway", "fix": "Nothing", "measured": "2026-10-07"},
     {"id": "G18", "profile": "ship", "severity": "error", "title": "Deployment prefix", "message": "The deployment or URL prefix is [a-z0-9]+ and does not begin with xios", "fix": "Rename", "measured": "2026-09-27"},
     {"id": "G19", "profile": "build", "severity": "error", "title": "Named components resolve", "message": "Every trigger's view and component, and every {#view#component} reference, resolves to a named component", "fix": "Name the component, or fix the spelling"},
-    {"id": "G20", "profile": "build", "severity": "error", "title": "Login manifest order", "message": "With <login>: the xios://apps/login.xml process is onLoad before the main process; the app's own view and process are onRequest", "fix": "Reorder the manifest"}
+    {"id": "G20", "profile": "build", "severity": "error", "title": "Login manifest order", "message": "With <login>: the xios://apps/login.xml process is onLoad before the main process; the app's own view and process are onRequest, except a process that only drives the sign-in view Login", "fix": "Reorder the manifest"}
   ]
 }

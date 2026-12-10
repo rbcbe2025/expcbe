@@ -14,7 +14,7 @@ runs (the manifest and every XML file reachable through `xlink:href`, against th
 | Id | Profile | Rule | Fix |
 | --- | --- | --- | --- |
 | G01 | build | The manifest is `index.xml` with root `<application>`; `version` sits on `<about>`, never on `<process>` (the wizard refuses it: `'process' does not allow attribute 'version'`, measured 2026-10-07) | Move `version` to `<about version="…">` |
-| G02 | build | No view file is named `view.xml`, and view names are unique across the package | Name views after their screen (`List.xml`, `Detail.xml`) |
+| G02 | build | No view file is named `view.xml`; a repeated view name needs a distinct `screen=` (one may lack it) | Name views after their screen (`List.xml`, `Detail.xml`) |
 | G03 | build | XPath in expressions uses only the functions the tenant's verifier accepts; `number()` was rejected on a tenant | Rewrite with the functions the reference documents (`string()`, `count()`, `concat()` …); the accepted list is published in `tenant-grammar.json` once measured again |
 | G04 | build | The `call` operation names its target with `value=`, not `step=` | `<operation name="call" value="…"/>` (a bare `<call axis step>` is valid only inside `navigate`) |
 | G05 | build | No `<select>`, `<option>` or `<a>` in a view: the tenant's view dialect flattens them silently. Raw HTML renders only through listview XSL | Use the reference's components (`combobox`, `button`, `link` …), or move the markup into a listview's XSL |
@@ -32,7 +32,7 @@ runs (the manifest and every XML file reachable through `xlink:href`, against th
 | G17 | info | `<proxy>` under a `channel` operation is reported as *expected: deploy with Deploy Anyway*, never as an error (the documented shape; the wizard complains, measured 2026-10-07) | Nothing; deploy through |
 | G18 | ship | The deployment or URL prefix is `[a-z0-9]+` and does not begin with `xios` | Rename |
 | G19 | build | Every trigger's `view` and `component`, and every `{#view#component}` reference, resolves to a named component | Name the component, or fix the spelling |
-| G20 | build | With a `<login>`: the `xios://apps/login.xml` process is declared `xlink:actuate="onLoad"` before the main process, and the app's own view and process are `onRequest` | Reorder the manifest |
+| G20 | build | With a `<login>`: the `xios://apps/login.xml` process is `onLoad` before the main process; the app's own view and process are `onRequest`, except one whose triggers all name `Login` | Reorder the manifest |
 
 Reading a lint result: `errors` block the upload; `warnings` go into the evidence line with their ids;
 `stats` (files, bytes by type) are the first rows of the benchmark. A rule the tool cannot judge (whether

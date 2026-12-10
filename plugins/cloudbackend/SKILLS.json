@@ -10,9 +10,9 @@
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.12.10",
-      "content_hash": "0a8492c7172914b9",
-      "sha256": "ebded8ad1c793469c223a2519d84275ded1de3142e568998e746ebe6e55a85fe",
+      "version": "2026.12.10.3",
+      "content_hash": "3847f8a5c845b4ae",
+      "sha256": "bd5924634c162fa8810d82f20554569f51355e397180e009d504a0cf3287a5c8",
       "files": 27
     },
     {
