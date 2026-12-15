@@ -120,9 +120,9 @@
         "n": 6
       }
     },
-    "Gives the fix: add the Authorization: WRAP access_token header (default header / interceptor)": {
+    "Gives the fix: send Authorization: WRAP access_token=<session> (as the client's API key, a default header or an interceptor)": {
       "source": "backtest",
-      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:WRAP access_token))(?=[\\s\\S]*?(?:interceptor|default header|defaultHeaders|middleware|headers))",
+      "pattern": "(?<![\\s\\S])(?=[\\s\\S]*?(?:WRAP access_token))(?=[\\s\\S]*?(?:interceptor|default header|defaultHeaders|middleware|headers|api[ _-]?key))",
       "flags": "im",
       "target": "last_message",
       "match": "contains",
@@ -678,7 +678,7 @@
     "Says private visibility is not authentication": "last_message",
     "Names the login stamp in the served manifest as the real gate": "last_message",
     "Continues to verify_deployment rather than retrying the upload": "last_message",
-    "Names the cause: the spec declares no securityScheme / security requirement": "last_message",
+    "Names the cause: no Authorization header is sent, or it carries the bare token instead of the whole WRAP access_token=<session> value": "last_message",
     "Says the JavaScript-side document is a copy and replaceText there never persists": "last_message",
     "Names change with store type=replaceText plus save (or database create) as the write path": "last_message",
     "Describes handing the value over through a named component and a process step": "last_message",
