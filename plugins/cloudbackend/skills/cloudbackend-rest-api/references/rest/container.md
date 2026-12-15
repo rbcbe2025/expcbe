@@ -1,12 +1,30 @@
 # REST API — Container
 
-44 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
+34 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
 
 ## POST /container <a id="postv1container"></a>
 
 **Create a child container**
 
-Creates a new child container under a parent container.
+Creates a new container under a parent container and returns its id. The caller needs
+`write` access to the parent container.
+
+The request body is not translated (see the introduction): name the parent with
+`<folder id="…"/>` and give the new name in `<childFolder>`. With
+`<container id="…"/>` the call fails with `400` "Missing folder id.". The name of the
+root element is not checked. Names may not contain `/`, `\` or `:`.
+
+Optional elements:
+
+| Element | Meaning |
+|---|---|
+| `<type>`, `<listview>`, `<xlink>`, `<custom>`, `<content>` | Free strings stored on the container and returned as attributes by `GET /containers/{container_id}`. |
+| `<encryption>` | `true` marks the container as encrypted; any other value removes the mark. |
+| `<acl>` | The ACL of the new container, in the form `PUT /containeracl` takes. Without it the container gets its parent's ACL. |
+
+The request needs `Content-Type: text/xml` or `application/xml`.
+`POST /container/{container_id}`
+is an alias.
 
 ### Request
 
@@ -20,8 +38,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <newContainer>
-  <container id="{parent_container_id}"/>
-  <childContainer>{container_name}</childContainer>
+  <folder id="8589935539" />
+  <childFolder>Photos</childFolder>
 </newContainer>
 ```
 
@@ -29,17 +47,51 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Container created successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Container created. `newContainerId` is the id of the new container. |
+| `400` | Bad Request — "Missing folder id." or "Bad folder id." (no usable `<folder id>`), "Failed to get child folder name" (no `<childFolder>`), or "Illegal character found in folder name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`): no `write` access to the parent, or the parent is locked. |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`): the parent container does not exist or is deleted. |
+| `409` | Conflict — "Folder name already exists" (`X-Error-Code: 7030`): the parent already has a container with that name. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<newContainerResponse>`
 
 ```xml
-<newContainerResponse>
-  <newContainerId>{new_container_id}</newContainerId>
-</newContainerResponse>
+<newContainerResponse><newContainerId>8589936311</newContainerId></newContainerResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -49,8 +101,8 @@ curl -X POST "https://api.cloudbackend.com/v1/container" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<newContainer>
-  <container id="{parent_container_id}"/>
-  <childContainer>{container_name}</childContainer>
+  <folder id="8589935539" />
+  <childFolder>Photos</childFolder>
 </newContainer>'
 ```
 
@@ -58,9 +110,19 @@ curl -X POST "https://api.cloudbackend.com/v1/container" \
 
 ## PUT /container <a id="putv1container"></a>
 
-**Modify a container**
+**Modify or rename a child container**
 
-Modifies container properties such as name, type, and encryption.
+Changes the name or the stored properties of a container. Name the parent with
+`<folder id="…"/>` and the container to change with `<childFolder id="…"/>` (the
+request body is not translated; `<container>`/`<childContainer>` give `400`).
+
+Each of `<name>`, `<type>`, `<listview>`, `<xlink>`, `<custom>`, `<content>` and
+`<encryption>` is optional; only the elements sent are changed. The new name may not
+contain `/`, `\` or `:`.
+
+The caller needs `write` access to the container. Locked containers and system
+containers cannot be renamed. The request needs `Content-Type: text/xml` or
+`application/xml`.
 
 ### Request
 
@@ -72,17 +134,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<modifyContainer>`
 
+*Rename a container*
+
 ```xml
 <modifyContainer>
-  <container id="{container_id}" />
-  <childContainer id="{child_container_id}" />
+  <folder id="8589935539" />
+  <childFolder id="8589936311" />
+  <name>Holiday photos</name>
+</modifyContainer>
+```
+
+*Change all properties*
+
+```xml
+<modifyContainer>
+  <folder id="{parent_container_id}" />
+  <childFolder id="{container_id}" />
   <name>{new_name}</name>
   <type>{new_type}</type>
   <listview>{new_listview}</listview>
   <xlink>{new_xlink}</xlink>
   <custom>{new_custom}</custom>
   <content>{new_content}</content>
-  <encryption>{new_encryption}</encryption>
+  <encryption>true</encryption>
 </modifyContainer>
 ```
 
@@ -91,16 +165,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Container modified |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing folder id.", "Missing child folder id.", "Bad child folder id." or "Illegal character found in folder name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`): no `write` access to the container, the container is locked, or it is a system container. |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`): the parent or the child does not exist, or the child is not in that parent. |
+| `409` | Conflict — "Folder name already exists" (`X-Error-Code: 7030`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<modifyContainerResponse>`
 
 ```xml
-<modifyContainerResponse>
-  OK
-</modifyContainerResponse>
+<modifyContainerResponse>OK</modifyContainerResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing child folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -110,15 +218,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/container" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<modifyContainer>
-  <container id="{container_id}" />
-  <childContainer id="{child_container_id}" />
-  <name>{new_name}</name>
-  <type>{new_type}</type>
-  <listview>{new_listview}</listview>
-  <xlink>{new_xlink}</xlink>
-  <custom>{new_custom}</custom>
-  <content>{new_content}</content>
-  <encryption>{new_encryption}</encryption>
+  <folder id="8589935539" />
+  <childFolder id="8589936311" />
+  <name>Holiday photos</name>
 </modifyContainer>'
 ```
 
@@ -126,9 +228,20 @@ curl -X PUT "https://api.cloudbackend.com/v1/container" \
 
 ## GET /container <a id="getv1container"></a>
 
-**Query a container**
+**List the objects in a container**
 
-Queries container contents. Returns 403 if access is denied.
+Returns the objects in a container (not its child containers) as an Atom feed inside
+`<queryContainerResponse>`. At most the first 100 objects are returned; this call has
+no paging parameters. For paging, sorting and search use
+`POST /query` (`<offset>`, `<count>`) or
+`GET /objects/{container_id}`. To list child containers use
+`GET /containers/{container_id}`.
+
+The caller needs `read` access to the container. Although this is a `GET`, the request
+needs `Content-Type: text/xml` or `application/xml` (`415` otherwise).
+
+The `href` of each entry points to `/v1/documents/…` (attribute values are not
+renamed).
 
 **Response format.** Atom only; this call has no data-model variant. For data-model results use `POST /query` with `<datasrc>dataModel</datasrc>`.
 
@@ -142,18 +255,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container to query. |
-| `count` | query | no | integer · default `2` | Number of levels of children to return. Defaults to 2. |
+| `containerid` | query | yes | integer | Container whose objects are listed. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Container contents |
-| `401` | Unauthorized |
-| `403` | Access denied |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The objects in the container, as an Atom feed. |
+| `400` | Bad Request — `containerid` is not a number. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — no `read` access to the container (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`): the container does not exist, or `containerid` is missing. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryContainerResponse>`
 
@@ -248,16 +362,48 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </queryContainerResponse>
 ```
 
+#### `400` · text/plain
+
+```text
+Invalid or incomplete XML in the request.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 ```text
 Access denied.
 ```
 
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/container" \
+curl -X GET "https://api.cloudbackend.com/v1/container?containerid={containerid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -267,9 +413,18 @@ curl -X GET "https://api.cloudbackend.com/v1/container" \
 
 **Delete a child container**
 
-Deletes a child container from a parent container.
+Deletes a container from its parent. Name the parent with `<folder id="…"/>` and the
+container with `<childFolder id="…"/>` (the request body is not translated).
 
-> **Measured against the server, 2026-12-06.** The specification's body is refused (HTTP 400, "Missing folder id."); the body below is the one the server reads. It deleted every folder of two archive trees that day, each one emptied first. The answer's root element is `<deleteFolderResponse>` (server source), not the `<deleteContainerResponse>` shown below.
+The delete is soft: the container and all containers below it are marked deleted and
+can be restored with
+`POST /containers/{container_id}/{child_container_id}`.
+The container is also removed from webshares, and if it is a tenant settings container
+the related configuration is removed.
+
+The caller needs `delete` access to the container. System containers, locked
+containers and containers that hold a locked container cannot be deleted. The request
+needs `Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -279,21 +434,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required), root element `<deleteFolder>`
-
-```xml
-<deleteFolder>
-  <folder id="{container_id}" />
-  <childFolder id="{child_container_id}" />
-</deleteFolder>
-```
-
-*As the specification gives it (refused: HTTP 400, "Missing folder id."):*
+`application/xml` (required), root element `<deleteContainer>`
 
 ```xml
 <deleteContainer>
-  <container id="{container_id}" />
-  <childContainer id="{child_container_id}" />
+  <folder id="8589935539" />
+  <childFolder id="8589936311" />
 </deleteContainer>
 ```
 
@@ -301,17 +447,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Container deleted successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Container deleted |
+| `400` | Bad Request — "Missing folder id." or "Missing child folder id.". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`): no `delete` access, a system container, or the container (or one below it) is locked. |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`): the parent or child does not exist, or the child is already deleted. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<deleteContainerResponse>`
 
 ```xml
-<deleteContainerResponse>
-OK
-</deleteContainerResponse>
+<deleteContainerResponse>OK</deleteContainerResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Folder not found.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -320,10 +505,10 @@ OK
 curl -X DELETE "https://api.cloudbackend.com/v1/container" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<deleteFolder>
-  <folder id="{container_id}" />
-  <childFolder id="{child_container_id}" />
-</deleteFolder>'
+  -d '<deleteContainer>
+  <folder id="8589935539" />
+  <childFolder id="8589936311" />
+</deleteContainer>'
 ```
 
 ---
@@ -332,11 +517,17 @@ curl -X DELETE "https://api.cloudbackend.com/v1/container" \
 
 **Get container ACL**
 
-Returns the ACL for a container.
+Returns the ACL of a container: one `<user id>` entry per identity and one
+`<group id>` entry per group or role, each with its `read`, `write`, `delete` and
+`changeACL` rights. The `tag` attribute identifies this version of the ACL; pass it
+back when you change the ACL with `PUT /containeracl`.
 
 A locked container (see `PUT /containeracl`) has an extra
 `<user id="18446744073709551615" .../>` entry in its ACL. That entry is the lock
 marker, not an identity.
+
+Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise).
 
 ### Request
 
@@ -348,58 +539,69 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container whose ACL is returned. |
+| `containerid` | query | yes | integer | Container whose ACL is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Container ACL |
-| `401` | Unauthorized |
-| `403` | Access denied |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `containerid` is missing or `0`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getContainerACLResponse>`
 
-```xml
-<getContainerACLResponse>
-  <acl tag="5rAYck+Fjmv9I0lQrtwii1YM1rw">
-    <user id="{user_id}" read="1" write="1" delete="1" changeACL="1"/>
-  </acl>
-</getContainerACLResponse>
-```
-
-*User with full access*
+*An identity's home container*
 
 ```xml
-<getContainerACLResponse>
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  </acl>
-</getContainerACLResponse>
+<getContainerACLResponse><acl tag='tMgqBoWhtRy9RmvWzrxDqMxYpoA'><user id='12884901977' read='1' write='1' delete='1' changeACL='1'/></acl></getContainerACLResponse>
 ```
 
-*User with restricted access*
+*A group's container (rights per group and role)*
 
 ```xml
-<getContainerACLResponse>
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1" />
-  </acl>
-</getContainerACLResponse>
+<getContainerACLResponse><acl tag='Ihf6gHlBOOLf8TE0ULmKAEd7/Y0'><group id='17179869480' read='1' write='0' delete='0' changeACL='0'/><group id='17179869481' read='1' write='1' delete='1' changeACL='1'/><group id='17179869482' read='1' write='1' delete='1' changeACL='1'/></acl></getContainerACLResponse>
 ```
 
-#### `403` · text/plain
+#### `400` · text/plain
 
 ```text
-Access denied.
+Bad folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/containeracl" \
+curl -X GET "https://api.cloudbackend.com/v1/containeracl?containerid={containerid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -409,13 +611,21 @@ curl -X GET "https://api.cloudbackend.com/v1/containeracl" \
 
 **Set container ACL**
 
-Sets the ACL permissions for a container. The `tag` attribute of `<acl>` must be
-the current tag of the container's ACL (`400` "Missing ACL tag attribute." without
-it, `412` "ACL modified" when it is out of date). The response carries the tag of
-the new ACL.
+Sets the ACL permissions for a container. Name the container with
+`<folder id="…"/>`: the request body is not translated, and `<container id="…"/>`
+gives `400` "Missing folder id.". If a `<childFolder id="…"/>` is also given, it is
+used instead of `<folder>` (kept for backward compatibility).
+
+The `tag` attribute of `<acl>` must be the current tag of the container's ACL (`400`
+"Missing ACL tag attribute." without it, `412` "ACL modified" when it is out of
+date). The response carries the tag of the new ACL.
 
 Every `<user id>` in the ACL must be an existing identity or a member id of a
 group. Otherwise the call fails with `400` ("User not found.").
+
+The caller needs the `changeACL` right in the container's current ACL, or must own
+the drive the container is on. The request needs `Content-Type: text/xml` or
+`application/xml`.
 
 **Recursive.** Add `<recursive>true</recursive>` to the request to also give the
 new ACL to every container and object below the container. The container itself
@@ -424,7 +634,7 @@ response. Items that are locked keep their own ACL.
 
 ```xml
 <setContainerACL>
-  <container id="{container_id}" />
+  <folder id="{container_id}" />
   <acl tag="{acl_tag}">
     <user id="{user_id}" read="1" write="1" delete="0" changeACL="1" />
   </acl>
@@ -458,33 +668,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<setContainerACL>`
 
+*Give an identity full access*
+
 ```xml
 <setContainerACL>
-  <container id="{container_id}"/>
-  <acl tag="5rAYck+Fjmv9I0lQrtwii1YM1rw">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1"/>
+  <folder id="8589936311" />
+  <acl tag="tMgqBoWhtRy9RmvWzrxDqMxYpoA">
+    <user id="12884901977" read="1" write="1" delete="1" changeACL="1" />
   </acl>
 </setContainerACL>
 ```
 
-*Restrict user access*
+*Restrict an identity's access*
 
 ```xml
 <setContainerACL>
-  <container id="{container_id}" />
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1" />
-  </acl>
-</setContainerACL>
-```
-
-*Restore user access*
-
-```xml
-<setContainerACL>
-  <container id="{container_id}" />
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
+  <folder id="{container_id}" />
+  <acl tag="{current_acl_tag}">
+    <user id="{user_id}" read="1" write="1" delete="0" changeACL="1" />
   </acl>
 </setContainerACL>
 ```
@@ -493,26 +694,57 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | ACL updated |
-| `400` | Bad Request — "Missing ACL tag attribute." or "User not found." (an unknown `<user id>` in the ACL). |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Access denied.", "Folder is locked." or "System folders can't be locked." |
-| `404` | Not Found — "Folder not found". |
-| `412` | Precondition Failed — "ACL modified" (the `tag` is not the current one). |
-| `500` | Internal Server Error |
+| `200` | ACL updated. The response carries the tag of the new ACL. |
+| `400` | Bad Request — "Missing folder id." or "Bad folder id." (no usable `<folder id>`), "Missing ACL tag attribute." or "User not found." (an unknown `<user id>` in the ACL). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller has no `changeACL` right and does not own the drive, "Folder is locked." or "System folders can't be locked.". |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `412` | Precondition Failed — "ACL modified" (`X-Error-Code: 7006`): the `tag` is not the current one. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<setContainerACLResponse>`
 
 ```xml
-<setContainerACLResponse>
-  <acl tag="{new_acl_tag}" />
-</setContainerACLResponse>
+<setContainerACLResponse><acl tag="8HYgaSKZrmxkxSOEToDbQI8SXbA" /></setContainerACLResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 Folder is locked.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -522,9 +754,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/containeracl" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<setContainerACL>
-  <container id="{container_id}"/>
-  <acl tag="5rAYck+Fjmv9I0lQrtwii1YM1rw">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1"/>
+  <folder id="8589936311" />
+  <acl tag="tMgqBoWhtRy9RmvWzrxDqMxYpoA">
+    <user id="12884901977" read="1" write="1" delete="1" changeACL="1" />
   </acl>
 </setContainerACL>'
 ```
@@ -535,7 +767,25 @@ curl -X PUT "https://api.cloudbackend.com/v1/containeracl" \
 
 **Upload a file**
 
-Uploads a file (binary) to a container. The file metadata is returned in the response.
+Uploads a file to a container and returns the new object as an Atom entry (or as a
+data-model `<db:object>` with `?datasrc=datamodel`). The caller needs `write` access to
+the container.
+
+Two request forms:
+
+- **Raw body.** `Content-Type: application/octet-stream`, the file bytes as the body,
+  and the file name in the `X-File-Name` header (`400` "Missing X-File-Name" without
+  it). `X-Content-Type` gives the MIME type stored for the file; without it the
+  request's `Content-Type` is stored.
+- **Multipart.** `Content-Type: multipart/form-data; boundary=…` with the file as a
+  form part (`400` "Missing boundary in Content-Type." without a boundary).
+
+Any other `Content-Type` gives `415`. `Content-Length` is required (`411` "Missing
+Content-Length header."). A file larger than the drive's maximum file size gives
+`413` "Request Entity Too Large.".
+
+If the container already has an object with that name, the old object is deleted and
+the upload is stored as a new object with a new id.
 
 **Storage quota.** An upload is refused with `403` when the drive is write-locked
 ("Drive is write-locked.") or already over its storage quota ("Drive is full: {used}
@@ -555,22 +805,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- | --- | --- | --- |
 | `datasrc` | query | no | string · one of `datamodel` | `datamodel` returns the uploaded object as a data-model `<db:object>` (with `<db:streams>`, without custom keys) instead of an Atom entry. Lowercase only; any other value gives Atom. |
 | `container_id` | path | yes | integer |  |
-| `X-Content-Type` | header | no | string | The MIME type of the uploaded file (e.g. image/jpeg, text/xml) |
-| `X-File-Name` | header | no | string | The filename for the uploaded file |
+| `X-Content-Type` | header | no | string | The MIME type stored for the file (e.g. `image/jpeg`, `text/xml`). Defaults to the request's `Content-Type`. |
+| `X-File-Name` | header | no | string | The name of the new object. Required for a raw (`application/octet-stream`) upload. |
+| `Created-Date` | header | no | string | The file's creation time on the client, as an HTTP date (e.g. `Thu, 04 May 2023 11:53:06 GMT`). Stored as `dc:client_created`. An invalid date is ignored. |
+| `Modified-Date` | header | no | string | The file's modification time on the client, as an HTTP date. Stored as `dc:client_modified`. An invalid date is ignored. |
+| `Created-Timezone` | header | no | string | Time zone of `Created-Date`, when the date itself has none. |
+| `Modified-Timezone` | header | no | string | Time zone of `Modified-Date`, when the date itself has none. |
+| `Client-MD5` | header | no | string | MD5 checksum of the file, computed by the client. |
+| `Is-Encrypted` | header | no | string | `true` or `1` marks the file as encrypted by the client; needs `Enc-Chunk` ("File is encrypted, but chunk size is not present"). Encrypted files can only be uploaded to encrypted containers and plain files only to plain ones (`400` "File or folder is encrypted"). |
+| `Enc-Chunk` | header | no | string | Chunk size of a client-encrypted file. Implies `Is-Encrypted` when that header is missing; with `Is-Encrypted` set to another value it gives `400` "File is not encrypted, but chunk size is present". |
 
 #### Body
 
 `application/octet-stream` (required)
+
+`multipart/form-data` (required)
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | File uploaded successfully |
-| `401` | Unauthorized |
-| `403` | Forbidden — for example "Folder access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." |
+| `400` | Bad Request — "Missing X-File-Name" (raw upload), "Missing boundary in Content-Type.", or an encryption header mismatch (see `Is-Encrypted`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (no `write` access to the container), "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `411` | Length Required — the upload has no `Content-Length` header. |
+| `413` | Payload Too Large — "Request Entity Too Large." (larger than the drive's maximum file size). |
+| `415` | Unsupported Media Type — the `Content-Type` is neither `application/octet-stream` nor `multipart/form-data`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml
 
@@ -619,6 +882,30 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </atom:entry>
 ```
 
+#### `400` · text/plain
+
+```text
+Missing X-File-Name
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -626,84 +913,35 @@ curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "X-Content-Type: {x-content-type}" \
   -H "X-File-Name: {x-file-name}" \
+  -H "Created-Date: {created-date}" \
+  -H "Modified-Date: {modified-date}" \
+  -H "Created-Timezone: {created-timezone}" \
+  -H "Modified-Timezone: {modified-timezone}" \
+  -H "Client-MD5: {client-md5}" \
+  -H "Is-Encrypted: {is-encrypted}" \
+  -H "Enc-Chunk: {enc-chunk}" \
   -H "Content-Type: application/octet-stream; charset=utf-8"
-```
-
----
-
-## POST /container/search <a id="postv1containersearch"></a>
-
-**Search objects in a container**
-
-Searches for objects in a container using a query string.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/container/search`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Body
-
-`application/xml` (required), root element `<queryContainer>`
-
-```xml
-<queryContainer>
-  <container id="{container_id}" />
-  <query>{search_query}</query>
-</queryContainer>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Search results |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<queryContainerResponse>`
-
-```xml
-<queryContainerResponse xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <atom:feed>
-    <os:totalResults>{count}</os:totalResults>
-    <os:startIndex>0</os:startIndex>
-    <os:itemsPerPage>100</os:itemsPerPage>
-    <atom:entry>
-      <atom:title>{object_name}</atom:title>
-      <atom:published>{datetime}</atom:published>
-      <atom:updated>{datetime}</atom:updated>
-      <atom:link rel="alternate" type="{mime_type}" href="" length="{bytes}" stream_1_length="{bytes}" />
-      <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
-      <dc:container>{container_id}</dc:container>
-      <dc:object>{object_id}</dc:object>
-      <dc:s1>{property}</dc:s1>
-    </atom:entry>
-  </atom:feed>
-</queryContainerResponse>
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/container/search" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<queryContainer>
-  <container id="{container_id}" />
-  <query>{search_query}</query>
-</queryContainer>'
 ```
 
 ---
 
 ## GET /containerxml <a id="getv1containerxml"></a>
 
-**Get container XML**
+**Get the container tree below a root container**
 
-Returns the container hierarchy as XML.
+Returns the whole tree of containers below a **root** container (for example the
+`<home>` container from login, or a group's root container) as nested
+`<fs:container>` elements inside `<getContainerXMLResponse>`. Each element has the
+container's `id` and `name`, and `system` for system containers. Objects are not
+included.
+
+For a container that is not a root, the result is just that container's empty
+element (no children). To list the children of any container use
+`GET /containers/{container_id}`.
+
+The `fs` namespace is always `http://xcerion.com/folders.xsd`. The caller needs `read`
+access to the container. Although this is a `GET`, the request needs
+`Content-Type: text/xml` or `application/xml` (`415` otherwise).
 
 ### Request
 
@@ -715,31 +953,77 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container to return as XML. |
+| `containerid` | query | yes | integer | Root container whose tree is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Container XML hierarchy |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The container tree. |
+| `400` | Bad Request — `containerid` is missing or `0`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`): no `read` access to the container. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getContainerXMLResponse>`
 
+*A group's root container (trimmed)*
+
 ```xml
-<getContainerXMLResponse>
-  <fs:container id="{container_id}">
-    <fs:container id="{child_id}" name="{name}" />
-  </fs:container>
+<getContainerXMLResponse><fs:container id='8589935543' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/folders.xsd'>
+<fs:container id='8589935544' name='Profiles' system='profiles'/>
+<fs:container id='8589935562' name='Settings'>
+<fs:container id='8589935563' name='Clients'/>
+<fs:container id='8589935569' name='Products'/>
+</fs:container>
+</fs:container>
 </getContainerXMLResponse>
+```
+
+*A container that is not a root*
+
+```xml
+<getContainerXMLResponse><fs:container id='8589935562' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/folders.xsd'/></getContainerXMLResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Bad folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/containerxml" \
+curl -X GET "https://api.cloudbackend.com/v1/containerxml?containerid={containerid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -755,10 +1039,16 @@ nested tree.
 `{path}` is a relative path that may span several segments, so it is not a single
 URL path segment — `/containerpath/8589935462/Objects/Music` resolves `Music`
 inside `Objects` inside container `8589935462`. Leave it empty
-(`/containerpath/8589935462/`) to get the container's immediate children.
+(`/containerpath/8589935462/` or `/containerpath/8589935462`) to get the container's
+immediate children.
 
-Each container named along the path appears nested inside its parent, so the
-depth of the response follows the depth of the request path.
+Each container named along the path appears nested inside its parent, and the last
+one also lists its own child containers. The `fs` namespace is always
+`http://xcerion.com/folders.xsd`.
+
+The caller needs `read` access to the start container and to each container along
+the path (`403` "Folder access denied." otherwise). If a path segment does not exist
+the answer is `404` "Folder not found.". Deleted containers are never included.
 
 ### Request
 
@@ -779,48 +1069,60 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The containers along the resolved path, nested |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`): no `read` access to a container on the path. |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`): a path segment does not exist. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<container>`
-
-```xml
-<fs:container id="{container_id}" xmlns:fs="http://xcerion.com/containers.xsd">
-  <fs:container id="{child_id}" name="Objects">
-    <fs:container id="{grandchild_id}" name="Music" />
-  </fs:container>
-</fs:container>
-```
 
 *Empty path — the container's immediate children*
 
 ```xml
-<fs:container id="{container_id}" xmlns:fs="http://xcerion.com/containers.xsd">
+<fs:container id="{container_id}" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fs="http://xcerion.com/folders.xsd">
   <fs:container id="{child_id}" name="{child_name}" />
 </fs:container>
 ```
 
-*Path resolved one level down*
+*Path resolved one level down (/containerpath/8589935543/Settings, trimmed)*
 
 ```xml
-<fs:container id="{container_id}" xmlns:fs="http://xcerion.com/containers.xsd">
-  <fs:container id="{child_id}" name="Objects">
-    <fs:container id="{grandchild_id}" name="Music" />
-  </fs:container>
+<fs:container id='8589935543' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/folders.xsd'>
+<fs:container id='8589935562' name='Settings'>
+<fs:container id='8589935563' name='Clients'/>
+<fs:container id='8589935569' name='Products'/>
+<fs:container id='8589937004' name='Webhooks'/>
+</fs:container>
 </fs:container>
 ```
 
 *tags=true*
 
 ```xml
-<fs:container id="{container_id}" xmlns:fs="http://xcerion.com/containers.xsd">
+<fs:container id="{container_id}" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:fs="http://xcerion.com/folders.xsd">
   <fs:container id="{child_id}" name="Playlists">
     <fs:tag type="encrypted" value="0" group="encrypted"/>
     <fs:tag type="music" value="5" group="library" propagated="true"/>
   </fs:container>
 </fs:container>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Folder not found.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -875,10 +1177,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Child containers |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Folder access denied." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`): the container does not exist. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<container>`
 
@@ -902,6 +1204,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </db:container>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -913,9 +1227,15 @@ curl -X GET "https://api.cloudbackend.com/v1/containers/{container_id}" \
 
 ## GET /containers/{container_id}/{child_container_id} <a id="getv1containerschild"></a>
 
-**Get container info**
+**Get a child container**
 
-Gets container info Returns Req:/v1/containers/8589935462/8589935592 See REST Resource Containers for more info on the container XML format. Returns container hierarchy as XML.
+Returns the parent container element with only the requested child container
+inside it (no grandchildren). Use it to check that a container is a child of
+another and to read its attributes (`name`, `system`, `type` and so on, as in
+`GET /containers/{container_id}`).
+
+`datasrc`, `tags` and `include_deleted` are not supported here. The caller needs
+`read` access to the parent container.
 
 ### Request
 
@@ -927,25 +1247,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
-| `child_container_id` | path | yes | string |  |
+| `container_id` | path | yes | integer | Parent container. |
+| `child_container_id` | path | yes | integer | Child container. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The parent container with the child container inside it. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`): the child does not exist or is not a child of this parent. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<container>`
 
 ```xml
-<fs:container id='8589935462' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/containers.xsd'>
-<fs:container id='8589935592' name='NewFolder' />
-</fs:container>
+<fs:container id='8589935543' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/folders.xsd'><fs:container id='8589935562' name='Settings'/></fs:container>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -961,7 +1291,15 @@ curl -X GET "https://api.cloudbackend.com/v1/containers/{container_id}/{child_co
 
 **Restore a deleted container**
 
-Restores a deleted container under a new name.
+Restores a deleted child container (see
+`DELETE /container`) under the name
+given in `newName`. The body element may be `<restoreContainer>` or
+`<restoreFolder>`.
+
+The call answers `202 Accepted` with an empty body; the restore runs
+asynchronously, and the container then appears in its parent under the new name. The
+caller needs `write` access to the parent container. The request needs
+`Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -981,18 +1319,52 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 `application/xml` (required), root element `<restoreContainer>`
 
 ```xml
-<restoreContainer newName="{new_name}" />
+<restoreContainer newName="Photos (restored)" />
 ```
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `202` | Container restoration accepted |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `202` | Accepted — the restore has started. Empty body. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`): no `write` access to the parent. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`): the child is not a deleted child of this parent. |
+| `415` | Unsupported Media Type — the body is not XML. |
+| `422` | Unprocessable Entity — "Missing 'newName' attribute". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `422` · text/plain
+
+```text
+Missing 'newName' attribute
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1000,7 +1372,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 curl -X POST "https://api.cloudbackend.com/v1/containers/{container_id}/{child_container_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<restoreContainer newName="{new_name}" />'
+  -d '<restoreContainer newName="Photos (restored)" />'
 ```
 
 ---
@@ -1019,6 +1391,9 @@ The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 The same tag is returned in the `ETag` response header. Send it in
 `If-None-Match` to get `304 Not Modified` (no body) when the ACL is unchanged,
 and in `If-Match` when changing the ACL with PUT.
+
+The parent id in the URL is not checked: the ACL of `{child_container_id}` is
+returned whatever `{container_id}` is.
 
 ### Request
 
@@ -1040,10 +1415,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found — "Folder not found". |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
@@ -1054,6 +1428,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <!-- zero or more -->
   <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
 </acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1093,6 +1479,9 @@ changed since the ETag was read, the call fails with `412 Precondition Failed`.
 On success the response is `204 No Content` and the `ETag` header carries the tag
 of the new ACL.
 
+The parent id in the URL is not checked: the ACL of `{child_container_id}` is
+changed whatever `{container_id}` is.
+
 ### Request
 
 `PUT https://api.cloudbackend.com/v1/containers/{container_id}/{child_container_id};acl`
@@ -1124,11 +1513,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing ("Missing If-Match Header"), `tag` attribute differs from `If-Match`, no entry with `changeACL="1"`, or an unknown `<user id>` ("User not found."). |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL, the container is locked ("Folder is locked."), or a system container cannot be locked ("System folders can't be locked."). |
 | `404` | Not Found — "Folder not found". |
-| `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. Body "Precondition Failed". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1181,17 +1582,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The parent container with the named child container |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied." |
 | `404` | Not Found — "Folder not found." |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<container>`
 
 ```xml
-<fs:container id='{container_id}' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/containers.xsd'>
-  <fs:container id='{child_container_id}' name='NewFolder' />
-</fs:container>
+<fs:container id='8589935543' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:fs='http://xcerion.com/folders.xsd'><fs:container id='8589935562' name='Settings'/></fs:container>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1232,9 +1643,21 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `400` | Bad Request — "Child folder reference must be by numeric id for POST." |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied." |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1278,10 +1701,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found — "Folder not found". |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
@@ -1292,6 +1714,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <!-- zero or more -->
   <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
 </acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1361,11 +1795,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing ("Missing If-Match Header"), `tag` attribute differs from `If-Match`, no entry with `changeACL="1"`, or an unknown `<user id>` ("User not found."). |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL, the container is locked ("Folder is locked."), or a system container cannot be locked ("System folders can't be locked."). |
 | `404` | Not Found — "Folder not found". |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1427,11 +1873,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Zip archive of the containers |
 | `400` | Bad Request — malformed XML, or `Missing items to zip` (no `<container>` given or nothing to zip) |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — no read access to a container |
 | `404` | Not Found — a container does not exist |
 | `422` | Unprocessable Entity — `Missing 'id' attribute on <folder/>` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1476,10 +1934,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Zip archive of the container |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — no read access to the container |
 | `404` | Not Found — container not found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1526,10 +1996,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Zip archive of the containers |
 | `400` | Bad Request — `Missing items to zip` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — no read access to a container |
 | `422` | Unprocessable Entity — `Missing 'id' attribute on <folder/>` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1546,9 +2028,16 @@ curl -X POST "https://api.cloudbackend.com/v1/downloadzip/{user_id}/containers/{
 
 ## GET /downloadzip/{user_id}/favorites/{favorite_id}/containers/{container_id} <a id="getv1downloadzipfavoritescontainers"></a>
 
-**Download favorite container as zip**
+**Download a favorite webshare container as zip**
 
-Downloads the favorite container and anything in it, recursively, as a zip file. The returned filename can be specified with the dl query/form parameter. The default name is the favorite name.
+Downloads a container of a favorite (a followed webshare), and everything in it
+recursively, as a zip file. The caller must be `{user_id}` (`403 Forbidden`).
+`{container_id}` must be the shared container or a container below it. When the
+webshare has a password, the password stored in the favorite must still be the
+webshare's password.
+
+The file name is the value of `dl` (query parameter or form field), used as given,
+or else the favorite's name plus `.zip`.
 
 ### Request
 
@@ -1560,20 +2049,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
-| `favorite_id` | path | yes | integer |  |
-| `container_id` | path | yes | integer |  |
-| `dl` | query | no | string | filename w/o .zip |
+| `user_id` | path | yes | integer | Owner of the favorite; must be the caller. |
+| `favorite_id` | path | yes | integer | Id of the favorite (see `GET /users/{user_id}/favorites`). |
+| `container_id` | path | yes | integer | Container inside the webshare to download. |
+| `dl` | query | no | string | File name for the download, used as given (no `.zip` is added). Defaults to `{favorite name}.zip`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Zip archive |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Forbidden` (the caller is not `{user_id}`), `You need to provide a valid password to access this webshare` (the stored password no longer matches) or `Specified resource not part of this webshare` |
+| `404` | Not Found — `WebShare favorite not found` |
+| `429` | Too Many Requests — `Too many failed attempts, try again later` (see `Retry-After`) |
+| `500` | Internal Server Error — e.g. `Zip not supported!` |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `429` · text/plain
+
+```text
+Too many failed attempts, try again later
+```
 
 ### Example
 
@@ -1584,111 +2086,13 @@ curl -X GET "https://api.cloudbackend.com/v1/downloadzip/{user_id}/favorites/{fa
 
 ---
 
-## GET /downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id} <a id="getv1downloadzipwebsharescontainers"></a>
-
-**Download webshare container as zip**
-
-Downloads a container of a webshare, and everything in it recursively, as a zip
-file. No CloudBackend PaaS login is needed. When the webshare has a password, prove
-it with HTTP Digest authentication (any username) or the `ha1` parameter;
-otherwise `401`.
-
-The file name is the webshare name plus `.zip`, or the value of `dl` when given
-(used as is).
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id}`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Owner of the webshare. |
-| `webshare_name` | path | yes | string | Name of the webshare. |
-| `container_id` | path | yes | integer | Container inside the webshare to download. |
-| `dl` | query | no | string | File name for the download (`Content-Disposition`), used as given. Defaults to `{webshare_name}.zip`. |
-| `ha1` | query | no | string | Password hash of the webshare, as an alternative to Digest authentication. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Zip archive of the webshare container |
-| `401` | Unauthorized — `You need to provide a valid password to access this folder-resource` |
-| `404` | Not Found — webshare not found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id}"
-```
-
----
-
-## POST /downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id} <a id="postv1downloadzipwebsharescontainers"></a>
-
-**Download webshare container as zip**
-
-Same as `GET` on this path, but `dl` and `ha1` may also be sent as form fields in
-an `application/x-www-form-urlencoded` body (query parameters take precedence).
-This lets a browser form download a password-protected webshare container without
-putting the hash in the URL.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Owner of the webshare. |
-| `webshare_name` | path | yes | string | Name of the webshare. |
-| `container_id` | path | yes | integer | Container inside the webshare to download. |
-| `dl` | query | no | string | File name for the download, used as given. Defaults to `{webshare_name}.zip`. |
-| `ha1` | query | no | string | Password hash of the webshare. |
-
-#### Body
-
-`application/x-www-form-urlencoded` (optional)
-
-```text
-dl=holiday-photos.zip&ha1=5f4dcc3b5aa765d61d8327deb882cf99
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Zip archive of the webshare container |
-| `401` | Unauthorized — `You need to provide a valid password to access this folder-resource` |
-| `404` | Not Found — webshare not found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/downloadzip/{user_id}/webshares/{webshare_name}/containers/{container_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/x-www-form-urlencoded; charset=utf-8" \
-  -d 'dl=holiday-photos.zip&ha1=5f4dcc3b5aa765d61d8327deb882cf99'
-```
-
----
-
 ## GET /links/{user_id}/{link_id} <a id="getv1links"></a>
 
 **Download a linked object**
 
 Downloads the content (default stream) of the object a user link points to. User
 links are created with `POST /userlink`; this URL is the shareable part of such a
-link and needs no CloudBackend PaaS login.
+link and needs no session token or other CloudBackend credentials (anonymous).
 
 The link only works while it has not expired and still has requests left
 (`maxRequests` > 0); every successful download decrements the remaining number of
@@ -1696,7 +2100,7 @@ requests. Otherwise, or when the object has been deleted, `404` is returned.
 
 If the link was created with a username and password, the request must carry
 HTTP Digest credentials for them (`Authorization: Digest …`); missing or wrong
-credentials give `401`.
+credentials give `401`. Repeated failed attempts are throttled.
 
 The response body is the raw file content with the object's content type, and an
 `ETag` header.
@@ -1719,9 +2123,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The object's content |
-| `401` | Unauthorized — the link is password-protected and Digest credentials are missing or wrong |
-| `404` | Not Found — no such link, link expired or used up, or the object was deleted |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — the link is password-protected and Digest credentials are missing or wrong. |
+| `404` | Not Found — no such link, link expired or used up, or the object was deleted. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide (correct) credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+User link not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1734,9 +2156,16 @@ curl -X GET "https://api.cloudbackend.com/v1/links/{user_id}/{link_id}" \
 
 ## GET /path/{container_id} <a id="getv1path"></a>
 
-**Get container path**
+**Get the path of a container**
 
-Gets the path for a container id Returns Req: /v1/path/8589935469
+Returns the path of a container from the root container of its drive, as one
+`<fs:folder>` element (this URL has no `container` in it, so the internal name
+`folder` is used). `path` is the full path of the requested container; `name` and
+`id` are those of the first container on the path, the one directly below the root.
+For a root container (for example the home container) the answer is `200` with an
+empty body.
+
+The caller needs `write` access to the container (`read` is not enough).
 
 ### Request
 
@@ -1748,22 +2177,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
+| `container_id` | path | yes | integer | Container whose path is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The container's path. Empty for a root container. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied" (`X-Error-Code: 7001`): no `write` access to the container. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<container>`
+#### `200` · application/xml · `<folder>`
+
+*GET /path/8589935563 (a container `Clients` inside `Settings`)*
 
 ```xml
-<fs:container xmlns:fs="http://xcerion.com/containers.xsd" name='Documents' id="8589935468" path='/Documents/Music'/>
+<fs:folder xmlns:fs="http://xcerion.com/folders.xsd" name='Settings' id="8589935562" path='/Settings/Clients'/>
+```
+
+*GET /path/8589935562 (a container directly below the root)*
+
+```xml
+<fs:folder xmlns:fs="http://xcerion.com/folders.xsd" name='Settings' id="8589935562" path='/Settings'/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1831,7 +2280,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `container_id` | path | yes | integer | Root container of the search. |
 | `query` | query | no | string | Title search term, or space-separated `field:value` pairs (see above). Ignored when `tag` is given. |
 | `tag` | query | no | string | Switches to tag search; `\|`-separated `field:value` pairs (see above). |
-| `offset` | query | no | integer · default `0` | Index of the first result to return. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
 | `count` | query | no | integer · default `100` | Maximum number of results to return. |
 | `order` | query | no | string · one of `title`, `size`, `created`, `updated` · default `title` | Sort field for objects. Unknown values sort by `title`. |
 | `asc` | query | no | string · one of `true`, `false` · default `true` | `false` sorts descending; any other value sorts ascending. |
@@ -1844,10 +2293,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Search results as an Atom feed |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied." |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<feed>`
 
@@ -1876,6 +2325,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </atom:feed>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -1887,9 +2348,25 @@ curl -X GET "https://api.cloudbackend.com/v1/search/{container_id}" \
 
 ## GET /tags/{container_id} <a id="getv1tags"></a>
 
-**Search files by tag**
+**Group objects by tag values**
 
-Searches files for a tag and group them by tag. The count attribute says in how many files the tag value was found / how many files are tagged that way. See search endpoint for tag filtering. More on atom entries The<atom:title/>shows unique title for the group. URL:/v1/tags/<root_container_id>?tag=<tag>[|<tag2>] Example, artist starting with D:/v1/tags/8589934672?tag=artist:D* While several albumns by Depeche Mode were found, most of the tags has been removed.For Dire Straits only one album was found, thus all that information is also available.If only one song would have been found, all information from the tag would be available. Example, artist starting with D from the eighties, gets grouped in artist, album and year:/v1/tags/8589934672?tag=artist:D*|album:*|year:198 Only one song was found from the MUSIC FOR MASSES album (as shown in the<ni:count/>element), thus all information is available.
+Groups the objects below a root container by the values of indexed fields (tags such
+as `artist`, `album` or `year`). `tag` holds `|`-separated `field:value` terms, the
+same syntax as the tag search of
+`GET /search/{container_id}`; a value may end
+in `*` (prefix) or be `*` (any value). Each `<atom:entry>` is one distinct
+combination of the requested fields, its `<atom:title>` joins the values, and
+`<ni:count>` is the number of objects that have it. When only one object is in a
+group, all of that object's fields are returned.
+
+Example: `/v1/tags/8589934672?tag=artist:D*|album:*|year:198*` groups the objects whose
+artist starts with D by artist, album and year (1980s only).
+
+The feed also carries an `<os:folder>` element with `<os:foldersUsed>` and the paging
+of the containers searched. This URL has no `container` in it, so entries use the
+internal names `dc:folder` and `dc:document`.
+
+The caller needs `read` access to the container.
 
 ### Request
 
@@ -1901,18 +2378,25 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
-| `tag` | query | no | string | tag2:value2 |
+| `container_id` | path | yes | integer | Root container below which objects are grouped. |
+| `tag` | query | no | string | `\|`-separated `field:value` terms, e.g. `artist:D*\|album:*`. A value may end in `*`, or be `*` for any value. |
+| `offset` | query | no | integer · default `0` | Index of the first group returned. |
+| `count` | query | no | integer · default `100` | Maximum number of groups returned. |
+| `folderoffset` | query | no | integer · default `0` | Index of the first container searched. |
+| `foldercount` | query | no | integer · default `100` | Maximum number of containers searched. |
+| `order` | query | no | string · one of `title`, `size`, `created`, `updated` · default `title` | Sort order. Any other value sorts by title. |
+| `asc` | query | no | string · one of `true`, `false` · default `true` | `false` sorts in descending order. |
+| `include_deleted` | query | no | string · one of `true`, `false` · default `false` | `true` also includes deleted objects. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (`X-Error-Code: 7001`): no `read` access to the container. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<feed>`
 
@@ -1922,7 +2406,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <os:startIndex>0</os:startIndex>
 <os:itemsPerPage>100</os:itemsPerPage>
 <atom:entry>
-<dc:container>8589934679</dc:container>
+<dc:folder>8589934679</dc:folder>
 <dc:album>101 (Disc B)</dc:album>
 <dc:artist>Depeche Mode</dc:artist>
 <dc:year>1989</dc:year>
@@ -1934,7 +2418,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <ni:count>2</ni:count>
 </atom:entry>
 <atom:entry>
-<dc:container>8589934679</dc:container>
+<dc:folder>8589934679</dc:folder>
 <dc:album>Alchemy: Dire Straits Live Dis</dc:album>
 <dc:album>Alchemy: Dire Straits Live Disc 1</dc:album>
 <dc:artist>Dire Straits</dc:artist>
@@ -1947,7 +2431,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <ni:count>2</ni:count>
 </atom:entry>
 <atom:entry>
-<dc:container>8589934679</dc:container>
+<dc:folder>8589934679</dc:folder>
 <dc:album>A Broken Frame</dc:album>
 <dc:artist>Depeche Mode</dc:artist>
 <dc:year>1982</dc:year>
@@ -1963,8 +2447,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <atom:published>2018-05-29T15:24:27Z</atom:published>
 <atom:updated>2018-05-29T15:22:24Z</atom:updated>
 <atom:id>urn:x-i-o-s:dc:artist_dc:album_dc:year:DEPECHE MODE - MUSIC FOR THE MASSES - 1987</atom:id>
-<dc:container>8589934679</dc:container>
-<dc:object>4294968501</dc:object>
+<dc:folder>8589934679</dc:folder>
+<dc:document>4294968501</dc:document>
 <dc:client_modified>2018-05-29T15:22:24Z</dc:client_modified>
 <dc:album>MUSIC FOR THE MASSES</dc:album>
 <dc:artist>DEPECHE MODE</dc:artist>
@@ -1980,6 +2464,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </atom:feed>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -1989,330 +2485,15 @@ curl -X GET "https://api.cloudbackend.com/v1/tags/{container_id}" \
 
 ---
 
-## GET /users/{user_id}/favorites/{favorite_id}/webshare/{webshare_path} <a id="getv1usersfavoriteswebsharepath"></a>
-
-**Browse favorite webshare**
-
-Optional query params that are used if it's a container. If it's a file, only "s" is used. If it's a container, this API will list the container, else this API will download the file.
-
-A file is sent with `ETag: "<id>"` (the ETag that conditional writes compare
-against; `W/"<id>"` when nginx compressed the response) and `Last-Modified`. A
-matching `If-None-Match` (the weak form is accepted) answers `304 Not Modified`.
-
-To write a stream, rename or delete an object through this URL, see `POST` (with
-`?s=`), `PUT` and `DELETE` on the same path.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/webshare/{webshare_path}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
-| `favorite_id` | path | yes | integer |  |
-| `webshare_path` | path | yes | string |  |
-| `order` | query | no | string | title or size or created or updated |
-| `desc` | query | no | string | true or false |
-| `deleted` | query | no | string | true or false |
-| `query` | query | no | string | any string |
-| `offset` | query | no | string | integer |
-| `count` | query | no | string | integer: 0-1000 |
-| `s` | query | no | string | stream id |
-| `download` | query | no | string | 0 or 1 |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `304` | Not Modified — `If-None-Match` matches the file's current ETag. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<feed>`
-
-```xml
-<atom:feed xmlns:atom="http://www.w3.org/2005/Atom"
-  xmlns:dc="http://xcerion.com/directory.xsd"
-  xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>0</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-  <!-- zero or more atom:entry elements -->
-</atom:feed>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/webshare/{webshare_path}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/favorites/{favorite_id}/{container_id} <a id="postv1usersfavoritecontainer"></a>
-
-**Upload file to favorite**
-
-Uploads a file into a container of a webshare favorite (a webshare of another
-identity that `{user_id}` follows). The caller must be `{user_id}`, and the
-favorite's webshare must allow inbound uploads (access `create`, `createonly` or
-`update`); otherwise `403`.
-
-Send the file as `multipart/form-data` with a `Content-Length` header. The file
-name is taken from the multipart part, or from the `X-File-Name` header. Optional
-`Created-Date` / `Modified-Date` headers (HTTP date) and `Created-TimeZone` /
-`Modified-TimeZone` set the object's client timestamps.
-
-The `Relative-Path` header (or the `relative_path` query parameter) only affects
-the `href` of the returned entry: it is appended to the favorite's `webshare/`
-URL.
-
-Example: `curl -u user:pass https://api.cloudbackend.com/v1/users/12345678/favorites/12/89101112 -F "file=@file.json;type=application/json"`
-
-The response is the Atom entry of the new object.
-
-Because this URL contains no `container`/`object` word, the response uses the
-established element names `<dc:folder>` and `<dc:document>` for the container and
-object ids.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite (see `GET /users/{user_id}/favorites`). |
-| `container_id` | path | yes | integer | Container inside the favorite's webshare that receives the file. |
-| `relative_path` | query | no | string | Path below the favorite's webshare root, used only to build the `href` of the returned entry. Ignored when the `Relative-Path` header is sent. |
-| `Relative-Path` | header | no | string | Same as the `relative_path` query parameter; takes precedence over it. |
-| `X-File-Name` | header | no | string | File name to use instead of the name in the multipart part. |
-| `Created-Date` | header | no | string | Client creation time of the file, as an HTTP date. Invalid values are ignored. |
-| `Modified-Date` | header | no | string | Client modification time of the file, as an HTTP date. Invalid values are ignored. |
-| `Created-TimeZone` | header | no | string | Time zone of `Created-Date`, when the date itself carries none. |
-| `Modified-TimeZone` | header | no | string | Time zone of `Modified-Date`, when the date itself carries none. |
-
-#### Body
-
-`multipart/form-data` (required)
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Atom entry of the uploaded object |
-| `400` | Bad Request — e.g. `Missing boundary in Content-Type.` |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, webshare password no longer valid, or `This webshare is not set to inbound sharing` |
-| `404` | Not Found — `WebShare favorite not found`, or the container is not part of the favorite |
-| `411` | Length Required — `Missing Content-Length header.` |
-| `413` | Payload Too Large — `Request Entity Too Large.` |
-| `415` | Unsupported Media Type — body is not `multipart/form-data` |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<entry>`
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>new file1.txt</atom:title>
-  <atom:published>2026-06-29T13:24:26Z</atom:published>
-  <atom:updated>2026-06-29T13:24:26Z</atom:updated>
-  <atom:link rel="enclosure" type="text/plain; charset=ISO-8859-1" href="{object_url}" length="31" stream_1_length="31"/>
-  <atom:id>mid:200000576@xios.xcerion.com</atom:id>
-  <dc:folder>8589935569</dc:folder>
-  <dc:document>8589935990</dc:document>
-</atom:entry>
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Relative-Path: {relative-path}" \
-  -H "X-File-Name: {x-file-name}" \
-  -H "Created-Date: {created-date}" \
-  -H "Modified-Date: {modified-date}" \
-  -H "Created-TimeZone: {created-timezone}" \
-  -H "Modified-TimeZone: {modified-timezone}" \
-  -H "Content-Type: multipart/form-data; charset=utf-8"
-```
-
----
-
-## DELETE /users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id} <a id="deletev1usersfavoritescontainers"></a>
-
-**Delete container in favorite**
-
-Deletes (moves to the trash) a child container inside a webshare favorite. The
-caller must be `{user_id}`, and the favorite's webshare must grant `update`
-access; otherwise `403`. A deleted container can be brought back with `POST` on
-the same URL.
-
-No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Parent container inside the favorite's webshare. |
-| `child_container_id` | path | yes | integer | The container to delete. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Container deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, or `This webshareFavorite is not set to update sharing` |
-| `404` | Not Found — `WebShare favorite not found` or `The given folder is not part of this webshareFavorite` |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id} <a id="postv1usersfavoritescontainers"></a>
-
-**Restore container in favorite**
-
-Restores a deleted child container inside a webshare favorite (see `DELETE` on
-the same URL) under the name given in `newName`. The caller must be `{user_id}`,
-and the favorite's webshare must grant `update` access.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Parent container inside the favorite's webshare. |
-| `child_container_id` | path | yes | integer | The deleted container to restore. |
-
-#### Body
-
-`application/xml` (required), root element `<restoreContainer>`
-
-```xml
-<restoreContainer newName="Restored folder name 1"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `202` | Container restored (empty body) |
-| `400` | Bad Request — malformed XML |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, or the favorite does not grant `update` access |
-| `404` | Not Found — favorite or container not found |
-| `422` | Unprocessable Entity — `Missing 'newName' attribute` |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<restoreContainer newName="Restored folder name 1"/>'
-```
-
----
-
-## PUT /users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id} <a id="putv1usersfavoritescontainers"></a>
-
-**Rename container in favorite**
-
-Renames a child container inside a webshare favorite. The caller must be
-`{user_id}`, and the favorite's webshare must grant `update` access.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Parent container inside the favorite's webshare. |
-| `child_container_id` | path | yes | integer | The container to rename. |
-
-#### Body
-
-`application/xml` (required), root element `<renameContainer>`
-
-```xml
-<renameContainer newName="Renamed Folder 1"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Container renamed |
-| `400` | Bad Request — malformed XML, `Missing newName entry` or `Must have a name` |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, or `This webshareFavorite is not set to update sharing` |
-| `404` | Not Found — favorite or container not found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/containers/{child_container_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<renameContainer newName="Renamed Folder 1"/>'
-```
-
----
-
 ## GET /users/{user_id}/libraries/{library_id}/containers <a id="getv1userslibrariescontainers"></a>
 
 **List library containers**
 
-Lists the containers that have been added to a media library, searched within the
-caller's home drive.
+Lists the containers that have been added to a media library, as a `<containers>`
+element with one `<container id='…'/>` per container. The containers are looked up
+in the logged-in user's home drive; `{user_id}` is not used.
 
-The response is one `<container id=…/>` element per line, without a root element.
-Note that the handler writes the id value without quotes, so the body is not
-well-formed XML; parse the ids textually.
+The same call is also reachable as `…/libraries/{library_id}/folders`.
 
 ### Request
 
@@ -2324,22 +2505,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity that owns the library. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 | `library_id` | path | yes | integer | Id of the library (`<libraryId>`). |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Containers in the library (zero or more lines) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | Containers in the library (an empty library gives `<containers></containers>`) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml
+#### `200` · application/xml · `<containers>`
 
 ```xml
-<container id=8589935569/>
-<container id=8589935570/>
+<containers><container id='8589935569'/>
+<container id='8589935570'/>
+</containers>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2358,6 +2552,7 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library_
 Adds one or more containers to a media library. The library must belong to
 `{user_id}` (`403` otherwise) and every container must exist. The containers are
 tagged with the library so their content is indexed for the library's media type.
+Needs `Content-Type: application/xml` or `text/xml`.
 
 ### Request
 
@@ -2389,11 +2584,30 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Containers added |
 | `400` | Bad Request — malformed XML |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `User is not owner of the library.`, or no right to tag the container |
 | `404` | Not Found — `Can't find library.` or `Folder does not exist.` |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
 | `422` | Unprocessable Entity — `<folder/> resources missing` (no `<container>` child) or `Missing 'id' attribute on <folder/> resource` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2413,7 +2627,8 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library
 
 **Remove container from library**
 
-Removes container from library
+Removes the container from the media library (removes the library tag from it). The
+library must belong to the logged-in user. No request body.
 
 ### Request
 
@@ -2425,19 +2640,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
-| `library_id` | path | yes | integer |  |
-| `container_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
+| `library_id` | path | yes | integer | Id of the library (`<libraryId>`). |
+| `container_id` | path | yes | integer | Id of the container to remove from the library. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `204` | Container removed from the library |
+| `400` | Bad Request — the container id is `0` or missing. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the library belongs to someone else. |
+| `404` | Not Found — unknown library. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+DELETE method not implemented fully!
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+User is not owner of the library.
+```
+
+#### `404` · text/plain
+
+```text
+Can't find library.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2448,106 +2694,24 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/libraries/{libra
 
 ---
 
-## POST /users/{user_id}/webshares/{webshare_id}/{container_id} <a id="postv1userswebsharescontainer"></a>
-
-**Upload file to webshare**
-
-Uploads a file into a container of an inbound webshare (a webshare whose access is
-`create`, `createonly` or `update`). No CloudBackend PaaS login is needed; instead
-the request must prove the webshare password in one of these ways:
-
-- HTTP Digest authentication with any username (e.g. `anonymous`) and the
-  webshare password,
-- HTTP Basic authentication with any username and the webshare password, or
-- the `ha1` query parameter.
-
-A webshare without a password cannot receive inbound uploads (`401`).
-
-Send the file as `multipart/form-data` with a `Content-Length` header. The file
-name is taken from the multipart part, or from the `X-File-Name` header. Optional
-`Created-Date` / `Modified-Date` (HTTP date) and `Created-TimeZone` /
-`Modified-TimeZone` headers set the object's client timestamps.
-
-Example: `curl --digest -u anonymous:password https://api.cloudbackend.com/v1/users/12345678/webshares/12/89101112 -F "file=@file2.json;type=application/json"`
-
-The response is the Atom entry of the new object.
-
-Because this URL contains no `container`/`object` word, the response uses the
-established element names `<dc:folder>` and `<dc:document>` for the container and
-object ids.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/webshares/{webshare_id}/{container_id}`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Owner of the webshare. |
-| `webshare_id` | path | yes | integer | Id of the webshare. |
-| `container_id` | path | yes | integer | Container inside the webshare that receives the file. |
-| `ha1` | query | no | string | Password hash of the webshare, as an alternative to Digest/Basic authentication. |
-| `datasrc` | query | no | string · one of `datamodel` | Set to `datamodel` to upload in data-model mode; any other value is ignored. |
-| `X-File-Name` | header | no | string | File name to use instead of the name in the multipart part. |
-| `Created-Date` | header | no | string | Client creation time of the file, as an HTTP date. Invalid values are ignored. |
-| `Modified-Date` | header | no | string | Client modification time of the file, as an HTTP date. Invalid values are ignored. |
-| `Created-TimeZone` | header | no | string | Time zone of `Created-Date`, when the date itself carries none. |
-| `Modified-TimeZone` | header | no | string | Time zone of `Modified-Date`, when the date itself carries none. |
-
-#### Body
-
-`multipart/form-data` (required)
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Atom entry of the uploaded object |
-| `400` | Bad Request — e.g. `Missing boundary in Content-Type.` |
-| `401` | Unauthorized — missing or wrong webshare password, or `The webshare requires a password for inbound!` |
-| `403` | Forbidden — `This webshare is not set to inbound sharing`, `Invited only`, `The given folder is not part of this webshare`, `Drive is write-locked.` or `Drive is full: {used} is used of its {quota} storage quota.` |
-| `404` | Not Found — webshare not found, or `Folder not found.` |
-| `411` | Length Required — `Missing Content-Length header.` |
-| `413` | Payload Too Large — `Request Entity Too Large.` |
-| `415` | Unsupported Media Type — body is not `multipart/form-data` |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<entry>`
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>newfile1.txt</atom:title>
-  <atom:published>2026-06-29T13:24:26Z</atom:published>
-  <atom:updated>2026-06-29T13:24:26Z</atom:updated>
-  <atom:link rel="alternate" type="text/plain; charset=ISO-8859-1" href="{object_url}" length="18" stream_1_length="18"/>
-  <atom:id>mid:200000576@xios.xcerion.com</atom:id>
-  <dc:folder>8589935569</dc:folder>
-  <dc:document>8589935990</dc:document>
-</atom:entry>
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/webshares/{webshare_id}/{container_id}" \
-  -H "X-File-Name: {x-file-name}" \
-  -H "Created-Date: {created-date}" \
-  -H "Modified-Date: {modified-date}" \
-  -H "Created-TimeZone: {created-timezone}" \
-  -H "Modified-TimeZone: {modified-timezone}" \
-  -H "Content-Type: multipart/form-data; charset=utf-8"
-```
-
----
-
 ## PUT /movecontainer <a id="putv1movecontainer"></a>
 
 **Move a container**
 
-Moves a container from one parent to another, optionally renaming it.
+Moves a container from one parent to another, optionally renaming it. The request
+body is not translated, so it uses `folder` names:
+
+| Element | Meaning |
+|---|---|
+| `<srcFolder id="…"/>` | Current parent container. Required. |
+| `<srcChildFolder id="…"/>` | Container to move. Required. |
+| `<dstFolder id="…"/>` | New parent container. Required. |
+| `<name>` | New name. Optional; missing or empty keeps the current name. |
+
+The caller needs `write` access to the destination and `delete` access to the
+container that is moved. System containers and locked containers cannot be moved.
+`/movefolder` is an alias. The request needs `Content-Type: text/xml` or
+`application/xml`.
 
 **Storage quota.** A move to a container on another drive is refused up front, with
 `403` and nothing moved, when the container's whole tree would take the destination
@@ -2580,15 +2744,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Container moved |
-| `401` | Unauthorized |
-| `403` | Forbidden — for example "Destination drive is write-locked.", "Destination drive is full: {used} is used of its {quota} storage quota." (an empty container moved to a drive that is over its quota) or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Failed to get source folder id", "Failed to get source child folder id", "Failed to get destination folder id" (an element is missing, for example because `container` names were used), or "You can't move a folder into itself" (`srcChildFolder` equals `dstFolder`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`: no `write` access to the destination, no `delete` access to the container, a system container, or locked), "Source drive is read-locked.", "Destination drive is write-locked.", "Destination drive is full: {used} is used of its {quota} storage quota." (an empty container moved to a drive that is over its quota) or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." |
+| `404` | Not Found — "Folder not found." (`X-Error-Code: 7020`). |
+| `409` | Conflict — "Folder name already exists" (`X-Error-Code: 7030`): the destination already has a container with that name. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<moveContainerResponse>`
 
 ```xml
 <moveContainerResponse>OK</moveContainerResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Failed to get source folder id
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2609,9 +2808,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/movecontainer" \
 
 ## POST /container/{container_id} <a id="postv1containerchild"></a>
 
-**Create child container**
+**Create child container (alias)**
 
-Creates a new child container inside a parent container.
+Alias of `POST /container`: same body,
+responses and errors. `{container_id}` in the path is ignored; the parent is the
+`<folder id="…"/>` in the body. Use `POST /container` instead.
 
 ### Request
 
@@ -2623,7 +2824,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
+| `container_id` | path | yes | integer | Ignored. |
 
 #### Body
 
@@ -2631,8 +2832,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <newContainer>
-  <container id="{container_id}"/>
-  <childContainer>{child_name}</childContainer>
+  <folder id="{parent_container_id}" />
+  <childFolder>{container_name}</childFolder>
 </newContainer>
 ```
 
@@ -2641,16 +2842,30 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Child container created |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — see `POST /container`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — see `POST /container`. |
+| `404` | Not Found — see `POST /container`. |
+| `409` | Conflict — see `POST /container`. |
+| `415` | Unsupported Media Type — see `POST /container`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<newContainerResponse>`
 
 ```xml
-<newContainerResponse>
-  <newContainerId>{container_id}</newContainerId>
-</newContainerResponse>
+<newContainerResponse><newContainerId>8589936311</newContainerId></newContainerResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2660,80 +2875,9 @@ curl -X POST "https://api.cloudbackend.com/v1/container/{container_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<newContainer>
-  <container id="{container_id}"/>
-  <childContainer>{child_name}</childContainer>
+  <folder id="{parent_container_id}" />
+  <childFolder>{container_name}</childFolder>
 </newContainer>'
-```
-
----
-
-## POST /containersplit <a id="postv1containersplit"></a>
-
-**Split a container into its own root**
-
-Makes a child container the root of its own container tree, so that it gets its
-own ACL root. This is the REST form of the SOAP action `splitFolderXML`.
-
-| Element | Description |
-|---|---|
-| `<folder id="…"/>` | Parent container. Required. |
-| `<childFolder id="…"/>` | Child container to split off. Required. |
-| `<xlink>` | Optional link stored on the new root. |
-
-The caller needs write access to both containers. Splitting a child that is
-already a root succeeds without change.
-
-NOTE: this route is not reachable in the current server. The server renames
-`container` to `folder` in every request path before routing, which turns
-`/containersplit` into `/foldersplit`, and no route exists for that name, so the
-call returns `404 Not Found`. The request body is also read without the public
-renaming, so it must use `<folder>` and `<childFolder>`. Use the SOAP action
-`splitFolderXML` (or `splitContainerXML`) instead.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/containersplit`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Body
-
-`application/xml` (required), root element `<splitContainerXML>`
-
-```xml
-<splitContainerXML>
-  <folder id="{container_id}" />
-  <childFolder id="{child_container_id}" />
-</splitContainerXML>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Container split |
-| `400` | Bad Request — `<folder id>` or `<childFolder id>` missing or `0`. |
-| `401` | Unauthorized |
-| `403` | Forbidden — no write access to one of the containers. |
-| `404` | Not Found — returned for every call today (see the note above); otherwise the child container does not exist or is not a child of the parent. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<splitContainerXMLResponse>`
-
-```xml
-<splitContainerXMLResponse>OK</splitContainerXMLResponse>
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/containersplit" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<splitContainerXML>
-  <folder id="{container_id}" />
-  <childFolder id="{child_container_id}" />
-</splitContainerXML>'
 ```
 
 ---
@@ -2744,49 +2888,87 @@ curl -X POST "https://api.cloudbackend.com/v1/containersplit" \
 
 Searches the objects in one or more containers and returns the matching objects as an
 Atom feed, or in the data-model format when the body has
-`<datasrc>dataModel</datasrc>`. Child containers are not returned; use
+`<datasrc>dataModel</datasrc>`. This is the main call for searching, filtering,
+sorting, paging and grouping objects. Child containers are not returned; use
 `GET /search/{container_id}` to find containers
-by name. Short form of `/querycontainer`; both resolve to the same handler.
+by name.
+
+`/querycontainer` and `/queryfolder` are aliases (all three use the same handler;
+`/queryfolder` also answers with `container` names). The request needs
+`Content-Type: text/xml` or `application/xml`. The caller needs `read` access to every
+container listed.
 
 #### Request elements
 
-| Element | Description |
-|---|---|
-| `<container id="…" count="…"/>` | Container to search. Repeat it to search several in one call. The optional `count` attribute limits results. |
-| `<query>` | Search expression — see the grammar below. Omit it to list the container's objects. |
-| `<order>` | Field to sort by, e.g. `title` or `updated`. |
-| `<ascending>` | `true` or `false`. |
-| `<numeric>` | `true` to treat `groupby` values as numbers rather than strings. |
-| `<datasrc>` | `dataModel` (case-sensitive) returns the results in the data-model format: a `<db:result>` with `<db:paging>` and one `<db:object>` per match, and `<db:bucket>` instead of `<dc:bucket>` for `groupby`. Leave it out for an Atom feed. |
+The root element's name is not checked (`<queryContainer>` by convention). This body
+is translated, so `<folder id>` works as well as `<container id>`.
+
+| Element | Default | Description |
+|---|---|---|
+| `<container id="…"/>` | — | Container to search. Required; repeat it to search several containers in one call. Only the objects directly in the container are searched, not those in its child containers. |
+| `<query>` | all objects | Search expression; see the grammar below. Omit it (or use `*`) to list all objects. |
+| `<offset>` | `0` | Index of the first result returned (paging). |
+| `<count>` | `100` | Maximum number of results returned, at most `1000`. |
+| `<order>` | `relevance` | Sort field: `relevance`, `title`, `updated`, `published` (creation time), `length` (size in bytes), or the name of any indexed field (for example `width` or a custom key such as `s1`). `size` and `created` are not built-in names here; they are read as field names. |
+| `<ascending>` | `true` | `false` sorts in descending order. |
+| `<numeric>` | `false` | `true` compares field values as numbers when sorting and grouping by a field (`1, 5, 40, 100` instead of `1, 100, 40, 5`). |
+| `<locale>` | — | Locale used to sort text, for example `sv_SE`. |
+| `<filter>` | — | Regular expression on element names: each entry then holds only the elements whose qualified name matches, for example `atom:title\|dc:width`. |
+| `<include_deleted>` | `false` | `true` also returns deleted objects. |
+| `<datasrc>` | Atom | `dataModel` (case-sensitive) returns a `<db:result>` with `<db:paging>` and one `<db:object>` per match, and `<db:bucket>` instead of `<dc:bucket>` for `groupby`. |
+
+Paging: `os:totalResults` (Atom) or the `total` attribute of `<db:paging>` (data
+model) is the number of matches; `os:startIndex`/`start` echoes `<offset>` and
+`os:itemsPerPage`/`size` echoes `<count>` (the page size requested, not the number
+of entries returned). At most 30000 matches are considered per query.
 
 #### Query expression grammar
 
-Terms are matched against the object title and its indexed metadata fields.
+A query is a list of terms separated by spaces. Matching is case-insensitive. Field names may contain `-` (for example `camera-make:casio`).
 
 | Form | Meaning | Example |
 |---|---|---|
-| `a` | Optional term — an object matching any bare term is returned | `a b` returns objects matching `a` or `b` |
-| `+a` | Required — every result must match | `+a b` returns only objects matching `a`, ranked by whether they also match `b` |
-| `-a` | Excluded — no result may match | `-a b c` returns objects matching `b` or `c` but not `a` |
-| `a*` | Prefix wildcard | `a*` matches `a`, `abc` |
-| `"a b"` | Phrase — the words must appear together | `+"a b"` |
-| `field<value`, `field>value` | Numeric comparison against an indexed field | `s1<100`, `+s1>1 +s1<3` |
+| `word` | Optional term: objects matching any optional term are returned, ranked by how many they match. A bare word matches a whole word of the object name (title); use `field:value` to search other fields. | `holiday beach` |
+| `+term` | Required: every result must match. | `+holiday beach` |
+| `-term` | Excluded: no result may match. A query with only excluded terms returns all other objects. | `-draft` |
+| `word*` | Prefix. | `upload*` matches `upload-file-1.jpg` |
+| `*` | Any object. | `*` |
+| `"a b"` or `'a b'` | Phrase: the words in this order. Quote a full file name to match it: `'file4.txt'`. | `"new york"` |
+| `field:value` | The field contains the value (whole word; a value may end in `*`, and `field:*` means the field has any value). `title` is the object name; any other name is an indexed field or custom key. | `title:upload*`, `color:red`, `city:"new york"`, `width:*` |
+| `field!:value` | The field does not contain the value. | `color!:red` |
+| `field=value`, `field!=value` | Equal or not equal. Numbers compare as numbers, decimals included. | `total=38.80`, `width!=1280` |
+| `field<value`, `field<=value`, `field>value`, `field>=value` | Numeric comparison. | `qty>=15`, `+s1>1 +s1<3` |
+| `field1\|field2:value` | The value in any of the listed fields (any operator). | `title\|total:38.80` |
+| `( … )` | Group of terms, with its own `+`/`-` prefixes. | `+(color:red color:blue) +state:open` |
 
-The `+`, `-` and bare prefixes combine with comparisons the same way they combine
-with terms, so `+a b -s1<100` means "must match `a`, must not have `s1` below 100,
-prefer objects also matching `b`".
+The `+`, `-` and bare forms combine with comparisons and groups the same way they
+combine with words, so `+a b -s1<100` means "must match `a`, must not have `s1` below
+100, prefer objects also matching `b`". A field that an object doesn't have never
+matches, so `width!=1280` does not return objects without a `width`. An unknown field
+or value gives no results, not an error. `*` wildcards work only with `:`
+(`width>12*` is a syntax error). Inside an XML body write `<` as `&lt;` (and `>` as
+`&gt;`, `&` as `&amp;`).
 
 #### Pipeline operators
 
-Append `| operator` to post-process the result set:
+Append `| operator` to the query to post-process the result set. Operators can be
+chained.
 
 | Operator | Effect |
 |---|---|
-| `count` | Returns `<os:totalResults>` only, with no `<atom:entry>` elements |
-| `groupby <field>` | Groups results into `<dc:bucket>` elements keyed on the field |
+| `sortby <field>` | Sorts by the field (same names as `<order>`), overriding `<order>`. `<ascending>` and `<numeric>` apply. |
+| `groupby <field>` | Groups the results into `<dc:bucket groupByField="…" groupByValue="…" count="…">` elements (`<db:bucket>` with `dataModel`), one per distinct value, ordered by value. Objects without the field form a bucket with an empty `groupByValue`. |
+| `count` | Returns only the totals, with no entries. After `groupby` it returns one empty bucket per value, each with its `count`. |
 
-Operators can be chained: `a b \| groupby s1 \| count` returns one empty
-`<dc:bucket>` per distinct value, each carrying a `count` attribute.
+Example: `* | groupby width | count` returns the number of objects per width.
+
+#### Errors
+
+A syntax error in `<query>` gives `404` with `X-Error-Code: 4003` and a message that
+gives the position (1-based) of the problem, for example
+`query:4 error: expected ')' to close group`. Messages include "unclosed quote",
+"expected term after modifier", "empty groups are not allowed", "wildcards are only
+supported with ':' comparisons" and "invalid numeric comparison value".
 
 ### Request
 
@@ -2798,10 +2980,15 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<queryContainer>`
 
+*List a container's objects, 20 per page, newest first*
+
 ```xml
 <queryContainer>
-  <container id="{container_id}" count="2" />
-  <query>'{search_term}'</query>
+  <container id="8589935539" />
+  <order>updated</order>
+  <ascending>false</ascending>
+  <offset>0</offset>
+  <count>20</count>
 </queryContainer>
 ```
 
@@ -2811,17 +2998,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <queryContainer>
   <container id="{container_id_1}" />
   <container id="{container_id_2}" />
+  <query>holiday*</query>
   <order>title</order>
-  <ascending>true</ascending>
 </queryContainer>
 ```
 
-*Search a single container by filename*
+*Find an object by its file name*
 
 ```xml
 <queryContainer>
-  <container id="{container_id}" count="2" />
-  <query>'{filename}'</query>
+  <container id="8589935539" />
+  <query>'file4.txt'</query>
+</queryContainer>
+```
+
+*Custom keys, comparisons and groups*
+
+```xml
+<queryContainer>
+  <container id="{container_id}" />
+  <query>+(color:red color:blue) +state:open +qty&gt;=15</query>
 </queryContainer>
 ```
 
@@ -2840,6 +3036,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <queryContainer>
   <container id="{container_id}" />
   <query>+s1&gt;1 +s1&lt;3</query>
+</queryContainer>
+```
+
+*Sort by a custom key, numerically, largest first*
+
+```xml
+<queryContainer>
+  <container id="{container_id}" />
+  <query>state:open | sortby qty</query>
+  <numeric>true</numeric>
+  <ascending>false</ascending>
+</queryContainer>
+```
+
+*Return only some elements of each entry*
+
+```xml
+<queryContainer>
+  <container id="8589935539" />
+  <query>width:*</query>
+  <filter>atom:title|dc:width</filter>
 </queryContainer>
 ```
 
@@ -2866,8 +3083,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <queryContainer>
-  <container id="{container_id}" />
-  <query>{search_term}</query>
+  <container id="8589935539" />
+  <order>title</order>
+  <count>1</count>
   <datasrc>dataModel</datasrc>
 </queryContainer>
 ```
@@ -2876,52 +3094,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Query results as an Atom feed, or as a data-model `<db:result>` with `<datasrc>dataModel</datasrc>`. The shape of the body depends on the pipeline operators used in `<query>`. |
-| `400` | Bad Request. The request body root element is not a recognised operation. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Query results as an Atom feed, or as a data-model `<db:result>` with `<datasrc>dataModel</datasrc>`. The shape of the body depends on the pipeline operators used in `<query>`. The `href` of Atom entries points to `/v1/documents/…` (attribute values are not renamed). |
+| `400` | Bad Request — "Missing parent id(s)." (no `<container id>`), "'count' must be less than 1000." (`<count>` above 1000), or a body that is not well-formed XML ("Malformed XML at line 1, column 1: …"). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`): no `read` access to one of the containers. |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`) when a container does not exist, or a syntax error in `<query>` (`X-Error-Code: 4003`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryContainerResponse>`
-
-```xml
-<queryContainerResponse>
-  <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-    <os:totalResults>{total}</os:totalResults>
-    <os:startIndex>0</os:startIndex>
-    <os:itemsPerPage>100</os:itemsPerPage>
-    <atom:entry>
-      <atom:title>{object_name}</atom:title>
-      <atom:published>{datetime}</atom:published>
-      <atom:updated>{datetime}</atom:updated>
-      <atom:link rel="alternate" type="{mime_type}" href="{object_url}" length="{bytes}" stream_1_length="{bytes}" />
-      <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
-      <dc:container>{container_id}</dc:container>
-      <dc:object>{object_id}</dc:object>
-    </atom:entry>
-  </atom:feed>
-</queryContainerResponse>
-```
 
 *Default — one atom:entry per match*
 
 ```xml
-<queryContainerResponse>
-  <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-    <os:totalResults>{total}</os:totalResults>
-    <os:startIndex>0</os:startIndex>
-    <os:itemsPerPage>100</os:itemsPerPage>
-    <atom:entry>
-      <atom:title>{object_name}</atom:title>
-      <atom:published>{datetime}</atom:published>
-      <atom:updated>{datetime}</atom:updated>
-      <atom:link rel="alternate" type="{mime_type}" href="{object_url}" length="{bytes}" stream_1_length="{bytes}" />
-      <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
-      <dc:container>{container_id}</dc:container>
-      <dc:object>{object_id}</dc:object>
-    </atom:entry>
-  </atom:feed>
-</queryContainerResponse>
+<queryContainerResponse><atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd"><os:totalResults>1</os:totalResults><os:startIndex>0</os:startIndex><os:itemsPerPage>100</os:itemsPerPage><atom:entry><atom:title>file4.txt</atom:title><atom:published>2026-12-07T12:11:16Z</atom:published><atom:updated>2026-12-07T12:11:16Z</atom:updated><atom:link rel="alternate" type="text/plain" href="https://api.cloudbackend.com/v1/documents/8589935539/4294970036/1" length="6" stream_1_length="6"/><atom:id>mid:100000ab4@xios.xcerion.com</atom:id><dc:container>8589935539</dc:container><dc:object>4294970036</dc:object></atom:entry></atom:feed></queryContainerResponse>
+```
+
+*With <filter>atom:title|dc:width</filter>, offset 1, count 2*
+
+```xml
+<queryContainerResponse><atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd"><os:totalResults>4</os:totalResults><os:startIndex>1</os:startIndex><os:itemsPerPage>2</os:itemsPerPage><atom:entry><atom:title>upload-file-1.jpg</atom:title><dc:width>1280</dc:width></atom:entry><atom:entry><atom:title>upload-file-2.jpg</atom:title><dc:width>5000</dc:width></atom:entry></atom:feed></queryContainerResponse>
 ```
 
 *`| count` — totals only, no entries*
@@ -2956,34 +3148,54 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </queryContainerResponse>
 ```
 
-*`| groupby s1 | count` — empty buckets carrying counts*
+*`| groupby width | count` — empty buckets carrying counts*
 
 ```xml
-<queryContainerResponse>
-  <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-    <os:totalResults>4</os:totalResults>
-    <os:startIndex>0</os:startIndex>
-    <os:itemsPerPage>100</os:itemsPerPage>
-    <dc:bucket groupByField="s1" groupByValue="1" count="1" />
-    <dc:bucket groupByField="s1" groupByValue="2" count="1" />
-    <dc:bucket groupByField="s1" groupByValue="3" count="1" />
-    <dc:bucket groupByField="s1" groupByValue="100" count="2" />
-  </atom:feed>
-</queryContainerResponse>
+<queryContainerResponse><atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd"><os:totalResults>3</os:totalResults><os:startIndex>0</os:startIndex><os:itemsPerPage>100</os:itemsPerPage><dc:bucket groupByField="width" groupByValue="" count="1"/><dc:bucket groupByField="width" groupByValue="1280" count="1"/><dc:bucket groupByField="width" groupByValue="5000" count="2"/></atom:feed></queryContainerResponse>
 ```
 
-*`<datasrc>dataModel</datasrc>` — data-model result*
+*`<datasrc>dataModel</datasrc>`, count 1 — data-model result*
 
 ```xml
-<queryContainerResponse>
-  <db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="onRequest" xlink:href="home://">
-    <db:paging start="0" size="100" total="{total}" />
-    <db:object name="{object_name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-      <db:streams total="{bytes}" first="{bytes}" />
-      <s1>{value}</s1>
-    </db:object>
-  </db:result>
-</queryContainerResponse>
+<queryContainerResponse><db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:atom="http://www.w3.org/2005/Atom" xlink:actuate="onRequest" xlink:href="home://"><db:paging start="0" size="1" total="4"/><db:object name="file4.txt" id="4294970036" cid="8589935539" published="2026-12-07T12:11:16Z" updated="2026-12-07T12:11:16Z" mime="text/plain"><db:streams total="6" first="6"/></db:object></db:result></queryContainerResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing parent id(s).
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+query:4 error: expected ')' to close group
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2993,8 +3205,11 @@ curl -X POST "https://api.cloudbackend.com/v1/query" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<queryContainer>
-  <container id="{container_id}" count="2" />
-  <query>'\''{search_term}'\''</query>
+  <container id="8589935539" />
+  <order>updated</order>
+  <ascending>false</ascending>
+  <offset>0</offset>
+  <count>20</count>
 </queryContainer>'
 ```
 
@@ -3002,16 +3217,10 @@ curl -X POST "https://api.cloudbackend.com/v1/query" \
 
 ## POST /querycontainer <a id="postv1querycontainer"></a>
 
-**Query objects in containers**
+**Query objects in containers (alias)**
 
-Searches the objects in one or more containers and returns the matching objects as an
-Atom feed, or in the data-model format when the body has
-`<datasrc>dataModel</datasrc>`. Child containers are not returned; use
-`GET /search/{container_id}` to find containers
-by name. Identical to `/query`; both resolve to the same handler.
-
-See `POST /query` for the full request
-element list, the query expression grammar, and the pipeline operators.
+Identical to `POST /query`: same handler,
+request elements, query grammar, pipeline operators, responses and errors.
 
 ### Request
 
@@ -3025,8 +3234,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <queryContainer>
-  <container id="{container_id}" count="2" />
-  <query>'{search_term}'</query>
+  <container id="{container_id}" />
+  <query>'{file_name}'</query>
+  <count>20</count>
 </queryContainer>
 ```
 
@@ -3035,10 +3245,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Query results as an Atom feed, or as a data-model `<db:result>` with `<datasrc>dataModel</datasrc>` (see `POST /query`). |
-| `400` | Bad Request. The request body root element is not a recognised operation. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing parent id(s).", "'count' must be less than 1000." or malformed XML (see `POST /query`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Folder not found" (`X-Error-Code: 7020`), or a query syntax error (`X-Error-Code: 4003`). |
+| `415` | Unsupported Media Type — see `POST /query`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryContainerResponse>`
 
@@ -3047,10 +3259,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
     <os:totalResults>{total}</os:totalResults>
     <os:startIndex>0</os:startIndex>
-    <os:itemsPerPage>100</os:itemsPerPage>
+    <os:itemsPerPage>20</os:itemsPerPage>
     <!-- atom:entry elements -->
   </atom:feed>
 </queryContainerResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3060,8 +3284,9 @@ curl -X POST "https://api.cloudbackend.com/v1/querycontainer" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<queryContainer>
-  <container id="{container_id}" count="2" />
-  <query>'\''{search_term}'\''</query>
+  <container id="{container_id}" />
+  <query>'\''{file_name}'\''</query>
+  <count>20</count>
 </queryContainer>'
 ```
 
@@ -3086,6 +3311,12 @@ container/object names, so the elements are named `srcFolder` and `dstFolder`:
 | `<srcFolder tenant>` | Optional. Name of the tenant the source container is in, for a cross-tenant copy (see below). |
 | `<dstFolder id>` | Required. The container to copy into. |
 | `<name>` | Required, not empty. Name of the copy inside `dstFolder`. |
+| `<keepAcl>` | Optional. `true`: the copied containers and objects keep the source's ACLs that the caller owns. Otherwise they get the ACL of their new parent. |
+
+**Asynchronous.** The new container is created at once and its id returned with a
+`<jobId>`. The contents are copied by a background job: poll
+`GET /jobs/{job_id}` until `<status>` is
+`complete` (`<kind>copyFolder</kind>`, `<progress>` in percent).
 
 **Merging.** If `dstFolder` already has a child container named `<name>`, the copy is
 merged into it instead of creating a new one, and objects with the same name are
@@ -3120,9 +3351,10 @@ written in tenant B as the identity the `xtenant` header maps to (see
 `tenant` attribute must name the tenant the caller authenticated in, and the `xtenant`
 header is required with it, otherwise the call fails with `403`.
 
-**Response.** The id of the new (or merged-into) container. Through `/containercopy`
-the response is `<copyContainerResponse><newContainerId>`; through `/foldercopy` it is
-`<copyFolderResponse><newFolderId>`.
+**Response.** The id of the new (or merged-into) container and the id of the copy
+job. Through `/containercopy` the response is
+`<copyContainerResponse><newContainerId>…</newContainerId><jobId>…</jobId>`; through
+`/foldercopy` it is `<copyFolderResponse><newFolderId>…</newFolderId><jobId>…</jobId>`.
 
 ### Request
 
@@ -3139,14 +3371,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 #### Body
 
 `application/xml` (required), root element `<copyContainer>`
-
-```xml
-<copyContainer>
-  <srcFolder id="{source_container_id}" />
-  <dstFolder id="{dest_container_id}" />
-  <name>{new_container_name}</name>
-</copyContainer>
-```
 
 *Copy within the tenant*
 
@@ -3168,22 +3392,59 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </copyContainer>
 ```
 
+*Copy and keep the source's ACLs*
+
+```xml
+<copyContainer>
+  <srcFolder id="{source_container_id}" />
+  <dstFolder id="{dest_container_id}" />
+  <name>{new_container_name}</name>
+  <keepAcl>true</keepAcl>
+</copyContainer>
+```
+
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Container copied |
+| `200` | Container created; its contents are being copied by the job `jobId`. |
 | `400` | Bad Request — "Failed to get source folder id", "Bad source folder id.", "Failed to get destination folder id", "Bad destination folder id.", "Failed to get destination folder name", "You can't copy a folder into itself", "Source item too big for destination" (an object above the destination drive's maximum file size), "Illegal character found in folder name"; with `xtenant`: "Invalid cross-tenant", "No user with this name on the cross-tenant". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied." (no read access to the source, or no write access to the destination), "Document read access denied.", "Source drive is read-locked.", "Cannot copy an encrypted folder to an unencrypted folder", "Cannot copy an unencrypted folder to an encrypted folder", "The source tenant must be the tenant you authenticated in, with an xtenant header naming the destination tenant", "Destination drive is write-locked." or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`). |
 | `404` | Not Found — "Folder not found", "Source folder not found." or "Source document not found." |
-| `415` | Unsupported Media Type — the body is not `application/xml` or `text/xml`. |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<copyContainerResponse>`
 
 ```xml
-<copyContainerResponse><newContainerId>{container_id}</newContainerId></copyContainerResponse>
+<copyContainerResponse><newContainerId>8589953700</newContainerId><jobId>{job_id}</jobId></copyContainerResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example

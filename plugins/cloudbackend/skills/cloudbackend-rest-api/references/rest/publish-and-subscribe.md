@@ -6,7 +6,25 @@
 
 **Create a port**
 
-Creates a pub/sub port with a container listener.
+Creates a port (see Publish and Subscribe) and returns
+its URI. Long-poll the URI with `GET` to receive the notifications.
+
+The body lists the listeners, any number and mix, at least one. The root element name
+is not checked. The body is not translated (see the
+Response Format): write `folder` and `document`.
+
+- `<folderListener><folder id="…"/></folderListener>` — changes in a container; needs
+  read access.
+- `<documentListener><folder id="…"/><document id="…"/></documentListener>` (or
+  `<document>{name}</document>`) — changes to one object; needs read access.
+- `<userListener><user id="…"/></userListener>` (optional `<group id="…"/>`) — an
+  identity's online status, directory entry and public lifestream changes.
+
+Unlike `POST /ports`, the call fails
+as a whole if any listener is refused (`403 Listener access denied.`). Use
+`POST /ports` for drive and favorite listeners and to get per-listener failures.
+
+Needs `Content-Type: application/xml` or `text/xml`.
 
 ### Request
 
@@ -20,9 +38,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <createPort>
-  <containerListener>
-    <container id="{container_id}" />
-  </containerListener>
+  <folderListener>
+    <folder id="8589935539"/>
+  </folderListener>
 </createPort>
 ```
 
@@ -31,16 +49,37 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Port created |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "No documentListener/folderListener/userListener elements", "Missing folder id.", "Failed to get member user id or member alias." (a `<userListener>` without user), or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Listener access denied.": a listener was refused (no read access, or an unknown container or identity id). |
+| `404` | Not Found — "Document not found.": a `<documentListener>` names an object that does not exist. |
+| `415` | Unsupported Media Type — "Content-Type must be text/xml or appliction/xml" (sic) |
+| `500` | Internal Server Error — the message server could not be reached (`X-Error-Code: 5000`). |
 
 #### `200` · application/xml · `<createPortResponse>`
 
 ```xml
-<createPortResponse>
-  <portURI>http://...{token}</portURI>
-</createPortResponse>
+<createPortResponse><portURI>http://mess002.cloudbackend.com/RRlwovSYs40KxclUK59ciikwUVL8ru1GDNQynTWCy6c</portURI></createPortResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
 ```
 
 ### Example
@@ -50,9 +89,9 @@ curl -X POST "https://api.cloudbackend.com/v1/port" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<createPort>
-  <containerListener>
-    <container id="{container_id}" />
-  </containerListener>
+  <folderListener>
+    <folder id="8589935539"/>
+  </folderListener>
 </createPort>'
 ```
 
@@ -60,17 +99,32 @@ curl -X POST "https://api.cloudbackend.com/v1/port" \
 
 ## POST /ports <a id="postv1ports"></a>
 
-**Create multiple ports**
+**Create a port with drive and favorite listeners**
 
-Creates pub/sub ports with drive and container listeners.
+Creates a port (see Publish and Subscribe) and returns
+its URI. Accepts all the listeners of
+`POST /port` plus:
 
-A drive listener (`<drive id>`) is only granted for the caller's own drive, or a
-group drive of a group the caller owns or is a member of. Other drives are listed
-under `<failures>`. An `owner` attribute on `<drive>` is ignored. The caller's own
-drive listener also gets security notifications for the caller:
+- `<driveListener><drive id="…"/></driveListener>` — changes on a drive.
+- `<favoriteListener><user id="…"/></favoriteListener>` — changes to the caller's
+  favorites; only the caller's own id is accepted.
+
+A drive listener is only granted for the caller's own drive, or the drive of a group
+the caller owns or is a member of. An `owner` attribute on `<drive>` is ignored. The
+caller's own drive listener also gets security notifications for the caller:
 `<updateUserSecurity userId="{user_id}" action="passwordChanged|mfaChanged" client="{client_id}">{datetime}</updateUserSecurity>`.
 After this notification the session is no longer valid, so the client should log
 out.
+
+Refused or unknown listeners do not fail the call: they are listed under
+`<failures>` with `httpStatus` and `errorCode`
+(`<document id|name="…" folderId="…" …/>`, `<folder id …/>`, `<user id …/>`,
+`<drive id …/>`), and the port is created for the rest, even when every listener
+failed. Unknown identity ids fail with `403`/`7001`, unknown objects with
+`404`/`7021` and unknown containers with `404`/`7020`.
+
+The body is not translated: write `folder` and `document`. Needs
+`Content-Type: application/xml` or `text/xml`.
 
 ### Request
 
@@ -85,11 +139,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <createPorts>
   <driveListener>
-    <drive id="{drive_id}" />
+    <drive id="30064771318"/>
   </driveListener>
-  <containerListener>
-    <container id="{container_id}" />
-  </containerListener>
+  <folderListener>
+    <folder id="8589935539"/>
+  </folderListener>
 </createPorts>
 ```
 
@@ -97,10 +151,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Ports created |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Port created; refused listeners are listed under `<failures>`. |
+| `400` | Bad Request — "No documentListener/folderListener/userListener/driveListener/favoriteListener elements", "Missing folder id.", "Missing drive ID.", "Failed to get member user id or member alias.", or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — "Content-Type must be text/xml or appliction/xml" (sic) |
+| `500` | Internal Server Error — the message server could not be reached (`X-Error-Code: 5000`). |
 
 #### `200` · application/xml · `<createPortsResponse>`
 
@@ -108,11 +163,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <createPortsResponse>
   <port>
     <portURIs>
-      <portURI>http://...{token}</portURI>
+      <portURI>http://mess002.cloudbackend.com/PKEmqCUQnyBtEnwcpH7ZjL3GyuTMcDG7PH0WBkCrsVk</portURI>
     </portURIs>
-    <failures />
+    <failures>
+      <folder id='1' httpStatus='404' errorCode='7020'/>
+      <user id='999' httpStatus='403' errorCode='7001'/>
+      <drive id='1' httpStatus='404' errorCode='0'/>
+    </failures>
   </port>
 </createPortsResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
 ```
 
 ### Example
@@ -123,11 +202,11 @@ curl -X POST "https://api.cloudbackend.com/v1/ports" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<createPorts>
   <driveListener>
-    <drive id="{drive_id}" />
+    <drive id="30064771318"/>
   </driveListener>
-  <containerListener>
-    <container id="{container_id}" />
-  </containerListener>
+  <folderListener>
+    <folder id="8589935539"/>
+  </folderListener>
 </createPorts>'
 ```
 
@@ -163,11 +242,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Entries deleted (empty body) |
-| `400` | Bad Request — `Missing required parameters` (`type` empty or `thread` missing/0) |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — no entries of that type in that thread |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing required parameters" (`type` empty or `thread` missing/0), or "Invalid value for parameter 'type'" (unknown type) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Lifestream access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`); no entries of that type in that thread |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -185,8 +276,11 @@ curl -X DELETE "https://api.cloudbackend.com/v1/lifestreams/{user_id}?type={type
 Lists the lifestream of `{user_id}` as seen by other identities: only entries with
 visibility `public` are returned, plus entries with visibility `friends` when the
 caller is in `{user_id}`'s contacts. Private entries are never returned here, not
-even to `{user_id}` — use `GET /users/{user_id}/lifestream` to see the complete
-lifestream of the logged-in identity.
+even to `{user_id}` — use
+`GET /users/{user_id}/lifestream`
+to see the complete lifestream of the logged-in identity. Only entries that
+`{user_id}` sent or received are listed, not events passed on to it from others.
+Anonymous calls get `401`.
 
 Results are paged with `offset` and `count` and can be filtered with `type`,
 `sender`, `receiver` and `thread`. Each `<event>` carries `id`, an optional
@@ -209,10 +303,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `user_id` | path | yes | integer | Identity whose lifestream is listed. |
-| `offset` | query | no | integer · default `0` | Index of the first entry to return. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
 | `count` | query | no | integer · default `100` | Maximum number of entries to return. Values above 1000 give `400`. |
 | `ascending` | query | no | boolean · default `True` | Sort order by time; `false` returns the newest entries first. |
-| `type` | query | no | string · one of `friendRequest`, `friendAccept`, `guestbookEntry`, `sharePackage`, `statusMessage`, `statusChanged`, `profileVisitor`, `profileUpdate`, `itemExpiry`, `webshareUpdate`, `campaignMessage`, `webshareInvite`, `emailMessage`, `associationInvite` | Only return entries of this type. An unknown value is ignored (no type filter). |
+| `type` | query | no | string · one of `friendRequest`, `friendAccept`, `guestbookEntry`, `sharePackage`, `statusMessage`, `statusChanged`, `profileVisitor`, `profileUpdate`, `itemExpiry`, `webshareUpdate`, `campaignMessage`, `webshareInvite`, `emailMessage`, `associationInvite` | Only return entries of this type. **Currently not usable on this path:** with `type` set the call fails with `500` (known issue). To filter your own lifestream by type, use `GET /users/{user_id}/lifestream`. |
 | `sender` | query | no | integer | Only return entries sent by this user id. |
 | `receiver` | query | no | integer | Only return entries received by this user id. |
 | `thread` | query | no | integer | Only return entries of this thread id. |
@@ -222,9 +316,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Lifestream entries |
-| `400` | Bad Request — `'count' must be less than 1000` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "'count' must be less than 1000" (1000 itself is allowed) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — also "Server Error |
 
 #### `200` · application/xml · `<lifestream>`
 
@@ -237,6 +331,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <data><entry>Hello from the guestbook</entry></data>
   </event>
 </lifestream>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -271,6 +371,22 @@ selects the entry type; only these types can be posted:
 Every body may contain `<sender id="…"/>`; it defaults to the caller and must be
 the caller (or an identity whose real user is the caller), otherwise `403`. Any
 other root element gives `422 Invalid root element`.
+
+`202` means accepted: the entry is written asynchronously (normally within a
+second) to the receiver's and the sender's lifestreams and announced on ports as
+`<updateLifestream action="addLifestreamEntry">` (see
+Publish and Subscribe).
+
+**Threads.** Replying with `<thread id="{event_id}"/>` puts the reply and the
+original entry in that thread (the original gets `threadId` = its own id). Delete a
+whole thread with
+`DELETE /lifestreams/{user_id}?type=guestbookEntry&thread={id}`.
+
+A `statusMessage` also sets the identity's online status message (sent to
+identity listeners as `<updateOnlineStatus>`) and `dc:message` in its directory
+entry, and creates a public `statusMessage` event.
+
+Same as `POST /users/{user_id}/lifestream`.
 
 ### Request
 
@@ -326,12 +442,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Status message or campaign message stored (empty body) |
 | `202` | Guestbook entry or profile visit accepted (empty body) |
-| `400` | Bad Request — malformed XML, or `CampaignEvent already sent` |
-| `401` | Unauthorized |
-| `403` | Forbidden — the sender (or, for `statusMessage`/`campaignMessage`, `{user_id}`) is not the caller |
-| `404` | Not Found — user not found |
-| `422` | Unprocessable Entity — `Invalid root element`, or a required child (`<entry>`, `<message>`, `<campaign code>`) is missing |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Malformed XML at line 1, column 1: …", "Invalid or incomplete XML in the request." (e.g. an unknown `<visibility>` value), or "CampaignEvent already sent" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the sender (or, for `statusMessage`/`campaignMessage`, `{user_id}`) is not the caller |
+| `404` | Not Found — "User not found." (`X-Error-Code: 7023`); unknown `{user_id}` |
+| `422` | Unprocessable Entity — "Invalid root element: {name}" (e.g. `Invalid root element: sharePackage`), "Missing <entry/> child", "Missing <message/> child" or "Missing <campaign/> child or code-attribute" |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -353,12 +481,9 @@ curl -X POST "https://api.cloudbackend.com/v1/lifestreams/{user_id}" \
 **Delete a lifestream entry**
 
 Deletes one entry from the lifestream of `{user_id}`. The caller must be
-`{user_id}`. Same as `DELETE /users/{user_id}/lifestream/{event_id}`.
-
-Routing note: the router only sends this path to the single-entry handler when it
-ends with a slash (`/lifestreams/{user_id}/{event_id}/`). Without the trailing
-slash the request is handled as `DELETE /lifestreams/{user_id}` (which then
-answers `400 Missing required parameters`).
+`{user_id}`. Listeners get `<updateLifestream action="removeLifestreamEntry">` (see
+Publish and Subscribe). Same as
+`DELETE /users/{user_id}/lifestream/{event_id}`.
 
 No request body.
 
@@ -380,10 +505,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Entry deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -399,13 +536,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id}
 **Get a lifestream entry**
 
 Returns one lifestream entry as an `<event>` element. `{user_id}` itself can read
-any of its entries; other identities can only read entries with visibility
-`public`, or `friends` when they are in `{user_id}`'s contacts (otherwise `403`).
-Same as `GET /users/{user_id}/lifestream/{event_id}`.
-
-Routing note: the router only sends this path to the single-entry handler when it
-ends with a slash (`/lifestreams/{user_id}/{event_id}/`). Without the trailing
-slash the request is handled as `GET /lifestreams/{user_id}` and returns the list.
+any of its entries. Other identities can only read entries that `{user_id}` sent or
+received with visibility `public`, or `friends` when they are in `{user_id}`'s
+contacts (otherwise `403`). Same as
+`GET /users/{user_id}/lifestream/{event_id}`.
 
 ### Request
 
@@ -425,10 +559,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The lifestream entry |
-| `401` | Unauthorized |
-| `403` | Forbidden — the entry is not visible to the caller |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the entry is not visible to the caller |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`); also for an id in another lifestream |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<event>`
 
@@ -436,6 +570,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <event id="1150" type="guestbookEntry" visibility="public" time="2026-06-29T13:24:26Z" senderId="12884901977" senderGroupId="17179869184" senderName="Test Owner" receiverId="12884901977" receiverGroupId="17179869184" receiverName="Test Owner" seen="false">
   <data><entry>Hello from the guestbook</entry></data>
 </event>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -452,16 +598,17 @@ curl -X GET "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id}" \
 **Modify a lifestream entry**
 
 Changes the `seen` flag and/or the visibility of one lifestream entry. The caller
-must be `{user_id}`. Both attributes of `<entry>` are optional; an `<entry/>`
-without attributes changes nothing. To change a single attribute with a plain-text
-body, use `PUT /lifestreams/{user_id}/{event_id};seen` or `;visibility`.
+must be `{user_id}`. Both attributes of `<entry>` are optional. An `<entry/>`
+without attributes changes nothing and returns `204` without checking that the
+entry exists. To change a single attribute with a plain-text body, use
+`PUT /lifestreams/{user_id}/{event_id};seen`
+or `;visibility`.
 
 - `seen` — `true`/`false` (or `1`/`0`).
 - `visibility` — `public`, `friends`, `private` or `invited`.
 
-Routing note: the router only sends this path to the single-entry handler when it
-ends with a slash (`/lifestreams/{user_id}/{event_id}/`). Without the trailing
-slash the request is handled as `POST /lifestreams/{user_id}`.
+Listeners get `<updateLifestream action="replaceLifestreamEntry">` (see
+Publish and Subscribe).
 
 ### Request
 
@@ -489,11 +636,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Entry updated |
-| `400` | Bad Request — malformed XML |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML, or "Invalid or incomplete XML in the request." (an invalid `seen` or `visibility` value) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -506,26 +665,24 @@ curl -X POST "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id}" 
 
 ---
 
-## PUT /lifestreams/{user_id}/{event_id}{attribute} <a id="putv1lifestreamseventattribute"></a>
+## PUT /lifestreams/{user_id}/{event_id};seen <a id="putv1lifestreamseventseen"></a>
 
-**Modify lifestream entry attribute**
+**Mark a lifestream entry seen or unseen**
 
-Sets one attribute of a lifestream entry using matrix syntax: the attribute name
-follows the event id after a semicolon, e.g.
-`PUT /lifestreams/12884901977/1150;seen`. The plain-text request body is the new
-value. The caller must be `{user_id}`. Same as
-`PUT /users/{user_id}/lifestream/{event_id};{attribute}`.
+Sets the `seen` flag of one lifestream entry. The attribute is a matrix-style suffix on
+the event id, e.g. `PUT /v1/lifestreams/12884901977/1177;seen` (`%3B` for `;` and a trailing `/` also
+work). The plain-text body is the new value, `true`, `false`, `1` or `0`, compared
+exactly: send it without trailing whitespace or newline. Any request `Content-Type`
+is accepted. The caller must be `{user_id}`. Same as `PUT /users/{user_id}/lifestream/{event_id};…`.
 
-- `;seen` — body `true`, `false`, `1` or `0`; anything else gives `400`.
-- `;visibility` — body `public`, `friends`, `private` or `invited`; anything
-  else gives `400`.
-
-Any other attribute name gives `404`. To set both attributes at once, use
-`POST /lifestreams/{user_id}/{event_id}/` with an `<entry>` body.
+Listeners get `<updateLifestream action="replaceLifestreamEntry">` (see
+Publish and Subscribe). To set `seen` and `visibility`
+at once, use `POST /lifestreams/{user_id}/{event_id}`
+with an `<entry>` body. Only `PUT` is supported (`GET` gives `405`).
 
 ### Request
 
-`PUT https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id}{attribute}`
+`PUT https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id};seen`
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
@@ -535,19 +692,80 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- | --- | --- | --- |
 | `user_id` | path | yes | integer | Identity whose lifestream is changed. Must be the caller. |
 | `event_id` | path | yes | integer | Id of the lifestream entry (the `id` attribute of `<event>`). |
-| `attribute` | path | yes | string · one of `;seen`, `;visibility` | The attribute to set, written with its leading semicolon (`;seen` or `;visibility`) directly after the event id. |
 
 #### Body
 
 `text/plain` (required)
 
-*Body for `;seen`*
-
 ```text
 true
 ```
 
-*Body for `;visibility`*
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Flag set (empty body) |
+| `400` | Bad Request — "'seen' is not a boolean value" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id};seen" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: text/plain; charset=utf-8" \
+  -d 'true'
+```
+
+---
+
+## PUT /lifestreams/{user_id}/{event_id};visibility <a id="putv1lifestreamseventvisibility"></a>
+
+**Set the visibility of a lifestream entry**
+
+Sets the visibility of one lifestream entry. The attribute is a matrix-style suffix on
+the event id, e.g. `PUT /v1/lifestreams/12884901977/1177;visibility` (`%3B` for `;` and a trailing `/`
+also work). The plain-text body is the new value, `public`, `friends`, `private` or
+`invited`, compared exactly: send it without trailing whitespace or newline. Any
+request `Content-Type` is accepted. The caller must be `{user_id}`. Same as `PUT /users/{user_id}/lifestream/{event_id};…`.
+
+Listeners get `<updateLifestream action="replaceLifestreamEntry">`. To set `seen` and
+`visibility` at once, use
+`POST /lifestreams/{user_id}/{event_id}` with an
+`<entry>` body. Only `PUT` is supported.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id};visibility`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Identity whose lifestream is changed. Must be the caller. |
+| `event_id` | path | yes | integer | Id of the lifestream entry (the `id` attribute of `<event>`). |
+
+#### Body
+
+`text/plain` (required)
 
 ```text
 private
@@ -557,20 +775,32 @@ private
 
 | Status | Meaning |
 | --- | --- |
-| `204` | Attribute updated |
-| `400` | Bad Request — `'seen' is not a boolean value` or `Invalid 'visibility' value` |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — unknown attribute, or `Entry not found.` |
-| `500` | Internal Server Error |
+| `204` | Visibility set (empty body) |
+| `400` | Bad Request — "Invalid 'visibility' value" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
-curl -X PUT "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id}{attribute}" \
+curl -X PUT "https://api.cloudbackend.com/v1/lifestreams/{user_id}/{event_id};visibility" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: text/plain; charset=utf-8" \
-  -d 'true'
+  -d 'private'
 ```
 
 ---
@@ -605,11 +835,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Entries deleted (empty body) |
-| `400` | Bad Request — `Missing required parameters` |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — no entries of that type in that thread |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing required parameters" (`type` empty or `thread` missing/0), or "Invalid value for parameter 'type'" (unknown type) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Lifestream access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`); no entries of that type in that thread |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -626,8 +868,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/lifestream?type=
 
 Lists the complete lifestream of the logged-in identity, including private
 entries such as `emailMessage` and `sharePackage` notifications. The caller must
-be `{user_id}`; otherwise `403` is returned. To read another identity's public
-entries use `GET /lifestreams/{user_id}`.
+be `{user_id}`; otherwise `403` is returned; anonymous calls get `401`. The list holds
+entries of all types, including events passed on to the identity from others. To
+read another identity's public entries use
+`GET /lifestreams/{user_id}`.
 
 Results are paged with `offset` and `count` and can be filtered with `type`,
 `sender`, `receiver` and `thread`. Each `<event>` carries `id`, an optional
@@ -645,7 +889,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `user_id` | path | yes | integer | The logged-in identity. |
-| `offset` | query | no | integer · default `0` | Index of the first entry to return. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
 | `count` | query | no | integer · default `100` | Maximum number of entries to return. Values above 1000 give `400`. |
 | `ascending` | query | no | boolean · default `True` | Sort order by time; `false` returns the newest entries first. |
 | `type` | query | no | string · one of `friendRequest`, `friendAccept`, `guestbookEntry`, `sharePackage`, `statusMessage`, `statusChanged`, `profileVisitor`, `profileUpdate`, `itemExpiry`, `webshareUpdate`, `campaignMessage`, `webshareInvite`, `emailMessage`, `associationInvite` | Only return entries of this type. An unknown value is ignored (no type filter). |
@@ -658,10 +902,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Lifestream entries |
-| `400` | Bad Request — `'count' must be less than 1000` |
-| `401` | Unauthorized |
+| `400` | Bad Request — "'count' must be less than 1000" (1000 itself is allowed) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `Lifestream access denied.` (caller is not `{user_id}`) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<lifestream>`
 
@@ -679,6 +923,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </lifestream>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -693,7 +949,9 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/lifestream" \
 **Add a lifestream entry**
 
 Adds an entry to the lifestream of `{user_id}`. Identical to
-`POST /lifestreams/{user_id}`: the root element of the XML body selects the type.
+`POST /lifestreams/{user_id}`
+(see there for threads and the side effects of `statusMessage`): the root element of
+the XML body selects the type.
 
 - `<guestbookEntry>` — children `<entry>` (required), `<visibility>` (optional,
   `public` (default), `friends`, `private`, `invited`), `<thread id="…"/>`
@@ -706,6 +964,9 @@ Adds an entry to the lifestream of `{user_id}`. Identical to
 
 `<sender id="…"/>` is optional and defaults to the caller; it must be the caller,
 otherwise `403`. Any other root element gives `422 Invalid root element`.
+
+`202` means accepted: the entry is written asynchronously (normally within a
+second) and announced on ports as `<updateLifestream action="addLifestreamEntry">`.
 
 ### Request
 
@@ -732,6 +993,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </guestbookEntry>
 ```
 
+*Profile visit*
+
+```xml
+<profileVisitor/>
+```
+
 *Status message*
 
 ```xml
@@ -754,12 +1021,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Status message or campaign message stored (empty body) |
 | `202` | Guestbook entry or profile visit accepted (empty body) |
-| `400` | Bad Request — malformed XML, or `CampaignEvent already sent` |
-| `401` | Unauthorized |
-| `403` | Forbidden — sender or `{user_id}` is not the caller |
-| `404` | Not Found — user not found |
-| `422` | Unprocessable Entity — `Invalid root element` or a missing required child |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Malformed XML at line 1, column 1: …", "Invalid or incomplete XML in the request." (e.g. an unknown `<visibility>` value), or "CampaignEvent already sent" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); sender or `{user_id}` is not the caller |
+| `404` | Not Found — "User not found." (`X-Error-Code: 7023`); unknown `{user_id}` |
+| `422` | Unprocessable Entity — "Invalid root element: {name}", "Missing <entry/> child", "Missing <message/> child" or "Missing <campaign/> child or code-attribute" |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -779,8 +1058,8 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/lifestream" \
 
 **Delete a lifestream entry**
 
-Deletes one entry from the logged-in identity's lifestream and sends a lifestream
-notification about the removal. The caller must be `{user_id}`.
+Deletes one entry from the logged-in identity's lifestream. Listeners get
+`<updateLifestream action="removeLifestreamEntry">`. The caller must be `{user_id}`.
 
 No request body.
 
@@ -802,10 +1081,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Entry deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -821,8 +1112,9 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{even
 **Get a lifestream entry**
 
 Returns one lifestream entry as an `<event>` element. `{user_id}` can read any of
-its entries; other identities only entries with visibility `public`, or `friends`
-when they are in `{user_id}`'s contacts (otherwise `403`).
+its entries; other identities only entries that `{user_id}` sent or received with
+visibility `public`, or `friends` when they are in `{user_id}`'s contacts (otherwise
+`403`).
 
 ### Request
 
@@ -842,10 +1134,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The lifestream entry |
-| `401` | Unauthorized |
-| `403` | Forbidden — the entry is not visible to the caller |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the entry is not visible to the caller |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<event>`
 
@@ -853,6 +1145,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <event id="1150" type="guestbookEntry" visibility="private" time="2026-06-29T13:25:02Z" senderId="12884901977" senderGroupId="17179869184" senderName="test tenant" receiverId="12884901977" receiverGroupId="17179869184" receiverName="test tenant" seen="false">
   <data><entry>coverage guestbook entry</entry></data>
 </event>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -871,13 +1175,14 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_i
 Changes the `seen` flag and/or the visibility of one lifestream entry and sends a
 lifestream notification with the updated entry. The caller must be `{user_id}`.
 Both attributes of `<entry>` are optional; an `<entry/>` without attributes
-changes nothing.
+changes nothing and returns `204` without checking that the entry exists.
 
 - `seen` — `true`/`false` (or `1`/`0`).
 - `visibility` — `public`, `friends`, `private` or `invited`.
 
 To change a single attribute with a plain-text body, use
-`PUT /users/{user_id}/lifestream/{event_id};seen` or `;visibility`.
+`PUT /users/{user_id}/lifestream/{event_id};seen`
+or `;visibility`.
 
 ### Request
 
@@ -905,11 +1210,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Entry updated |
-| `400` | Bad Request — malformed XML |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — `Entry not found.` |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML, or "Invalid or incomplete XML in the request." (an invalid `seen` or `visibility` value) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -922,25 +1239,24 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_
 
 ---
 
-## PUT /users/{user_id}/lifestream/{event_id}{attribute} <a id="putv1userslifestreameventattribute"></a>
+## PUT /users/{user_id}/lifestream/{event_id};seen <a id="putv1userslifestreameventseen"></a>
 
-**Modify lifestream entry attribute**
+**Mark a lifestream entry seen or unseen**
 
-Sets one attribute of a lifestream entry using matrix syntax: the attribute name
-follows the event id after a semicolon, e.g.
-`PUT /users/12884901977/lifestream/1150;seen` with the plain-text body `true`.
-The caller must be `{user_id}`.
+Sets the `seen` flag of one lifestream entry. The attribute is a matrix-style suffix on
+the event id, e.g. `PUT /v1/users/12884901977/lifestream/1177;seen` (`%3B` for `;` and a trailing `/` also
+work). The plain-text body is the new value, `true`, `false`, `1` or `0`, compared
+exactly: send it without trailing whitespace or newline. Any request `Content-Type`
+is accepted. The caller must be `{user_id}`. Same as `PUT /lifestreams/{user_id}/{event_id};…`.
 
-- `;seen` — body `true`, `false`, `1` or `0`; anything else gives `400`.
-- `;visibility` — body `public`, `friends`, `private` or `invited`; anything
-  else gives `400`.
-
-Any other attribute name gives `404`. To set both attributes at once, use
-`POST /users/{user_id}/lifestream/{event_id}` with an `<entry>` body.
+Listeners get `<updateLifestream action="replaceLifestreamEntry">` (see
+Publish and Subscribe). To set `seen` and `visibility`
+at once, use `POST /users/{user_id}/lifestream/{event_id}`
+with an `<entry>` body. Only `PUT` is supported (`GET` gives `405`).
 
 ### Request
 
-`PUT https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id}{attribute}`
+`PUT https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id};seen`
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
@@ -948,21 +1264,82 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity. |
+| `user_id` | path | yes | integer | Identity whose lifestream is changed. Must be the caller. |
 | `event_id` | path | yes | integer | Id of the lifestream entry (the `id` attribute of `<event>`). |
-| `attribute` | path | yes | string · one of `;seen`, `;visibility` | The attribute to set, written with its leading semicolon (`;seen` or `;visibility`) directly after the event id. |
 
 #### Body
 
 `text/plain` (required)
 
-*Body for `;seen`*
-
 ```text
 true
 ```
 
-*Body for `;visibility`*
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Flag set (empty body) |
+| `400` | Bad Request — "'seen' is not a boolean value" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id};seen" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: text/plain; charset=utf-8" \
+  -d 'true'
+```
+
+---
+
+## PUT /users/{user_id}/lifestream/{event_id};visibility <a id="putv1userslifestreameventvisibility"></a>
+
+**Set the visibility of a lifestream entry**
+
+Sets the visibility of one lifestream entry. The attribute is a matrix-style suffix on
+the event id, e.g. `PUT /v1/users/12884901977/lifestream/1177;visibility` (`%3B` for `;` and a trailing `/`
+also work). The plain-text body is the new value, `public`, `friends`, `private` or
+`invited`, compared exactly: send it without trailing whitespace or newline. Any
+request `Content-Type` is accepted. The caller must be `{user_id}`. Same as `PUT /lifestreams/{user_id}/{event_id};…`.
+
+Listeners get `<updateLifestream action="replaceLifestreamEntry">`. To set `seen` and
+`visibility` at once, use
+`POST /users/{user_id}/lifestream/{event_id}` with an
+`<entry>` body. Only `PUT` is supported.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id};visibility`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Identity whose lifestream is changed. Must be the caller. |
+| `event_id` | path | yes | integer | Id of the lifestream entry (the `id` attribute of `<event>`). |
+
+#### Body
+
+`text/plain` (required)
 
 ```text
 private
@@ -972,20 +1349,32 @@ private
 
 | Status | Meaning |
 | --- | --- |
-| `204` | Attribute updated |
-| `400` | Bad Request — `'seen' is not a boolean value` or `Invalid 'visibility' value` |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not `{user_id}` |
-| `404` | Not Found — unknown attribute, or `Entry not found.` |
-| `500` | Internal Server Error |
+| `204` | Visibility set (empty body) |
+| `400` | Bad Request — "Invalid 'visibility' value" |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`); the caller is not `{user_id}` |
+| `404` | Not Found — "Entry not found." (`X-Error-Code: 7023`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
-curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id}{attribute}" \
+curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_id};visibility" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: text/plain; charset=utf-8" \
-  -d 'true'
+  -d 'private'
 ```
 
 ---
@@ -994,13 +1383,21 @@ curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/lifestream/{event_i
 
 **Send a message**
 
-Sends a message to a user.
+Sends a message to an identity in real time. The message is not stored: it is
+delivered only to ports that listen to the receiver's `in` container (a
+`<folderListener>` on the `in` container id from
+`POST /login`) at that moment, as
+`<notifyFolder folderId="{in}"><message from="{sender id}">{message}</message></notifyFolder>`
+(see Publish and Subscribe).
 
 | Element | Description |
 |---|---|
-| `<sender id="…"/>` | User the message is sent from |
-| `<user id="…"/>` | User the message is sent to |
-| `<message>` | The message text |
+| `<sender id="…"/>` | Required. The identity the message is from: the caller, or one of the caller's identities. |
+| `<user id="…"/>` | Required. The identity the message is sent to. |
+| `<message>` | Required. Text or XML; the content is passed on as is. |
+
+The caller needs write access to the receiver's `in` container. Needs
+`Content-Type: application/xml` or `text/xml`.
 
 ### Request
 
@@ -1014,9 +1411,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <sendMessage>
-  <sender id="{user_id}"/>
-  <user id="{user_id}"/>
-  <message>{message}</message>
+  <sender id="12884901977"/>
+  <user id="12884901978"/>
+  <message><chat>Hello</chat></message>
 </sendMessage>
 ```
 
@@ -1024,15 +1421,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Message sent |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Message sent to the ports listening at this moment |
+| `400` | Bad Request — "Missing user ID.", "Missing sender ID." or "Missing message element." |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied" (the sender is not the caller; `X-Error-Code: 0`) or "Folder write access denied." (no write access to the receiver's `in` container; `X-Error-Code: 7001`) |
+| `404` | Not Found — "User not found." (unknown receiver) |
+| `415` | Unsupported Media Type — "Content-Type must be text/xml or appliction/xml" (sic) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<sendMessageResponse>`
 
 ```xml
 <sendMessageResponse>OK</sendMessageResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1042,114 +1468,10 @@ curl -X POST "https://api.cloudbackend.com/v1/message" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<sendMessage>
-  <sender id="{user_id}"/>
-  <user id="{user_id}"/>
-  <message>{message}</message>
+  <sender id="12884901977"/>
+  <user id="12884901978"/>
+  <message><chat>Hello</chat></message>
 </sendMessage>'
-```
-
----
-
-## GET /createportshare[0_9]/{user}/{webshare} <a id="getv1createportshare"></a>
-
-**Create a port listening to a webshare**
-
-Creates a pub/sub port that listens to an identity's webshare and returns the
-port URI to connect to. This is the webshare counterpart of `POST /port` and
-`POST /ports`, which listen to containers and drives.
-
-`[0_9]` in the path denotes an optional single digit: `/createportshare`,
-`/createportshare0` … `/createportshare9` all reach this endpoint, as with
-`/ws[0_9]`. The two path segments may be separated by `/` or `;` —
-`/createportshare/{user};{webshare}` also routes.
-
-Access follows the webshare's settings:
-
-- Public webshare without password — no login needed.
-- Password-protected webshare — send the webshare password with HTTP Digest or
-  Basic authentication (any username, e.g. `anonymous`); otherwise `401`.
-- Invited-only webshare — a CloudBackend PaaS login is required.
-
-No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/createportshare[0_9]/{user}/{webshare}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user` | path | yes | string | Owner of the webshare — a user id or a username. |
-| `webshare` | path | yes | string | The webshare — an id or a name. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The port URI to connect to |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource`, or login required for an invited-only webshare |
-| `404` | No such user or webshare |
-| `500` | Internal Server Error |
-
-#### `200` · text/xml · `<port>`
-
-```xml
-<port>
-  <portURIs>
-    <portURI>http://mess002.cloudbackend.com/DOJUaSqUfTc-uKN*h4FSjRmkKnc7xhVEr3vjro4BhuA</portURI>
-  </portURIs>
-</port>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/createportshare/{user}/{webshare}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /createportshare[0_9]/{user}/{webshare} <a id="postv1createportshare"></a>
-
-**Create a port listening to a webshare (not implemented)**
-
-Not implemented: the `CreatePublicPort` resource only implements `GET` (its
-former `POST` handler is commented out in the code), so a `POST` to this path is
-rejected with `405 Method Not Allowed`. Use `GET` on the same path.
-
-No request body.
-
-> **Not implemented.** The specification lists this operation, but the server does not carry it out; the description above says what a request gets instead.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/createportshare[0_9]/{user}/{webshare}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user` | path | yes | string | Owner of the webshare — a user id or a username. |
-| `webshare` | path | yes | string | The webshare — an id or a name. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `404` | No such user or webshare |
-| `405` | Method Not Allowed |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/createportshare/{user}/{webshare}" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---

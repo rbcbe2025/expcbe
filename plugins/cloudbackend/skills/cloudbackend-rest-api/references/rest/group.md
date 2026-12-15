@@ -1,12 +1,32 @@
 # REST API — Group
 
-126 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
+98 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
 
 ## POST /group <a id="postv1group"></a>
 
 **Create a group**
 
-Creates a new group with the specified parent, name, and visibility settings.
+Creates a group under the parent group `parentId` (a tenant group or another group).
+The caller becomes the new group's owner (member of its `Owner` and `Administrator`
+roles) and joins it with the alias `ownerAlias`. See Group for the group
+model, the name rules and the access lists a new group gets.
+
+Attributes of `<group>`:
+
+- `parentId` (required): the parent group. Left out, or the root group, gives
+  `400 Unauthorized group id`.
+- `name` and `ownerAlias` (required): `400 Failed to get group name and alias.` when
+  either is missing.
+- `visibility`: `public` (default), `friends`, `private` or `invited`.
+- `application` (join mode): `open` (default), `invite`, `review` or `closed`; any other
+  value gives `400 Invalid application argument.`
+
+To create a project, use
+`POST /groups/{group_id}/subgroups` with
+`type=project`. Needs `write` on the parent's `subgroups` access list. Members of the
+parent group get a `createdgroup` message.
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -20,7 +40,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <createGroup>
-  <group parentId="{parent_group_id}" name="{group_name}" ownerAlias="iAmOwner" visibility="public" application="open" />
+  <group parentId="{parent_group_id}" name="rest-group" ownerAlias="iAmOwner" visibility="public" application="open"/>
 </createGroup>
 ```
 
@@ -28,27 +48,51 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Group created |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `409` | Conflict |
-| `500` | Internal Server Error |
+| `200` | Group created. `id` is the new group, `driveId` its home drive, `folderId` the group's home container, `memberId` and `alias` the caller's membership; the children are the Owner and Administrator roles. |
+| `400` | Bad Request — `Unauthorized group id`, `Failed to get group name and alias.`, `Invalid application argument.`, an invalid name (X-Error-Code 7017: `Empty group name`, `Only whitespace in group name`, `Illegal character found in group name`, `Groupname requires non-numeric characters.`), or `The tenant has reached its group limit. Contact the tenant owner to have the limit raised.` (7147). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to create groups on this level.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), the parent group does not exist. |
+| `409` | Conflict — the parent already has a group with that name (X-Error-Code 7033). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<createGroupResponse>`
 
 ```xml
-<createGroupResponse>
-  <group id="{group_id}" driveId="{drive_id}" folderId="{container_id}" name="{group_name}" memberId="{member_id}" alias="{alias}">
-    <group id="{owner_role_id}" role="Owner" />
-    <group id="{admin_role_id}" role="Administrator" />
-  </group>
-</createGroupResponse>
+<createGroupResponse><group id='17179869620' driveId='30064771390' folderId='8589935801' name='rest-group' memberId='12884902101' alias='iAmOwner'><group id='17179869621' role='Owner'/><group id='17179869622' role='Administrator'/></group></createGroupResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `409` · text/plain
 
 ```text
 There is already a group with that name.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -58,7 +102,7 @@ curl -X POST "https://api.cloudbackend.com/v1/group" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<createGroup>
-  <group parentId="{parent_group_id}" name="{group_name}" ownerAlias="iAmOwner" visibility="public" application="open" />
+  <group parentId="{parent_group_id}" name="rest-group" ownerAlias="iAmOwner" visibility="public" application="open"/>
 </createGroup>'
 ```
 
@@ -75,11 +119,11 @@ root group when left out) and the group to remove in `<childGroup>`, either by i
 Optional elements: `<includechildren>true</includechildren>` also removes the group's
 own subgroups — without it a group that has subgroups is not removed
 (`403 Group has children. Requires includechildren true`); `<comment>` is a text passed
-on in the removal notification to the members.
+on to the members in the `groupdeleted` message.
 
-Allowed for members of the group's Owner role and for identities with `delete` on the
-parent group's subgroups ACL. Tenant groups cannot be removed. The removal itself runs
-asynchronously after the response.
+Allowed for the group owner (for a project, also the tenant owner and administrators)
+and for identities with `delete` on the parent group's `subgroups` access list. Tenant
+groups cannot be removed. The removal itself runs asynchronously after the response.
 
 ### Request
 
@@ -96,6 +140,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <group id="{parent_group_id}" />
   <childGroup id="{group_id}" />
   <includechildren>true</includechildren>
+  <comment>Project finished</comment>
 </removeGroup>
 ```
 
@@ -104,17 +149,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group removal accepted |
-| `400` | Bad Request — `<childGroup>` missing or its id is 0. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not remove the group, it is a tenant group, or it has subgroups and `includechildren` is not `true`. |
-| `404` | Not Found — the group (or the named child group) does not exist. |
-| `415` | Unsupported Media Type — `Content-Type` is not `application/xml` or `text/xml`. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get child group id or child group name.` (`<childGroup>` missing) or `Bad group id.` (id 0). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to remove this group.`, `Tenant group can't be removed.`, `Group has children. Requires includechildren true`, or `Group access denied.` (child named by name while the caller is not a member of the parent). |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `Child group not found.` |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<removeGroupResponse>`
 
 ```xml
 <removeGroupResponse>OK</removeGroupResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -127,6 +198,7 @@ curl -X DELETE "https://api.cloudbackend.com/v1/group" \
   <group id="{parent_group_id}" />
   <childGroup id="{group_id}" />
   <includechildren>true</includechildren>
+  <comment>Project finished</comment>
 </removeGroup>'
 ```
 
@@ -140,8 +212,10 @@ Renames a subgroup. The body names the parent group in `<group id>` (defaults to
 root group when left out), the group to rename in `<childGroup>` (by `id` attribute or
 by name as text) and the new name in `<newName>`.
 
-Allowed for members of the group's Owner role and for identities with `write` on the
-parent group's subgroups ACL. The new name must be unique among the parent's subgroups.
+Allowed for the group owner (for a project, also the tenant owner and administrators)
+and for identities with `write` on the parent group's `subgroups` access list. The new
+name follows the group name rules and must be unique among the parent's subgroups. The
+tenant group can't be renamed.
 
 ### Request
 
@@ -166,13 +240,13 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group renamed |
-| `400` | Bad Request — `<newName>` or `<childGroup>` missing, or the new name is not a valid group name. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not rename the group. |
-| `404` | Not Found — the group (or the named child group) does not exist. |
-| `409` | Conflict — the parent already has a group with that name. |
-| `415` | Unsupported Media Type — `Content-Type` is not `application/xml` or `text/xml`. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get new name.`, `Failed to get child group id or child group name.`, or an invalid name (X-Error-Code 7017). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to rename this group.` or `Can't rename the tenant group`. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `Child group not found.` |
+| `409` | Conflict — the parent already has a group with that name (X-Error-Code 7033). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<renameGroupResponse>`
 
@@ -180,10 +254,36 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <renameGroupResponse>OK</renameGroupResponse>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `409` · text/plain
 
 ```text
 Group name already exists
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -205,7 +305,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/group" \
 
 **List roles for a group**
 
-Lists all roles (Owner, Administrator, Custom) for a group.
+Lists the group's `Owner`, `Administrator` and custom roles (a tenant group's `Customer`
+role is not listed). Role ids are group ids. Needs `read` on the group's `roles` access
+list (owner and administrators by default).
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -217,32 +321,55 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose roles are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | Group whose roles are listed. Missing or unknown gives `404 Group not found`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of roles |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | List of roles. Custom roles have `role='Custom'` and a `name`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list roles.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listRolesResponse>`
 
 ```xml
-<listRolesResponse>
-  <group id="{group_id}">
-    <group id="{owner_role_id}" role="Owner" />
-    <group id="{admin_role_id}" role="Administrator" />
-    <group id="{custom_role_id}" role="Custom" name="roleName" />
-  </group>
-</listRolesResponse>
+<listRolesResponse><group id='17179869480'><group id='17179869481' role='Owner'/><group id='17179869482' role='Administrator'/><group id='17179869601' role='Custom' name='editors'/></group></listRolesResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/role" \
+curl -X GET "https://api.cloudbackend.com/v1/role?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -252,7 +379,12 @@ curl -X GET "https://api.cloudbackend.com/v1/role" \
 
 **Create a custom role**
 
-Creates a custom role for a group.
+Creates a custom role in the group. The name follows the group name rules and must be
+unique in the group. The new role's access list is a copy of the group's `roles` access
+list. Needs `write` on the group's `roles` access list. Members get a `createdrole`
+message.
+
+Same as `POST /groups/{group_id}/roles`.
 
 ### Request
 
@@ -267,7 +399,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <createRole>
   <group id="{group_id}" />
-  <name>roleName</name>
+  <name>editors</name>
 </createRole>
 ```
 
@@ -276,16 +408,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Role created |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get role name` (no `<name>`), `Failed to get group id.`, or an invalid name (X-Error-Code 7017). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to create roles.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `409` | Conflict — `Duplicate role.` (X-Error-Code 7033). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<createRoleResponse>`
 
 ```xml
-<createRoleResponse>
-  <group id="{role_id}" name="roleName" role="Custom" />
-</createRoleResponse>
+<createRoleResponse><group id='17179869601' name='editors' role='Custom'/></createRoleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -296,7 +456,7 @@ curl -X POST "https://api.cloudbackend.com/v1/role" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<createRole>
   <group id="{group_id}" />
-  <name>roleName</name>
+  <name>editors</name>
 </createRole>'
 ```
 
@@ -306,7 +466,9 @@ curl -X POST "https://api.cloudbackend.com/v1/role" \
 
 **Rename a role**
 
-Renames a custom role in a group.
+Renames a custom role. Only the group owner may do this (for a project, also the
+tenant owner and administrators; for a contacts group, its owner). The new name follows
+the group name rules and must be unique in the group.
 
 ### Request
 
@@ -331,14 +493,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Role renamed |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get new name.`, `Failed to get role id.`, `Bad role id.`, or an invalid name (X-Error-Code 7017). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to rename this role.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), also when the role is not in the group. |
+| `409` | Conflict — `Group name already exists` (X-Error-Code 7033). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<renameRoleResponse>`
 
 ```xml
 <renameRoleResponse>OK</renameRoleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -360,7 +552,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/role" \
 
 **Remove a role**
 
-Removes a custom role from a group.
+Removes a custom role from the group; all members lose the role. `Owner` and
+`Administrator` can't be removed. Needs `delete` on the group's `roles` access list.
+Members get a `removedrole` message.
 
 ### Request
 
@@ -384,14 +578,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Role removed |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get role id.` or `Bad role id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to delete roles.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), also when `<role id>` is not a custom role of the group. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<removeRoleResponse>`
 
 ```xml
 <removeRoleResponse>OK</removeRoleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -410,9 +633,16 @@ curl -X DELETE "https://api.cloudbackend.com/v1/role" \
 
 ## PUT /groupapplication <a id="putv1groupapplication"></a>
 
-**Update group application**
+**Change a group's join mode**
 
-Updates the application setting for a group (e.g. open, invite).
+Sets how identities join the group (`application`): `open`, `invite`, `review` or
+`closed` (see Joining a group). The value is an attribute of `<group>`;
+an `<application>` element is not read (`400 Missing group application parameter`).
+
+Only the group owner may do this (for a project, also the tenant owner and
+administrators). It changes the join mode only, not the access lists the group got when
+it was created: members of a group created as `open` can still invite after a switch
+to `review`.
 
 ### Request
 
@@ -426,8 +656,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <updateGroupApplication>
-  <group id="{group_id}" />
-  <application>invite</application>
+  <group id="{group_id}" application="invite"/>
 </updateGroupApplication>
 ```
 
@@ -435,15 +664,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Group application updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Join mode changed |
+| `400` | Bad Request — `Missing group id parameter`, `Missing group application parameter`, or `Invalid application argument.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to change application type on this group.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateGroupApplicationResponse>`
 
 ```xml
 <updateGroupApplicationResponse>OK</updateGroupApplicationResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -453,8 +711,7 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupapplication" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<updateGroupApplication>
-  <group id="{group_id}" />
-  <application>invite</application>
+  <group id="{group_id}" application="invite"/>
 </updateGroupApplication>'
 ```
 
@@ -462,11 +719,20 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupapplication" \
 
 ## GET /groupdb <a id="getv1groupdb"></a>
 
-**Query group database**
+**List a group's subgroups**
 
-Queries the group database to list groups for a parent group.
+Lists the group database entries of the **subgroups** of `groupid` (not the group
+itself), first 100. For paging, search and sorting use
+`POST /querygroup`.
 
-**Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it.
+Needs `read` on the group's `subgroups` access list (members have it by default).
+Subgroups flagged `hidden` are left out unless the caller is owner or administrator.
+The author's `<email>` is only included for the group owner and the tenant owner or
+administrators.
+
+**Response format.** Always the data-model format (`db:` namespace); nothing needs to be
+passed to get it. Needs `Content-Type: text/xml` or `application/xml`, also on this
+`GET`.
 
 ### Request
 
@@ -478,36 +744,55 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group to query. |
+| `groupid` | query | yes | integer | Parent group whose subgroups are listed. Missing gives `404 Group not found`; the root group gives `403 Invalid group id`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Group database results |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Subgroup entries. Without subgroups, `<db:result>` holds only `<db:paging start="0" size="100" total="0"/>`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Group information listing access denied.` or `Invalid group id` (root group). |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryGroupDBResponse>`
 
 ```xml
-<queryGroupDBResponse>
-  <db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="onRequest" xlink:href="home://">
-    <db:group name="{group_name}" id="{group_id}" parentid="{parent_id}" published="{datetime}" updated="{datetime}">
-      <author>
-        <email>{email}</email>
-      </author>
-    </db:group>
-    <db:paging start="0" size="100" total="{count}" />
-  </db:result>
-</queryGroupDBResponse>
+<queryGroupDBResponse><db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:atom="http://www.w3.org/2005/Atom" xlink:actuate="onRequest" xlink:href="home://"><db:paging start="0" size="100" total="1"/><db:group name="rest-group" id="17179869620" parentid="17179869480" published="2026-11-27T13:40:20Z" updated="2026-11-27T13:40:20Z"><author>Jane Doe<email>owner@example.com</email></author></db:group></db:result></queryGroupDBResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupdb" \
+curl -X GET "https://api.cloudbackend.com/v1/groupdb?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -517,7 +802,18 @@ curl -X GET "https://api.cloudbackend.com/v1/groupdb" \
 
 **Get group entry**
 
-Returns the Atom entry for a specific group.
+Returns the Atom entry of one group: `<group id>` is the parent (default: the root
+group) and `<childGroup>` the group, by id (`<childGroup id="…"/>`) or by name
+(`<childGroup>name</childGroup>`). Custom `dc:` elements set with
+`PUT /groupdb` are indexed and searchable, `ni:`
+(no-index) elements are only stored.
+
+Allowed for members of the group, invited or accepted identities, identities with
+`write` on its `users` access list, and anyone in the same tenant when the group is
+`public`. `atom:email` is only included for the group owner and the tenant owner or
+administrators.
+
+**Response format.** Atom only.
 
 ### Request
 
@@ -531,8 +827,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <getGroupEntry>
-  <group id="{group_id}" />
-  <childGroup id="{child_group_id}" />
+  <group id="{parent_group_id}" />
+  <childGroup id="{group_id}" />
 </getGroupEntry>
 ```
 
@@ -541,31 +837,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group entry |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get child group id or child group name.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Group entry access denied.`, `Forbidden` (the group is in another tenant), `Invalid root group id.`, or `Group access denied.` (child named by name while the caller is not a member of the parent). |
+| `404` | Not Found — `Group not found.` or `Child group not found.` |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getGroupEntryResponse>`
 
 ```xml
-<getGroupEntryResponse>
-  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom">
-    <atom:title>{group_name}</atom:title>
-    <atom:published>{datetime}</atom:published>
-    <atom:updated>{datetime}</atom:updated>
-    <atom:link rel="alternate" type="application/octet-stream" href="" length="0" stream_1_length="0" />
-    <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
-    <dc:pgroup xmlns:dc="http://xcerion.com/directory.xsd">{parent_group_id}</dc:pgroup>
-    <dc:group>{group_id}</dc:group>
-    <atom:author>
-      <atom:name>{author_name}</atom:name>
-    </atom:author>
-    <dc:sometag1>somedata1</dc:sometag1>
-    <dc:sometag2>somedata2</dc:sometag2>
-    <ni:sometag3 xmlns:ni="http://xcerion.com/noindex.xsd">somedata3</ni:sometag3>
-    <ni:sometag4 xmlns:ni="http://xcerion.com/noindex.xsd">somedata4</ni:sometag4>
-  </atom:entry>
-</getGroupEntryResponse>
+<getGroupEntryResponse><atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd"><atom:title>testtenantcbe</atom:title><atom:published>2023-08-30T11:05:32Z</atom:published><atom:updated>2023-08-30T11:05:32Z</atom:updated><atom:link rel="alternate" type="application/octet-stream" href="https://api.cloudbackend.com/v1/groups/17179869184/17179869480/1" length="0" stream_1_length="0"/><atom:id>mid:400000128@xios.xcerion.com</atom:id><dc:pgroup>17179869184</dc:pgroup><dc:group>17179869480</dc:group><atom:author><atom:name>test tenant</atom:name><atom:email>testtenantcbe@cloudbackend.com</atom:email></atom:author><dc:flag>hidden</dc:flag></atom:entry></getGroupEntryResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -575,8 +883,8 @@ curl -X POST "https://api.cloudbackend.com/v1/groupdb" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<getGroupEntry>
-  <group id="{group_id}" />
-  <childGroup id="{child_group_id}" />
+  <group id="{parent_group_id}" />
+  <childGroup id="{group_id}" />
 </getGroupEntry>'
 ```
 
@@ -586,7 +894,12 @@ curl -X POST "https://api.cloudbackend.com/v1/groupdb" \
 
 **Update group entry**
 
-Updates the Atom entry metadata for a group.
+Replaces the Atom entry of a group (`<group id>` = parent, `<childGroup>` = the group).
+Elements left out are dropped from the stored entry. Add your own `dc:` elements
+(indexed, searchable with `POST /querygroup`)
+or `ni:` elements (stored only). A changed `atom:title` **renames the group**.
+
+Needs the `Administrator` role (or ownership) of the group. Returns the stored entry.
 
 ### Request
 
@@ -600,17 +913,15 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <updateGroupEntry>
-  <group id="{group_id}" />
-  <childGroup id="{child_group_id}" />
-  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom">
-    <atom:title>New {group_name}</atom:title>
+  <group id="{parent_group_id}" />
+  <childGroup id="{group_id}" />
+  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd">
+    <atom:title>New rest-group</atom:title>
     <atom:author>
-      <atom:name>New {author_name}</atom:name>
+      <atom:name>Jane Doe</atom:name>
     </atom:author>
-    <dc:sometag1 xmlns:dc="http://xcerion.com/directory.xsd">somedata1</dc:sometag1>
-    <dc:sometag2>somedata2</dc:sometag2>
-    <ni:sometag3 xmlns:ni="http://xcerion.com/noindex.xsd">somedata3</ni:sometag3>
-    <ni:sometag4>somedata4</ni:sometag4>
+    <dc:sometag1>somedata1</dc:sometag1>
+    <ni:sometag3>somedata3</ni:sometag3>
   </atom:entry>
 </updateGroupEntry>
 ```
@@ -620,38 +931,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group entry updated |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing atom:entry element.`, `Missing atom:title element.`, or `Failed to get child group id or child group name.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Group information entry access denied.` or `Can't rename the tenant group`. |
+| `404` | Not Found — `Group not found.` |
+| `409` | Conflict — `Group name already in use.` (X-Error-Code 7033), the new title is taken. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateGroupEntryResponse>`
 
 ```xml
-<updateGroupEntryResponse>
-  <atom:entry>
-    <atom:title>New {group_name}</atom:title>
-    <atom:published></atom:published>
-    <atom:updated></atom:updated>
-    <atom:link rel="alternate" type="application/octet-stream" href="" length="0" stream_1_length="0" />
-    <atom:id></atom:id>
-    <dc:pgroup>{parent_group_id}</dc:pgroup>
-    <dc:group>{group_id}</dc:group>
-    <atom:author>
-      <atom:name>New {author_name}</atom:name>
-    </atom:author>
-    <dc:sometag1>somedata1</dc:sometag1>
-    <dc:sometag2>somedata2</dc:sometag2>
-    <ni:sometag3>somedata3</ni:sometag3>
-    <ni:sometag4>somedata4</ni:sometag4>
-  </atom:entry>
-</updateGroupEntryResponse>
+<updateGroupEntryResponse><atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd"><atom:title>New rest-group</atom:title><atom:published>2026-11-27T13:40:20Z</atom:published><atom:updated>2026-11-27T13:40:21Z</atom:updated><atom:link rel="alternate" type="application/octet-stream" href="https://api.cloudbackend.com/v1/groups/17179869480/17179869620/1" length="0" stream_1_length="0"/><atom:id>mid:400000135@xios.xcerion.com</atom:id><dc:pgroup>17179869480</dc:pgroup><dc:group>17179869620</dc:group><atom:author><atom:name>Jane Doe</atom:name></atom:author><dc:sometag1>somedata1</dc:sometag1><ni:sometag3>somedata3</ni:sometag3></atom:entry></updateGroupEntryResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 Group information entry access denied.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -669,7 +992,12 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupdb" \
 
 **List invited users**
 
-Lists users invited to a group.
+Lists the group's open invitations. `inviterId` is the inviter's member id; `<user>`
+gives the invitee's member id, group and alias. Needs `read` on the group's
+`invitations` access list. Same data as
+`GET /groups/{group_id}/invitations`.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -681,58 +1009,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose pending invitations are listed. |
+| `groupid` | query | yes | integer | Group whose open invitations are listed. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of invited users |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | List of invitations. Without invitations the response is `<listInvitedUsersResponse><invites></invites></listInvitedUsersResponse>`. |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list group invites.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listInvitedUsersResponse>`
 
 ```xml
-<listInvitedUsersResponse>
-  <invites>
-    <invite inviterId="{user_id}" comment="some invite user comment" date="{datetime}">
-      <user memberId="{user_id}" groupId="{group_id}" alias="tmjrnjgfsq"/>
-    </invite>
-    <invite inviterId="{user_id}" comment="some accept invite comment" date="{datetime}">
-      <user memberId="{user_id}" groupId="{group_id}" alias="tmjrnjgfsq"/>
-    </invite>
-  </invites>
-</listInvitedUsersResponse>
+<listInvitedUsersResponse><invites><invite inviterId='12884902101' comment='some invite user comment' date='2026-11-27T13:40:20Z'><user memberId='12884902035' groupId='17179869480' alias='rest-c'/></invite></invites></listInvitedUsersResponse>
 ```
 
-*No invited users*
+#### `401` · text/plain
 
-```xml
-<listInvitedUsersResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  <invites />
-</listInvitedUsersResponse>
+```text
+You need to provide credentials to access this resource
 ```
 
-*Users have been invited*
+#### `415` · text/plain
 
-```xml
-<listInvitedUsersResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  <invites>
-    <invite inviterId="{member_id}" comment="{comment1}" date="">
-      <user memberId="" groupId="{group_id}" alias="{alias1}" />
-    </invite>
-    <invite inviterId="{member_id}" comment="{comment2}" date="">
-      <user memberId="" groupId="{group_id}" alias="{alias2}" />
-    </invite>
-  </invites>
-</listInvitedUsersResponse>
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupinvite" \
+curl -X GET "https://api.cloudbackend.com/v1/groupinvite?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -742,7 +1068,23 @@ curl -X GET "https://api.cloudbackend.com/v1/groupinvite" \
 
 **Invite a user to a group**
 
-Invites a user to join a group with an optional comment.
+Invites an identity to the group. The invitee gets an `invite` message in their
+CloudBackend inbox (no e-mail is sent) and joins with
+`POST /groupjoinrequests`, whatever the
+group's join mode, or declines with
+`DELETE /groupinvite`.
+
+- `<user id>`: the identity's user id, or its member id in another group. (A
+  `<user>alias</user>` is looked up in the target group, so it can't name a
+  non-member.)
+- `<comment>` (optional): text shown with the invitation.
+- `<validity>` (optional): seconds until the invitation expires; default 120 days.
+
+Needs `write` on the group's `invitations` access list. Inviting the same identity
+again is not an error. A banned identity can't be invited (`400 User is member`).
+
+To invite people by e-mail address into a tenant, see
+`POST /organizations/{group_id}/users`.
 
 ### Request
 
@@ -758,7 +1100,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <inviteGroupUser>
   <group id="{group_id}" />
   <user id="{user_id}" />
-  <comment>{comment}</comment>
+  <comment>some invite user comment</comment>
 </inviteGroupUser>
 ```
 
@@ -766,24 +1108,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | User invited |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Identity invited |
+| `400` | Bad Request — `User is member` (X-Error-Code 7013; also for banned identities), `Failed to get group id.`, `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to invite users` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `User not found` (7023). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<inviteGroupUserResponse>`
 
 ```xml
-<inviteGroupUserResponse>
-  OK
-</inviteGroupUserResponse>
+<inviteGroupUserResponse>OK</inviteGroupUserResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 You are not allowed to invite users
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -795,7 +1163,7 @@ curl -X POST "https://api.cloudbackend.com/v1/groupinvite" \
   -d '<inviteGroupUser>
   <group id="{group_id}" />
   <user id="{user_id}" />
-  <comment>{comment}</comment>
+  <comment>some invite user comment</comment>
 </inviteGroupUser>'
 ```
 
@@ -803,9 +1171,11 @@ curl -X POST "https://api.cloudbackend.com/v1/groupinvite" \
 
 ## DELETE /groupinvite <a id="deletev1groupinvite"></a>
 
-**Reject group invite**
+**Decline a group invitation**
 
-Rejects a pending group invitation.
+Declines an invitation **made to the caller** for the group in `<group id>`. Only
+`<group id>` is read; any `<user>` or `<comment>` element is ignored. There is no call
+to withdraw an invitation made to someone else.
 
 ### Request
 
@@ -820,8 +1190,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <rejectInviteGroupUser>
   <group id="{group_id}" />
-  <user id="{user_id}" />
-  <comment>{comment}</comment>
 </rejectInviteGroupUser>
 ```
 
@@ -829,24 +1197,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Invite rejected |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Invitation declined |
+| `400` | Bad Request — `Failed to get group id.` or `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller has no open invitation to the group. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<rejectInviteGroupUserResponse>`
 
 ```xml
-<rejectInviteGroupUserResponse>
-  OK
-</rejectInviteGroupUserResponse>
+<rejectInviteGroupUserResponse>OK</rejectInviteGroupUserResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 You must have a standing invitation in order to reject it!
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -857,8 +1251,6 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupinvite" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<rejectInviteGroupUser>
   <group id="{group_id}" />
-  <user id="{user_id}" />
-  <comment>{comment}</comment>
 </rejectInviteGroupUser>'
 ```
 
@@ -868,7 +1260,14 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupinvite" \
 
 **List join group requests**
 
-Lists pending membership requests for a group.
+Lists the group's open join requests. `userId` is the requester's user id (use it with
+`PUT` and
+`DELETE /groupmembership`); `accepted`
+is only present on requests that were accepted but not yet completed by the requester.
+Needs `read` on the group's `requests` access list. Same data as
+`GET /groups/{group_id}/requests`.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -880,48 +1279,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose pending join requests are listed. |
+| `groupid` | query | yes | integer | Group whose open join requests are listed. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of join requests |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | List of join requests. Without requests the response is `<listJoinGroupRequestsResponse><requests></requests></listJoinGroupRequestsResponse>`. |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list group requests.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listJoinGroupRequestsResponse>`
 
 ```xml
-<listJoinGroupRequestsResponse>
-  <requests>
-    <request userId="{user_id}" alias="alias-user2" date="{datetime}" comment="let me join this review group again" accepted="{datetime}"/>
-  </requests>
-</listJoinGroupRequestsResponse>
+<listJoinGroupRequestsResponse><requests><request userId='12884902034' alias='rest-c' date='2026-11-27T13:40:20Z' comment='let me join this review group'/></requests></listJoinGroupRequestsResponse>
 ```
 
-*No pending requests*
+#### `401` · text/plain
 
-```xml
-<listJoinGroupRequestsResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  <requests />
-</listJoinGroupRequestsResponse>
+```text
+You need to provide credentials to access this resource
 ```
 
-*Pending requests exist*
+#### `415` · text/plain
 
-```xml
-<listJoinGroupRequestsResponse>
-  <requests>
-    <request userId="{user_id}" alias="{alias}" date="" comment="{comment}" accepted="" />
-  </requests>
-</listJoinGroupRequestsResponse>
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupjoinrequests" \
+curl -X GET "https://api.cloudbackend.com/v1/groupjoinrequests?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -929,9 +1336,27 @@ curl -X GET "https://api.cloudbackend.com/v1/groupjoinrequests" \
 
 ## POST /groupjoinrequests <a id="postv1groupjoinrequests"></a>
 
-**Request group membership**
+**Join a group or request membership**
 
-Requests membership in a public group.
+Joins the group or asks to join it, depending on its join mode (see
+Joining a group):
+
+- `open` group, or the caller was invited or their request was accepted: the caller
+  joins at once and gets the `<group …>` element back (`memberId` and `alias` of the new
+  membership, `folderId` the group's home container).
+- `review` group: a join request is filed and the response is `Group request accepted`.
+  After someone accepts it with
+  `PUT /groupmembership`, call this again
+  to join.
+- `invite` or `closed` group without an invitation: `403 You can not request
+  membership in this group`.
+
+Body: `<group id>`; `<alias>` (required), the caller's alias in the group; optional
+`<comment>` (shown to whoever reviews the request), `<visibility>` (of the membership:
+`public`, the default, `friends`, `private` or `invited`) and `<validity>` (seconds until
+a request expires, default 120 days). To join a subgroup the caller must be a member of
+its parent. Members get a `joined` (or `joinrequest`) message. When a tenant member joins
+a project, the tenant's project welcome e-mail may be sent.
 
 ### Request
 
@@ -943,23 +1368,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<requestGroupMembership>`
 
-*User 1 requests membership*
-
 ```xml
 <requestGroupMembership>
   <group id="{group_id}" />
-  <alias>alias-user1</alias>
-  <comment>let me join</comment>
-  <visibility>public</visibility>
-</requestGroupMembership>
-```
-
-*User 2 requests membership*
-
-```xml
-<requestGroupMembership>
-  <group id="{group_id}" />
-  <alias>alias-user2</alias>
+  <alias>rest-b</alias>
   <comment>let me join</comment>
   <visibility>public</visibility>
 </requestGroupMembership>
@@ -969,34 +1381,59 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Membership request created |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Joined, or join request filed |
+| `400` | Bad Request — `Missing member alias`, an invalid alias (X-Error-Code 7017), or `Failed to get group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You can not request membership in this group`, `Must be member of parent group` (X-Error-Code 7010), or `You cannot request membership in this group because you are banned`. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `409` | Conflict — `User already member of group` or `Member alias is taken` (X-Error-Code 7034). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<requestGroupMembershipResponse>`
 
-*Response with group info*
+*Joined (open group, invited or accepted)*
 
 ```xml
-<requestGroupMembershipResponse>
-  <group parentGroupId="{parent_group_id}" id="{group_id}" memberId="{member_id}" containerId="{container_id}" driveId="{drive_id}" name="{group_name}" alias="{alias}" />
-</requestGroupMembershipResponse>
+<requestGroupMembershipResponse><group id='17179869620' parentGroupId='17179869480' memberId='12884902102' folderId='8589935801' driveId='30064771390' name='rest-group' alias='rest-b'/></requestGroupMembershipResponse>
 ```
 
-*Request accepted*
+*Request filed (review group)*
 
 ```xml
-<requestGroupMembershipResponse>
-  Group request accepted
-</requestGroupMembershipResponse>
+<requestGroupMembershipResponse>Group request accepted</requestGroupMembershipResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 You can not request membership in this group
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1007,7 +1444,7 @@ curl -X POST "https://api.cloudbackend.com/v1/groupjoinrequests" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<requestGroupMembership>
   <group id="{group_id}" />
-  <alias>alias-user1</alias>
+  <alias>rest-b</alias>
   <comment>let me join</comment>
   <visibility>public</visibility>
 </requestGroupMembership>'
@@ -1019,7 +1456,12 @@ curl -X POST "https://api.cloudbackend.com/v1/groupjoinrequests" \
 
 **Accept join group request**
 
-Accepts a pending group membership request.
+Accepts an open join request. `<user id>` is the requester's **user id** (as listed by
+`GET /groupjoinrequests`); the optional
+`<comment>` goes into the `accepted` message the requester gets. Accepting does not add
+the member yet: the requester completes it by calling
+`POST /groupjoinrequests` again. Needs
+`write` on the group's `requests` access list.
 
 This path also answers GET and POST, but they duplicate
 `GET /groupjoinrequests` and
@@ -1041,6 +1483,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <acceptJoinGroupRequest>
   <group id="{group_id}" />
   <user id="{user_id}" />
+  <comment>welcome</comment>
 </acceptJoinGroupRequest>
 ```
 
@@ -1048,15 +1491,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `204` | Membership accepted |
-| `401` | Unauthorized |
-| `404` | Request not found |
-| `500` | Internal Server Error |
+| `200` | Request accepted |
+| `400` | Bad Request — `Failed to get group id.`, `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to accept group requests.` |
+| `404` | Not Found — `Request not found` (X-Error-Code 7026) or `Group not found` (7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<acceptJoinGroupRequestResponse>`
+
+```xml
+<acceptJoinGroupRequestResponse>OK</acceptJoinGroupRequestResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
 
 #### `404` · text/plain
 
 ```text
 Request not found
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1068,6 +1546,7 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupmembership" \
   -d '<acceptJoinGroupRequest>
   <group id="{group_id}" />
   <user id="{user_id}" />
+  <comment>welcome</comment>
 </acceptJoinGroupRequest>'
 ```
 
@@ -1077,7 +1556,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupmembership" \
 
 **Reject group join request**
 
-Rejects a pending group membership request.
+Rejects and deletes an open join request. `<user id>` is the requester's user id; the
+optional `<comment>` goes into the `rejected` message the requester gets. Needs `write`
+on the group's `requests` access list.
 
 ### Request
 
@@ -1093,6 +1574,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <rejectJoinGroupRequest>
   <group id="{group_id}"/>
   <user id="{user_id}"/>
+  <comment>sorry</comment>
 </rejectJoinGroupRequest>
 ```
 
@@ -1101,14 +1583,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Request rejected |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get group id.`, `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to reject group requests.` |
+| `404` | Not Found — `Request not found` (X-Error-Code 7026) or `Group not found` (7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<rejectJoinGroupRequestResponse>`
 
 ```xml
 <rejectJoinGroupRequestResponse>OK</rejectJoinGroupRequestResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1120,6 +1631,7 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupmembership" \
   -d '<rejectJoinGroupRequest>
   <group id="{group_id}"/>
   <user id="{user_id}"/>
+  <comment>sorry</comment>
 </rejectJoinGroupRequest>'
 ```
 
@@ -1132,7 +1644,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupmembership" \
 Returns group metadata including visibility and application settings. `type` is
 `project` for a project (a group directly under a tenant group, see
 `POST /groups/{group_id}/subgroups`)
-and `group` for any other group.
+and `group` for any other group. `drive_id` is the group's home drive and
+`home_folder_id` its home container. For the root group `parent_group_id` is `0`.
+
+Needs `read` on the group's `subgroups` access list (members have it by default).
 
 ### Request
 
@@ -1151,14 +1666,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group info |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You don't have rights for this group` (needs `read` on the group's `subgroups` access list). |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), also for role ids. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<groupInfo>`
 
 ```xml
-<groupInfo parent_group_id="{parent_group_id}" group_id="{group_id}" drive_id="" home_container_id="" visibility="{visibility}" application="{application}" type="group" />
+<groupInfo parent_group_id='17179869184' group_id='17179869480' drive_id='30064771322' home_folder_id='8589935543' visibility='private' application='open' type='group' />
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1217,15 +1745,15 @@ type=project
 | --- | --- |
 | `200` | The group info after the change |
 | `400` | Bad Request |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<groupInfo>`
 
 ```xml
-<groupInfo parent_group_id="{tenant_group_id}" group_id="{group_id}" drive_id="{drive_id}" home_container_id="{container_id}" visibility="{visibility}" application="{application}" type="project" />
+<groupInfo parent_group_id="{tenant_group_id}" group_id="{group_id}" drive_id="{drive_id}" home_folder_id="{container_id}" visibility="{visibility}" application="{application}" type="project" />
 ```
 
 #### `400` · text/plain
@@ -1254,6 +1782,12 @@ Only groups directly under the tenant group can be projects
 A project can't be changed back to a group
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 *Not owner/administrator, or no write on the tenant's projects ACL*
@@ -1274,6 +1808,12 @@ You don't have rights for this group
 Group not found.
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -1285,237 +1825,16 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}" \
 
 ---
 
-## GET /groups/{group_id}/webshares <a id="getv1groupswebshares"></a>
-
-**List webshares for a group**
-
-Lists all webshares created by members of a group.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/groups/{group_id}/webshares`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | List of webshares |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<webshares>`
-
-```xml
-<webshares xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>3</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-  <webshare id="10" groupId="{group_id}" name="group ws 1" description="" visibility="public" type="" access="read" created="{datetime}" updated="{datetime}" password="" createdState="existing"/>
-  <webshare id="11" groupId="{group_id}" name="group ws 2" description="" visibility="public" type="" access="read" created="{datetime}" updated="{datetime}" password="" createdState="existing"/>
-  <webshare id="12" groupId="{group_id}" name="group ws 3" description="" visibility="private" type="" access="update" created="{datetime}" updated="{datetime}" password="true" createdState="existing"/>
-</webshares>
-```
-
-*With webshares*
-
-```xml
-<webshares xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>3</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-  <webshare id="{webshare_id}" groupId="{group_id}" name="group ws 1" description="" visibility="public" type="" access="read" created="" updated="" password="" createdState="existing" />
-  <webshare id="{webshare_id}" groupId="{group_id}" name="group ws 2" description="" visibility="public" type="" access="read" created="" updated="" password="" createdState="existing" />
-  <webshare id="{webshare_id}" groupId="{group_id}" name="group ws 3" description="" visibility="private" type="" access="update" created="" updated="" password="true" createdState="existing" />
-</webshares>
-```
-
-*No webshares*
-
-```xml
-<webshares xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>0</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-</webshares>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/webshares" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## DELETE /groups/{group_id}/webshares/{webshare_id} <a id="deletev1groupswebshares"></a>
-
-**Delete a webshare**
-
-Deletes a webshare by ID.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `webshare_id` | path | yes | string |  |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Webshare deleted successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /groups/{group_id}/webshares/{webshare_id} <a id="getv1groupswebsharesid"></a>
-
-**Get a group webshare**
-
-Returns the settings of one webshare owned by the group: name, description,
-`visibility` (`public`, `friends`, `private`, `invited`), `type`, `access`
-(`read`, `create`, `update`, `createonly`) and created/updated times. `password`
-is `true` when a password is set, empty when there is none, and — for tenants that
-store webshare passwords in clear text — the password itself. Shared containers and
-objects of the webshare, if any, follow as `<folder name id/>` and
-`<document name folder id/>` child elements (this URL keeps the established
-element names).
-
-The caller needs read access to the group's webshares. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | integer | Id of the webshare. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The webshare |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not read the group's webshares |
-| `404` | Not Found — group or webshare not found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<webshare>`
-
-```xml
-<webshare id='{webshare_id}' groupId='{group_id}' name='group ws 1' description='' visibility='public' type='' access='read' created='{datetime}' updated='{datetime}' password='' createdState='existing'></webshare>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /groups/{group_id}/webshares/{webshare_id} <a id="postv1groupswebsharesid"></a>
-
-**Update a group webshare**
-
-Updates a webshare owned by the group. The body is a `<webshare>` element whose
-attributes **replace all settings**: `name` (required), `description`,
-`visibility` (`public`, `friends`, `private`, `invited`; default `public`),
-`access` (`read`, `create`, `update`, `createonly`; default `read`), `type` and
-`password`. An attribute that is left out is reset to its default (empty
-description, type and password), so send the full set every time.
-
-Inbound access (`create`, `update`, `createonly`) is not allowed on a `public`
-webshare (`400 Not A Valid Inbound Webshare`).
-
-The caller needs write access to the group's webshares, and the same rights on the
-shared container or object as for creating the webshare: read access, plus write
-access when the new `access` is not `read` (`403`, "Access to the shared folder or
-document denied"). The read and write rights may come from different ACL entries.
-Returns no content.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | integer | Id of the webshare. |
-
-#### Body
-
-`application/xml` (required), root element `<webshare>`
-
-```xml
-<webshare name="group ws 3" description="Uploads from partners" visibility="private" access="update" type="" password="{password}" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Webshare updated |
-| `400` | Bad Request — invalid name, or `Not A Valid Inbound Webshare` |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not change the group's webshares, or "Access to the shared folder or document denied" (no read access to the shared item, or no write access to it for an inbound `access`). |
-| `404` | Not Found — group or webshare not found |
-| `422` | Unprocessable Entity — `Missing 'name' attribute` |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/groups/{group_id}/webshares/{webshare_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<webshare name="group ws 3" description="Uploads from partners" visibility="private" access="update" type="" password="{password}" />'
-```
-
----
-
 ## PUT /groupvisibility <a id="putv1groupvisibility"></a>
 
 **Update group visibility**
 
-Updates the visibility setting for a group (public, private).
+Sets who can see the group: `public`, `friends`, `private` or `invited`. Private and
+hidden groups are left out of group listings (`GET /groupdb`, `POST /querygroup`) for
+callers who are not owner or administrator.
+
+Only the group owner may do this (for a project, also the tenant owner and
+administrators; an identity may also change its own contacts group).
 
 ### Request
 
@@ -1529,7 +1848,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <updateGroupVisibility>
-  <group id="{group_id}" visibility="{visibility}" />
+  <group id="{group_id}" visibility="private" />
 </updateGroupVisibility>
 ```
 
@@ -1538,16 +1857,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Visibility updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing group id parameter`, or `Missing group visibility parameter` (also for a value that is not one of the four). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to change visibility on this group.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateGroupVisibilityResponse>`
 
 ```xml
-<updateGroupVisibilityResponse>
-  OK
-</updateGroupVisibilityResponse>
+<updateGroupVisibilityResponse>OK</updateGroupVisibilityResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1557,7 +1903,7 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupvisibility" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<updateGroupVisibility>
-  <group id="{group_id}" visibility="{visibility}" />
+  <group id="{group_id}" visibility="private" />
 </updateGroupVisibility>'
 ```
 
@@ -1567,7 +1913,10 @@ curl -X PUT "https://api.cloudbackend.com/v1/groupvisibility" \
 
 **Update online status**
 
-Updates the online status for a user in a group.
+Sets the caller's online status in one or more groups: one `<status>` element per group
+with `groupId`, `status` (`offline`, `online`, `away`, `busy` or `dnd`) and an optional
+`message`. A status expires after 5 minutes (`offline` after one week) unless it is set
+again, so clients refresh it periodically. Changes are announced to the group.
 
 ### Request
 
@@ -1581,7 +1930,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <updateOnlineStatus>
-  <status groupId="{group_id}" status="online" message="{message}" />
+  <status groupId="{group_id}" status="online" message="In a meeting until 3" />
 </updateOnlineStatus>
 ```
 
@@ -1590,14 +1939,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Status updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing group id.` or `Missing status`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — `You are not a member of group {group_id}`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateOnlineStatusResponse>`
 
 ```xml
 <updateOnlineStatusResponse>OK</updateOnlineStatusResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1607,7 +1984,7 @@ curl -X PUT "https://api.cloudbackend.com/v1/onlinestatus" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<updateOnlineStatus>
-  <status groupId="{group_id}" status="online" message="{message}" />
+  <status groupId="{group_id}" status="online" message="In a meeting until 3" />
 </updateOnlineStatus>'
 ```
 
@@ -1617,7 +1994,12 @@ curl -X PUT "https://api.cloudbackend.com/v1/onlinestatus" \
 
 **Get online status**
 
-Returns the online status for a group member.
+Returns a group member's online status. `userId` in the response is the member id and
+`lastSeen` an Atom time. When the member has no current status, or a parameter is
+missing, the response is empty: `<getOnlineStatusResponse></getOnlineStatusResponse>`.
+Any authenticated caller may ask.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -1629,30 +2011,54 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group the member belongs to. |
-| `memberid` | query | no | integer · default `0` | Member whose online status is returned. |
+| `groupid` | query | yes | integer | Group the member belongs to. |
+| `memberid` | query | yes | integer | Member id (in `groupid`) of the member whose status is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Online status |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Online status, or an empty response when there is none |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getOnlineStatusResponse>`
 
 ```xml
-<getOnlineStatusResponse>
-  <status groupId="{group_id}" userId="{member_id}" status="online" message="" lastSeen="" />
-</getOnlineStatusResponse>
+<getOnlineStatusResponse><status groupId='17179869620' userId='12884902102' status='online' message='' lastSeen='2026-11-27T13:40:20Z'/></getOnlineStatusResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/onlinestatus" \
+curl -X GET "https://api.cloudbackend.com/v1/onlinestatus?groupid={groupid}&memberid={memberid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -1662,7 +2068,11 @@ curl -X GET "https://api.cloudbackend.com/v1/onlinestatus" \
 
 **Update membership visibility**
 
-Updates the visibility of a user's membership in a group.
+Sets the visibility of the caller's own membership in a group (`public`, `friends`,
+`private` or `invited`): who can see that the caller is a member, for example in
+`GET /groupmemberships`. For the tenant
+group it also updates the caller's user entry, which controls whether the caller shows
+up in user searches.
 
 ### Request
 
@@ -1685,14 +2095,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Membership visibility updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing group id parameter` or `Missing group visibility parameter`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `User not member of specified group.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateMembershipVisibilityResponse>`
 
 ```xml
 <updateMembershipVisibilityResponse>OK</updateMembershipVisibilityResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1712,7 +2151,12 @@ curl -X PUT "https://api.cloudbackend.com/v1/membershipvisibility" \
 
 **List banned users**
 
-Lists users banned from a group.
+Lists the identities banned from the group: `id` is the banned member id, `name` the
+alias, `bannedBy` the member id of who banned them. Needs `read` on the group's `bans`
+access list. Same data as
+`GET /groups/{group_id}/bans`.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -1724,48 +2168,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose banned users are listed. |
+| `groupid` | query | yes | integer | Group whose banned identities are listed. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of banned users |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | List of banned identities. Without bans the response is `<listBannedUsersResponse><users></users></listBannedUsersResponse>`. |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list banned users.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listBannedUsersResponse>`
 
 ```xml
-<listBannedUsersResponse>
-  <users>
-    <user id="{user_id}" name="alias-user2" bannedBy="{user_id}" bannedDate="{datetime}" bannedReason="some ban reason"/>
-  </users>
-</listBannedUsersResponse>
+<listBannedUsersResponse><users><user id='12884902103' name='rest-c' bannedBy='12884902101' bannedDate='2026-11-27T13:40:20Z' bannedReason='some ban reason'/></users></listBannedUsersResponse>
 ```
 
-*No banned users*
+#### `401` · text/plain
 
-```xml
-<listBannedUsersResponse>
-  <users />
-</listBannedUsersResponse>
+```text
+You need to provide credentials to access this resource
 ```
 
-*Users have been banned*
+#### `415` · text/plain
 
-```xml
-<listBannedUsersResponse>
-  <users>
-    <user id="{member_id}" name="{alias}" bannedBy="{banned_by}" bannedDate="" bannedReason="{reason}" />
-  </users>
-</listBannedUsersResponse>
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupbanuser" \
+curl -X GET "https://api.cloudbackend.com/v1/groupbanuser?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -1775,7 +2227,15 @@ curl -X GET "https://api.cloudbackend.com/v1/groupbanuser" \
 
 **Ban a user from a group**
 
-Bans a user from a group with a reason and comment.
+Removes a member from the group and bans them, so they can't request membership again
+or be invited. Also works for an identity that was already kicked.
+
+- `<user>`: the member, by member id (`<user id="…"/>`) or alias (`<user>alias</user>`).
+- `<reason>` (required; `<comment>` is used when there is no `<reason>`): shown in the
+  ban list and the `banned` message.
+- `<validity>` (optional): seconds the ban lasts; default 100 years.
+
+Needs `write` on the group's `bans` access list. The owner can't be banned.
 
 ### Request
 
@@ -1790,9 +2250,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <banGroupUser>
   <group id="{group_id}" />
-  <user>{alias}</user>
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
+  <user>rest-c</user>
+  <reason>some ban reason</reason>
 </banGroupUser>
 ```
 
@@ -1800,17 +2259,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | User banned |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Member banned |
+| `400` | Bad Request — `Failed to get comment parameter.` (no `<reason>` or `<comment>`), `Failed to get member user id or member alias.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to ban users.` or `You can't ban yourself!` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), `User not found` (7023) or `Member user not found.` (unknown alias). |
+| `409` | Conflict — `Group owner cant be banned` (X-Error-Code 7011). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<banGroupUserResponse>`
 
 ```xml
-<banGroupUserResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  OK
-</banGroupUserResponse>
+<banGroupUserResponse>OK</banGroupUserResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1821,9 +2308,8 @@ curl -X POST "https://api.cloudbackend.com/v1/groupbanuser" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<banGroupUser>
   <group id="{group_id}" />
-  <user>{alias}</user>
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
+  <user>rest-c</user>
+  <reason>some ban reason</reason>
 </banGroupUser>'
 ```
 
@@ -1833,7 +2319,11 @@ curl -X POST "https://api.cloudbackend.com/v1/groupbanuser" \
 
 **Unban a user**
 
-Removes a ban from a user in a group.
+Lifts a ban. `<user id>` is the banned member id (as listed by
+`GET /groupbanuser`); `<reason>` and
+`<comment>` are ignored. The identity gets an `unbanned` message and may join again;
+they are not made a member. Needs `delete` on the group's `bans` access list. Same as
+`DELETE /groups/{group_id}/bans/{member_user_id}`.
 
 ### Request
 
@@ -1849,8 +2339,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <unbanGroupUser>
   <group id="{group_id}" />
   <user id="{member_id}" />
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
 </unbanGroupUser>
 ```
 
@@ -1858,17 +2346,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | User unbanned |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Ban lifted |
+| `400` | Bad Request — `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to unban users.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `User not found` (7023). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<unbanGroupUserResponse>`
 
 ```xml
-<unbanGroupUserResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  OK
-</unbanGroupUserResponse>
+<unbanGroupUserResponse>OK</unbanGroupUserResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1880,8 +2395,6 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupbanuser" \
   -d '<unbanGroupUser>
   <group id="{group_id}" />
   <user id="{member_id}" />
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
 </unbanGroupUser>'
 ```
 
@@ -1891,7 +2404,14 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupbanuser" \
 
 **Kick a user from a group**
 
-Removes a user from a group with a reason and comment.
+Removes a member from the group. Unlike a ban, the identity may join again.
+
+- `<user>`: the member, by member id (`<user id="…"/>`) or alias (`<user>alias</user>`).
+- `<reason>` (required; `<comment>` is used when there is no `<reason>`): sent with the
+  `kicked` message.
+
+Needs `delete` on the group's `users` access list. The owner can't be kicked, and
+nobody can be kicked from the tenant group.
 
 ### Request
 
@@ -1906,9 +2426,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <kickGroupUser>
   <group id="{group_id}" />
-  <user>{alias}</user>
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
+  <user>rest-c</user>
+  <reason>inactive</reason>
 </kickGroupUser>
 ```
 
@@ -1916,17 +2435,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | User kicked |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Member removed |
+| `400` | Bad Request — `Failed to get comment parameter.` (no `<reason>` or `<comment>`), `Failed to get member user id or member alias.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to kick users.` or `You can't kick yourself!` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024), `User not found` (7023) or `Member user not found.` (unknown alias). |
+| `409` | Conflict — `Group owner can't be kicked` (X-Error-Code 7011) or `User can't be kicked out of the main group` (7018, tenant group). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<kickGroupUserResponse>`
 
 ```xml
-<kickGroupUserResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  OK
-</kickGroupUserResponse>
+<kickGroupUserResponse>OK</kickGroupUserResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1937,9 +2484,8 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupkickuser" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<kickGroupUser>
   <group id="{group_id}" />
-  <user>{alias}</user>
-  <reason>{reason}</reason>
-  <comment>{comment}</comment>
+  <user>rest-c</user>
+  <reason>inactive</reason>
 </kickGroupUser>'
 ```
 
@@ -1949,7 +2495,11 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groupkickuser" \
 
 **List group users**
 
-Lists all members of a group.
+Lists the group's members: `id` is the member id, `name` the alias. Members with a
+`private` membership are only listed to the owner and administrators. Needs `read` on
+the group's `users` access list.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -1961,30 +2511,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose members are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | Group whose members are listed. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of group users |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | List of members |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list users of this group.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listGroupUsersResponse>`
 
 ```xml
-<listGroupUsersResponse xmlns:xcr="http://xcerion.com/xcRepository.xsd">
-  <users>
-    <user id="{member_id}" name="{alias}" />
-  </users>
-</listGroupUsersResponse>
+<listGroupUsersResponse><users><user id='12884901979' name='testTenantCBE'/><user id='12884902030' name='testtenantcbebuyer'/></users></listGroupUsersResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupusers" \
+curl -X GET "https://api.cloudbackend.com/v1/groupusers?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -1994,7 +2570,9 @@ curl -X GET "https://api.cloudbackend.com/v1/groupusers" \
 
 **Leave a group**
 
-Removes the authenticated user from a group. Returns 409 if the user is the group owner.
+Removes the caller from the group. The owner can't leave (transfer ownership first with
+`PUT /changegroupowner`), and nobody
+can leave the tenant group.
 
 ### Request
 
@@ -2016,16 +2594,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `204` | Left group successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `409` | Group owner cannot leave |
-| `500` | Internal Server Error |
+| `200` | Left the group |
+| `400` | Bad Request — `Failed to get group id.` or `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `User not found` (the caller is not a member). |
+| `409` | Conflict — `Group owner cannot leave` (X-Error-Code 7011) or `User can't leave main group` (7018). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<leaveGroupResponse>`
+
+```xml
+<leaveGroupResponse>OK</leaveGroupResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
 
 #### `409` · text/plain
 
 ```text
 Group owner cannot leave
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2050,7 +2662,10 @@ the inviting identity, the account type (product) offered, and the invitation
 message.
 
 This call does not require authentication. The key is read from
-`<association><validate key="…"/></association>`.
+`<association><validate key="…"/></association>`. The `Content-Type` is not checked.
+
+The key comes from the invitation e-mail sent by
+`POST /users/{user_id}/accounts/invites`.
 
 ### Request
 
@@ -2075,7 +2690,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `200` | Invitation found |
 | `400` | Bad Request — the body is not well-formed XML |
 | `404` | Not Found — `No invitation found`, `Inviting user not found`, or `Account type not found` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<invitation>`
 
@@ -2091,6 +2706,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```text
 No invitation found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2146,10 +2767,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The external call was attempted; see `<curlCode>` and `<serverHttpCode>` for its outcome |
 | `400` | Bad Request — invalid proxy name, override not allowed, invalid variable, domain, path, params or header |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller has no read access to the group key of the proxy's service |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<result>`
 
@@ -2166,6 +2787,32 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```text
 Can't override <variable> 'VARIABLE1'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2320,11 +2967,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The external call was attempted; see `<curlCode>` and `<serverHttpCode>` for its outcome |
-| `400` | Bad Request — e.g. `Invalid proxy name`, `No such proxy name`, `Invalid <method> value`, `Can't override <http-domain>`, `Invalid variable name '…'`, `Invalid variable function '…'`, `Invalid domain`, `Scheme must be http:// or https://`, `Use <http-params> or <http-append-params> to add query parameters`, `Invalid http header` |
-| `401` | Unauthorized |
+| `400` | Bad Request — e.g. `Invalid proxy name`, `No such proxy name`, `Invalid <method> value`, `Can't override <http-domain>`, `Invalid variable name '…'`, `Invalid variable function '…'`, `Invalid domain`, `Scheme must be http:// or https://`, `Use <http-params> or <http-append-params> to add query parameters`, `Invalid http header`, `{element}: Missing name attribute`, `{element}: Missing value attribute`, `Can't override <variable> '…'`, `Invalid path`, `Invalid params`, `Invalid url` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller has no read access to the group key of the proxy's service |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<result>`
 
@@ -2356,10 +3003,36 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 No such proxy name
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 ```text
 Forbidden
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2415,10 +3088,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The external call was attempted; see `<curlCode>` and `<serverHttpCode>` for its outcome |
 | `400` | Bad Request — invalid proxy name, override not allowed, invalid variable, domain, path, params or header |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller has no read access to the group key of the proxy's service |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<result>`
 
@@ -2435,6 +3108,32 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```text
 Can't override <variable> 'VARIABLE1'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2493,10 +3192,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The external call was attempted; see `<curlCode>` and `<serverHttpCode>` for its outcome |
 | `400` | Bad Request — e.g. `Invalid <method> value` (the value must be upper case), or an override that is not allowed |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller has no read access to the group key of the proxy's service |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<result>`
 
@@ -2515,6 +3214,32 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Invalid <method> value
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -2531,495 +3256,6 @@ curl -X PUT "https://api.cloudbackend.com/v1/call/{group_id}" \
 
 ---
 
-## DELETE /gkeys/{group_id} <a id="deletev1gkeys"></a>
-
-**Delete group keys**
-
-Deletes group keys from the group's keyring: all of them (`?all=true`), the key for one
-service (`?service=`), or one key by id (`?id=`). Give exactly one of the parameters; they
-are checked in that order and the first one present wins. Without any of them the call
-fails with `400 Missing query parameters`.
-
-Deleting all keys requires the caller to be an owner or administrator of the group.
-Deleting a single key requires owner/administrator, or `changeACL` in the key's ACL.
-Deleting by a service name that does not exist still returns `204`. No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/gkeys/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-| `all` | query | no | string · one of `true`, `false`, `1`, `0` | `true` or `1` deletes every key of the group. |
-| `service` | query | no | string | Service name of the key to delete. |
-| `id` | query | no | integer | Id of the key to delete. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Key(s) deleted |
-| `400` | Bad Request — none of `all`, `service` or `id` given. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not delete the key(s). |
-| `404` | Not Found — the key id does not exist. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/gkeys/{group_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /gkeys/{group_id} <a id="getv1gkeys"></a>
-
-**List group keys**
-
-Returns the group's keyring: every group key the caller may read. Group owners and
-administrators see all keys; other identities see the keys whose ACL gives them `read`
-(see `/gkeys/{group_id}/{key_id};acl`).
-
-Each `<key>` carries its `uri`, `<groupId>`, `<keyId>`, `<service>`, `<title>`,
-`<summary>`, `<data>` and `<updated>` (Atom time). The secret of a group key is never
-returned.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/gkeys/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The group keyring |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<keyring>`
-
-```xml
-<keyring uri="https://api.cloudbackend.com/v1/gkeys/{group_id}">
-  <key uri="https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}">
-    <groupId>{group_id}</groupId>
-    <keyId>{key_id}</keyId>
-    <service>service1 #1</service>
-    <title>title service1 #1</title>
-    <summary>summary #1</summary>
-    <data>data 1 2 3 #1</data>
-    <updated>2024-01-01T00:00:00Z</updated>
-  </key>
-</keyring>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/gkeys/{group_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /gkeys/{group_id} <a id="postv1gkeys"></a>
-
-**Create a group key**
-
-Adds a key to the group's keyring. Only owners and administrators of the group may add
-keys, and the call must be made over HTTPS.
-
-The body is a `<key>` element: `<service>` is required and must be unique within the
-group's keyring; `<title>`, `<summary>`, `<data>` and `<secret>` are optional. The secret
-is stored but never returned.
-
-Returns the created key (without the secret).
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/gkeys/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-
-#### Body
-
-`application/xml` (required), root element `<key>`
-
-```xml
-<key>
-  <service>service1 #1</service>
-  <title>title service1 #1</title>
-  <summary>summary #1</summary>
-  <data>data 1 2 3 #1</data>
-  <secret>some secret #1</secret>
-</key>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The created key |
-| `400` | Bad Request — `<service>` element missing, or the request was not made over HTTPS. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not an owner or administrator of the group. |
-| `409` | Conflict — the group already has a key for this service. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<key>`
-
-```xml
-<key uri="https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}">
-  <groupId>{group_id}</groupId>
-  <keyId>{key_id}</keyId>
-  <service>service1 #1</service>
-  <title>title service1 #1</title>
-  <summary>summary #1</summary>
-  <data>data 1 2 3 #1</data>
-  <updated>2024-01-01T00:00:00Z</updated>
-</key>
-```
-
-#### `400` · text/plain
-
-```text
-<service> element missing.
-```
-
-#### `409` · text/plain
-
-```text
-Duplicate service URIs not allowed.
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/gkeys/{group_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<key>
-  <service>service1 #1</service>
-  <title>title service1 #1</title>
-  <summary>summary #1</summary>
-  <data>data 1 2 3 #1</data>
-  <secret>some secret #1</secret>
-</key>'
-```
-
----
-
-## DELETE /gkeys/{group_id}/{key_id} <a id="deletev1gkeyskey"></a>
-
-**Delete a group key**
-
-Deletes one key from the group's keyring. Allowed for owners and administrators of the
-group and for identities with `changeACL` in the key's ACL. No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-| `key_id` | path | yes | integer | Id of the group key. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Key deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not delete this key. |
-| `404` | Not Found — the key does not exist. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /gkeys/{group_id}/{key_id} <a id="getv1gkeyskey"></a>
-
-**Get a group key**
-
-Returns one group key. Allowed for owners and administrators of the group and for
-identities with `read` in the key's ACL. The secret is never returned.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-| `key_id` | path | yes | integer | Id of the group key. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The group key |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not read this key. |
-| `404` | Not Found — the key does not exist. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<key>`
-
-```xml
-<key uri="https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}">
-  <groupId>{group_id}</groupId>
-  <keyId>{key_id}</keyId>
-  <service>service1 #1</service>
-  <title>title service1 #1</title>
-  <summary>summary #1</summary>
-  <data>data 1 2 3 #1</data>
-  <updated>2024-01-01T00:00:00Z</updated>
-</key>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## PUT /gkeys/{group_id}/{key_id} <a id="putv1gkeys"></a>
-
-**Modify a group key**
-
-Replaces the fields of a group key. Allowed for owners and administrators of the group
-and for identities with `changeACL` in the key's ACL; the call must be made over HTTPS.
-
-The body is a `<key>` element: `<service>` is required (and must stay unique within the
-keyring); `<title>`, `<summary>`, `<data>` and `<secret>` are optional — a field left out
-is stored as empty.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group that owns the keyring. |
-| `key_id` | path | yes | integer | Id of the group key. |
-
-#### Body
-
-`application/xml` (required), root element `<key>`
-
-```xml
-<key>
-  <service>service1 #1</service>
-  <title>updated title</title>
-  <summary>updated summary</summary>
-  <data>updated data</data>
-  <secret>updated secret</secret>
-</key>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Key updated |
-| `400` | Bad Request — `<service>` element missing, or the request was not made over HTTPS. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not change this key. |
-| `404` | Not Found — the key does not exist. |
-| `409` | Conflict — another key of the group already uses this service. |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-<service> element missing.
-```
-
-#### `409` · text/plain
-
-```text
-Duplicate service URIs not allowed.
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<key>
-  <service>service1 #1</service>
-  <title>updated title</title>
-  <summary>updated summary</summary>
-  <data>updated data</data>
-  <secret>updated secret</secret>
-</key>'
-```
-
----
-
-## GET /gkeys/{group_id}/{key_id};acl <a id="getv1gkeyskeyacl"></a>
-
-**Get group key ACL**
-
-Returns the access control list (ACL) of a group key. The ACL decides who besides the group's owners and administrators may read (`read`), update and delete (`changeACL`) the key.
-
-Reading the ACL requires `read` on it, or being an owner or administrator of the
-group; otherwise `403` ("Access denied.").
-
-The ACL is an `<acl>` element with one `<user id>` entry per identity and one
-`<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
-`changeACL` (`1` or `0`). The `tag` attribute is the ACL's ETag.
-
-The same tag is returned in the `ETag` response header. Send it in `If-None-Match` to get `304 Not Modified` (no body) when the ACL is unchanged, and in `If-Match` when changing the ACL with PUT.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id};acl`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group id. |
-| `key_id` | path | yes | integer | Id of the group key. |
-| `If-None-Match` | header | no | string | ETag from an earlier GET; if it still matches, the server answers `304 Not Modified`. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The ACL |
-| `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group key does not exist. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<acl>`
-
-```xml
-<acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id};acl" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-None-Match: {if-none-match}"
-```
-
----
-
-## PUT /gkeys/{group_id}/{key_id};acl <a id="putv1gkeyskeyacl"></a>
-
-**Modify group key ACL**
-
-Replaces the access control list (ACL) of a group key. The ACL decides who besides the group's owners and administrators may read (`read`), update and delete (`changeACL`) the key.
-
-Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
-
-Only the group's owners and administrators, or identities with `changeACL` in the current ACL, may change it (otherwise `403 Forbidden`).
-
-If the ACL changed since the ETag was read, the call fails with `412 Precondition Failed`. On success the response is `204 No Content` and the `ETag` header carries the tag of the new ACL.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id};acl`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group id. |
-| `key_id` | path | yes | integer | Id of the group key. |
-| `If-Match` | header | yes | string | Current ETag of the ACL, from the `tag` attribute or `ETag` header of GET. |
-
-#### Body
-
-`application/xml` (required), root element `<acl>`
-
-```xml
-<acl tag="0RS3rszoFPWIfhVBPHSjL0czPXQ">
-  <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
-</acl>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | ACL replaced |
-| `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group key does not exist. |
-| `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id};acl" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-Match: {if-match}" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<acl tag="0RS3rszoFPWIfhVBPHSjL0czPXQ">
-  <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
-</acl>'
-```
-
----
-
 ## GET /groups/{group_id}/bans <a id="getv1groupsbans"></a>
 
 **List banned users**
@@ -3027,9 +3263,10 @@ curl -X PUT "https://api.cloudbackend.com/v1/gkeys/{group_id}/{key_id};acl" \
 Lists the members banned from the group. Each `<user>` gives the banned member id
 (`id`), its alias in the group (`name`), the member who banned it (`bannedBy`), when
 (`bannedDate`, Atom time) and why (`bannedReason`). An empty list is returned as
-`<users/>`.
+`<users></users>`.
 
-The caller needs `read` on the group's bans ACL (`/groups/{group_id}/bans;acl`).
+The caller needs `read` on the group's bans ACL (`/groups/{group_id}/bans;acl`). Same
+data as `GET /groupbanuser`.
 
 ### Request
 
@@ -3048,15 +3285,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Banned members |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not list banned users. |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list banned users.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<users>`
 
 ```xml
 <users><user id='{member_id}' name='{alias}' bannedBy='{banned_by_member_id}' bannedDate='2024-03-05T07:11:00Z' bannedReason='{reason}'/></users>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3072,7 +3321,10 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/bans" \
 
 **Remove a ban**
 
-Removes a ban. Returns 204 No Content.
+Lifts a ban, like `DELETE /groupbanuser`.
+The identity gets an `unbanned` message and may join again; it is not made a member.
+Lifting a ban that does not exist also answers `204`. Needs `delete` on the group's
+bans ACL.
 
 ### Request
 
@@ -3084,18 +3336,30 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `member_user_id` | path | yes | integer |  |
+| `group_id` | path | yes | integer | Group id. |
+| `member_user_id` | path | yes | integer | Member id of the banned identity (`id` in the ban list). |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `204` | Ban lifted |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to unban users.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024) or `User not found` (7023). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3110,9 +3374,9 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groups/{group_id}/bans/{member_u
 
 **Get bans ACL**
 
-Returns the access control list (ACL) of the group's ban list. `read` on this ACL is required to list banned members with `GET /groups/{group_id}/bans`.
+Returns the access control list (ACL) of the group's ban list: `read` lets an identity list banned members (`GET /groups/{group_id}/bans`, `GET /groupbanuser`), `write` ban members (`POST /groupbanuser`) and `delete` lift bans.
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -3139,15 +3403,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3164,7 +3440,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/bans;acl" \
 
 **Modify bans ACL**
 
-Replaces the access control list (ACL) of the group's ban list. `read` on this ACL is required to list banned members with `GET /groups/{group_id}/bans`.
+Replaces the access control list (ACL) of the group's ban list: `read` lets an identity list banned members (`GET /groups/{group_id}/bans`, `GET /groupbanuser`), `write` ban members (`POST /groupbanuser`) and `delete` lift bans.
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -3202,11 +3478,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3227,7 +3515,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/bans;acl" \
 
 **List group invitations**
 
-List group invitations Returns
+Lists the group's open invitations, like
+`GET /groupinvite`: `inviterId` is the
+inviter's member id, `date` the Atom time of the invitation, and `<user>` the invitee's
+member id, group and alias. Without invitations the response is `<invites></invites>`.
+Needs `read` on the group's invitations ACL.
 
 ### Request
 
@@ -3239,27 +3531,34 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
+| `group_id` | path | yes | integer | Group id. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Open invitations |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list group invites.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<invites>`
 
 ```xml
-<invites>
-<invite inviterId='inviter-member-user-id' comment='comment' date='invite-date'>
-<user memberId='invited-member-user-id' groupId='invited-group-id' alias='invited-alias'/>
-</invite>
-<!-- ... -->
-</invites>
+<invites><invite inviterId='12884902101' comment='some invite user comment' date='2026-11-27T13:40:20Z'><user memberId='12884902035' groupId='17179869480' alias='rest-c'/></invite></invites>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3275,9 +3574,9 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/invitations" \
 
 **Get invitations ACL**
 
-Returns the access control list (ACL) of the group's invitations. `write` on this ACL is required to invite identities to the group and `delete` to withdraw invitations.
+Returns the access control list (ACL) of the group's invitations: `read` lets an identity list invitations, `write` invite identities (`POST /groupinvite`) and `delete` delete e-mail invitations (`DELETE /organizations/{group_id}/users/{user}`).
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -3304,15 +3603,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3329,7 +3640,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/invitations;acl" 
 
 **Modify invitations ACL**
 
-Replaces the access control list (ACL) of the group's invitations. `write` on this ACL is required to invite identities to the group and `delete` to withdraw invitations.
+Replaces the access control list (ACL) of the group's invitations: `read` lets an identity list invitations, `write` invite identities (`POST /groupinvite`) and `delete` delete e-mail invitations (`DELETE /organizations/{group_id}/users/{user}`).
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -3367,11 +3678,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3390,9 +3713,17 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/invitations;acl" 
 
 ## DELETE /groups/{group_id}/purge <a id="deletev1groupspurge"></a>
 
-**Purge deleted items from database**
+**Purge deleted data of the tenant (alias)**
 
-Deletes deleted objects/containers/users from db/disk. The caller of the API must be the owner or admin. Output: Nothing
+Same operation as
+`DELETE /objects/purge`, with the same
+query parameters (`folders`, `documents`, `users`, `forgotten_users`, `before`):
+permanently removes already-deleted containers, objects and identities of the
+**caller's tenant**. `{group_id}` is ignored. This cannot be undone.
+
+Only the owner or an administrator of the tenant may call it (otherwise
+`400 Not owner or admin of tenant`), and the tenant must be partitioned (otherwise
+`400 Must be a partitioned tenant`). Returns `204 No Content`.
 
 ### Request
 
@@ -3404,18 +3735,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `before` | query | no | string | 0 |
+| `group_id` | path | yes | integer | Ignored; the caller's tenant is purged. |
+| `folders` | query | no | boolean · default `True` | Purge deleted containers. Default `true`. |
+| `documents` | query | no | boolean · default `True` | Purge deleted objects. Default `true`. |
+| `users` | query | no | boolean · default `True` | Purge the content and metadata of deleted identities. Default `true`. |
+| `forgotten_users` | query | no | boolean · default `False` | When `true`, only deleted identities whose user name starts with `forgotten_` are purged. Default `false`. |
+| `before` | query | no | integer | Unix time in seconds; only items deleted before this time are purged. Default is the current time. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `204` | Deleted data purged |
+| `400` | Bad Request — `Not owner or admin of tenant` or `Must be a partitioned tenant`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3430,7 +3776,12 @@ curl -X DELETE "https://api.cloudbackend.com/v1/groups/{group_id}/purge" \
 
 **List group requests**
 
-List group requests Returns
+Lists the group's open join requests, like
+`GET /groupjoinrequests`: `userId` is the
+requester's user id, `date` the Atom time of the request, and `accepted` (only present
+on accepted requests that the requester has not completed yet) the time it was
+accepted. Without requests the response is `<requests></requests>`. Needs `read` on the
+group's requests ACL.
 
 ### Request
 
@@ -3442,26 +3793,34 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
+| `group_id` | path | yes | integer | Group id. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Open join requests |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list group requests.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<requests>`
 
 ```xml
-<requests>
-<!-- @accepted is optional -->
-<request userId='123456'" alias='alias'" date='atom-time'" comment='comment'" accepted='atom-time'" />
-<!-- ... -->
-</requests>
+<requests><request userId='12884902034' alias='rest-c' date='2026-11-27T13:40:20Z' comment='let me join this review group'/></requests>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3477,9 +3836,9 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/requests" \
 
 **Get requests ACL**
 
-Returns the access control list (ACL) of the group's membership requests. The ACL governs who may see and handle requests to join the group.
+Returns the access control list (ACL) of the group's membership requests: `read` lets an identity list join requests, `write` accept or reject them (`PUT` and `DELETE /groupmembership`).
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -3506,15 +3865,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3531,7 +3902,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/requests;acl" \
 
 **Modify requests ACL**
 
-Replaces the access control list (ACL) of the group's membership requests. The ACL governs who may see and handle requests to join the group.
+Replaces the access control list (ACL) of the group's membership requests: `read` lets an identity list join requests, `write` accept or reject them (`PUT` and `DELETE /groupmembership`).
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -3569,11 +3940,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3627,18 +4010,30 @@ name=new-role
 | Status | Meaning |
 | --- | --- |
 | `200` | The created role |
-| `400` | Bad Request — `name` missing, empty or invalid. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not create roles in this group. |
-| `404` | Not Found — the group does not exist. |
-| `409` | Conflict — the group already has a role with this name. |
+| `400` | Bad Request — `Missing or empty name argument`, or an invalid name (X-Error-Code 7017). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to create roles.` |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `409` | Conflict — `Duplicate role.` (X-Error-Code 7033). |
 | `415` | Unsupported Media Type — the body is not `application/x-www-form-urlencoded`. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<group>`
 
 ```xml
 <group id='{role_id}' name='new-role' role='Custom'/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3656,9 +4051,9 @@ curl -X POST "https://api.cloudbackend.com/v1/groups/{group_id}/roles" \
 
 **Get role ACL**
 
-Returns the access control list (ACL) of one role of the group. A new role starts with a copy of the group's roles ACL (`/groups/{group_id}/roles;acl`).
+Returns the access control list (ACL) of one role of the group: `read` lets an identity list the role's members (`GET /rolemember`; not used for the Owner role), `write` add members to the role and `delete` remove them (`POST` and `DELETE /rolemember`). A new role starts with a copy of the group's roles ACL (`/groups/{group_id}/roles;acl`).
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -3686,15 +4081,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group or role does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` or `Role not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3711,7 +4118,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/roles/{role_id};a
 
 **Modify role ACL**
 
-Replaces the access control list (ACL) of one role of the group. A new role starts with a copy of the group's roles ACL (`/groups/{group_id}/roles;acl`).
+Replaces the access control list (ACL) of one role of the group: `read` lets an identity list the role's members (`GET /rolemember`; not used for the Owner role), `write` add members to the role and `delete` remove them (`POST` and `DELETE /rolemember`). A new role starts with a copy of the group's roles ACL (`/groups/{group_id}/roles;acl`).
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -3750,11 +4157,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group or role does not exist. |
+| `404` | Not Found — `Group not found` or `Role not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3775,9 +4194,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/roles/{role_id};a
 
 **Get roles ACL**
 
-Returns the access control list (ACL) of the group's roles. `write` on this ACL is required to create roles with `POST /groups/{group_id}/roles`; new roles get this ACL as their initial role ACL.
+Returns the access control list (ACL) of the group's roles: `read` lets an identity list roles and other members' roles, `write` create roles (`POST /role`, `POST /groups/{group_id}/roles`) and `delete` delete roles; new roles get this ACL as their initial role ACL.
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -3804,15 +4223,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3829,7 +4260,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/roles;acl" \
 
 **Modify roles ACL**
 
-Replaces the access control list (ACL) of the group's roles. `write` on this ACL is required to create roles with `POST /groups/{group_id}/roles`; new roles get this ACL as their initial role ACL.
+Replaces the access control list (ACL) of the group's roles: `read` lets an identity list roles and other members' roles, `write` create roles (`POST /role`, `POST /groups/{group_id}/roles`) and `delete` delete roles; new roles get this ACL as their initial role ACL.
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -3867,11 +4298,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3920,8 +4363,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The caller's group tree |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<groups>`
 
@@ -3938,6 +4381,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     </group>
   </group>
 </groups>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4012,11 +4467,11 @@ name=new-project&alias=my-alias&type=project
 | --- | --- |
 | `200` | The created group |
 | `400` | Bad Request — `name` or `alias` missing, invalid `application`, `visibility` or `type`, the root group as parent, `type=project` under a group that is not a tenant group, or the tenant's group limit reached. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not create groups under this parent, or (with `type=project`) has no `write` on the tenant's projects ACL. |
 | `409` | Conflict — the parent already has a group with that name. |
 | `415` | Unsupported Media Type — the body is not `application/x-www-form-urlencoded`. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<group>`
 
@@ -4052,6 +4507,12 @@ Invalid type argument
 Projects can only be created directly under the tenant group
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 *No write on the parent's subgroups ACL*
@@ -4072,6 +4533,12 @@ You are not allowed to create projects
 There is already a group with that name.
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -4087,9 +4554,9 @@ curl -X POST "https://api.cloudbackend.com/v1/groups/{group_id}/subgroups" \
 
 **Get subgroups ACL**
 
-Returns the access control list (ACL) of the group's subgroups. `write` on this ACL is required to create or rename subgroups and `delete` to remove them.
+Returns the access control list (ACL) of the group's subgroups: `read` lets an identity see the group's info and list and query its subgroups (`GET /groups/{group_id}`, `GET /groupdb`, `POST /querygroup`), `write` create or rename subgroups and `delete` remove them.
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -4116,15 +4583,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4141,7 +4620,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/subgroups;acl" \
 
 **Modify subgroups ACL**
 
-Replaces the access control list (ACL) of the group's subgroups. `write` on this ACL is required to create or rename subgroups and `delete` to remove them.
+Replaces the access control list (ACL) of the group's subgroups: `read` lets an identity see the group's info and list and query its subgroups (`GET /groups/{group_id}`, `GET /groupdb`, `POST /querygroup`), `write` create or rename subgroups and `delete` remove them.
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -4179,11 +4658,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -4204,9 +4695,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/subgroups;acl" \
 
 **Get users ACL**
 
-Returns the access control list (ACL) of the group's member list. The ACL governs who may list and manage the members of the group.
+Returns the access control list (ACL) of the group's member list: `read` lets an identity list members (`GET /groupusers`), `write` join the group when it is `open` and `delete` kick members (`DELETE /groupkickuser`).
 
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
+Reading the ACL requires `read` on it (for a project, the tenant owner and administrators may always read it); otherwise `403` ("Access denied.").
 
 The ACL is an `<acl>` element with one `<user id>` entry per identity and one
 `<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
@@ -4233,15 +4724,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
 ```xml
 <acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4258,7 +4761,7 @@ curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/users;acl" \
 
 **Modify users ACL**
 
-Replaces the access control list (ACL) of the group's member list. The ACL governs who may list and manage the members of the group.
+Replaces the access control list (ACL) of the group's member list: `read` lets an identity list members (`GET /groupusers`), `write` join the group when it is `open` and `delete` kick members (`DELETE /groupkickuser`).
 
 Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
 
@@ -4296,11 +4799,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -4313,289 +4828,6 @@ curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/users;acl" \
   <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
   <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
 </acl>'
-```
-
----
-
-## GET /groups/{group_id}/webshares;acl <a id="getv1groupswebsharesacl"></a>
-
-**Get webshares ACL**
-
-Returns the access control list (ACL) of the group's webshares. The ACL governs who may list and manage the group's webshares.
-
-Reading the ACL requires `read` on it; otherwise `403` ("Access denied.").
-
-The ACL is an `<acl>` element with one `<user id>` entry per identity and one
-`<group id>` entry per group or role, each with the flags `read`, `write`, `delete` and
-`changeACL` (`1` or `0`). The `tag` attribute is the ACL's ETag.
-
-The same tag is returned in the `ETag` response header. Send it in `If-None-Match` to get `304 Not Modified` (no body) when the ACL is unchanged, and in `If-Match` when changing the ACL with PUT.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/groups/{group_id}/webshares;acl`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group id. |
-| `If-None-Match` | header | no | string | ETag from an earlier GET; if it still matches, the server answers `304 Not Modified`. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The ACL |
-| `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Access denied." (the caller may not read this ACL). |
-| `404` | Not Found — the group does not exist. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<acl>`
-
-```xml
-<acl tag='0RS3rszoFPWIfhVBPHSjL0czPXQ'><user id='{user_id}' read='1' write='1' delete='1' changeACL='1'/><group id='{group_id}' read='1' write='0' delete='0' changeACL='0'/></acl>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/groups/{group_id}/webshares;acl" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-None-Match: {if-none-match}"
-```
-
----
-
-## PUT /groups/{group_id}/webshares;acl <a id="putv1groupswebsharesacl"></a>
-
-**Modify webshares ACL**
-
-Replaces the access control list (ACL) of the group's webshares. The ACL governs who may list and manage the group's webshares.
-
-Send the complete new ACL as an `<acl>` document (same format as GET returns) and the current ETag in the `If-Match` header. Entries left out lose all rights; flags left out are `0`. At least one entry must have `changeACL="1"`. If the body carries a `tag` attribute it must equal `If-Match`.
-
-Only identities that have `changeACL` in the current ACL, or that are in the group's Owner role, may change it (otherwise `403 Forbidden`). After a change, a `groupwebsharesaclchanged` notification is sent to all members of the group.
-
-If the ACL changed since the ETag was read, the call fails with `412 Precondition Failed`. On success the response is `204 No Content` and the `ETag` header carries the tag of the new ACL.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/groups/{group_id}/webshares;acl`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group id. |
-| `If-Match` | header | yes | string | Current ETag of the ACL, from the `tag` attribute or `ETag` header of GET. |
-
-#### Body
-
-`application/xml` (required), root element `<acl>`
-
-```xml
-<acl tag="0RS3rszoFPWIfhVBPHSjL0czPXQ">
-  <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
-</acl>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | ACL replaced |
-| `400` | Bad Request — `If-Match` header missing, `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not change this ACL. |
-| `404` | Not Found — the group does not exist. |
-| `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/groups/{group_id}/webshares;acl" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-Match: {if-match}" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<acl tag="0RS3rszoFPWIfhVBPHSjL0czPXQ">
-  <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
-</acl>'
-```
-
----
-
-## GET /gwebshares/{group_id} <a id="getv1gwebshares"></a>
-
-**List group webshares**
-
-Lists the webshares belonging to a group.
-
-A trailing slash is optional — `/gwebshares/{group_id}` and
-`/gwebshares/{group_id}/` address the same resource.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/gwebshares/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<webshares>`
-
-```xml
-<webshares>
-<!-- zero or more -->
-<webshare id="WEBSHARE-ID" name="WEBSHARE-NAME" userId="USER-ID"
-  access="public" visibility="visible" />
-</webshares>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/gwebshares/{group_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /hook/{group_id}/{webhook_name} <a id="postv1hook"></a>
-
-**Trigger webhook handler**
-
-Inbound webhook handler. The request body is stored as an object in the destination container
-defined by the tenant's webhook definition (a webhook file stored in `/Settings/Webhooks/*.xdt`).
-`{webhook_name}` is the value of the `name` attribute in that webhook file.
-
-Requirements:
-
-- The first path segment is the tenant name (lower-case letters and digits), not a numeric id.
-- The request must use HTTPS; a plain HTTP request is rejected with 400.
-- No session login is used. Instead send `Authorization: Bearer {api_key}` with a webhook key
-  for this webhook that has the `webhook:write` scope. The key's identity must have write access
-  to the destination container.
-
-The object is named after the file name in the webhook definition; unless the webhook is set to
-overwrite, a millisecond timestamp is added (`name-1700000000000.ext`). An `X-File-Name` header
-overrides the name. The object's content type is the request `Content-Type` (guessed from the
-name, or `text/plain`, when missing). HTTP headers listed in the webhook definition are stored
-as `dc:` metadata on the object.
-
-The body is written asynchronously after the call returns, so slow senders do not time out;
-the call itself returns 204 with no body.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/hook/{group_id}/{webhook_name}`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | string · pattern `^[a-z0-9]+$` | Tenant name (key) that owns the webhook. Despite the parameter name, this is not a numeric group id. |
-| `webhook_name` | path | yes | string | Webhook name, as in the `name` attribute of the webhook file. |
-
-#### Body
-
-`*/*` (optional)
-
-```text
-{"event":"order.created","id":"1234"}
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Payload accepted and queued for storage. No response body. |
-| `400` | `Request not allowed on unencrypted channel.` |
-| `403` | The bearer key is not a `webhook:write` key for this webhook, or its identity has no write access to the destination container. |
-| `404` | Unknown tenant, or no webhook with that name. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/hook/{group_id}/{webhook_name}" \
-  -H "Authorization: Bearer {api_key}" \
-  -H "Content-Type: application/json; charset=utf-8" \
-  -d '{"event":"order.created","id":"1234"}'
-```
-
----
-
-## GET /hook/signkey <a id="getv1hooksignkey"></a>
-
-**Generate webhook signing key**
-
-Generates a new signing key for the outbound webhooks of the caller's tenant and
-returns it as `<key>whsec_…</key>`. CloudBackend PaaS signs the webhook messages it
-sends with this key, so the webhook handler can verify that a message really comes
-from CloudBackend PaaS. Store the key safely; it is shown only once. If the key is
-compromised, call this API again to generate a new one and update the code that
-verifies the webhook messages.
-
-Only the owner or an administrator of the tenant may call it (otherwise `400`,
-"Not owner or admin of tenant"). The tenant is taken from the caller's login.
-No request body.
-
-Use exactly `/hook/signkey`. A URL with a group id such as `/hook/{group_id}/signkey`
-is routed to the inbound webhook `POST /hook/{group_id}/{webhook_name}` instead
-and does not generate a key.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/hook/signkey`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The new signing key |
-| `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error — the key could not be stored. |
-
-#### `200` · application/xml · `<key>`
-
-```xml
-<key>whsec_XZU7D9HrJbIAB2q7AdUQn2u2xv4gs2p6BNcDZC/2kSY=</key>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/hook/signkey" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -4652,15 +4884,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The invitation. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | No invitation with that key. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML (`Malformed XML at line L, column C: …` or `Invalid or incomplete XML in the request.`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — `Invitation not found`, no invitation with that key. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<invite>`
 
 ```xml
 <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='invitee@example.com' invitationKey='92d71e8c4c74602dbbcf26bf5bd05eba' invitedGroupId='{group_id}' inviterType='group' invitedRole='customer' paymentResponsibleId='{group_id}' productId='0' inviteDate='2025-01-15T09:30:00Z' expireDate='2025-02-14T09:30:00Z'></invite>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4686,9 +4945,7 @@ identity holds the Owner, Administrator or a custom role.
 The `<organization>` element has the same layout as in `GET /organizations`, but only
 `id`, `parentGroupId`, `name`, `signupSourceId` and `signupSource` are filled in; the
 `<subscription>` and `<limits>` children carry empty or zero values. For a group that
-is not a tenant group, `signupSourceId` is `0` and `signupSource` is left out — in
-that case the server omits the `>` that closes the `<organization` start tag, so the
-response is not well-formed XML.
+is not a tenant group, `signupSourceId` is `0` and `signupSource` is left out.
 
 ### Request
 
@@ -4707,9 +4964,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The organization |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Not Found — no such organization for this caller. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<organization>`
 
@@ -4717,10 +4974,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <organization id="{group_id}" parentGroupId="{parent_group_id}" name='mytenant' signupSourceId="{tenant_id}" signupSource='mytenant'><subscription product='' productId='0' description='' price='0' vat='0' paymentMethod='' nextCharge='0' period='0'/><limits api='0' storage='0' user='0' groups='0'/></organization>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `404` · text/plain
 
 ```text
 Group not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4734,9 +5003,28 @@ curl -X GET "https://api.cloudbackend.com/v1/organizations/{group_id}" \
 
 ## DELETE /organizations/{group_id}/member/{user_id} <a id="deletev1organizationsmember"></a>
 
-**Remove a member from an organization**
+**Delete a tenant user's account**
 
-Removes a user from an organization tenant group.
+**Deletes the identity's account**, not just its membership. This is the tenant
+owner's or an administrator's way to delete one of the tenant's users. It:
+
+- cancels the user's active subscription, if any;
+- marks the user deleted in every group it belongs to and removes its lifestream
+  entries;
+- deletes the account (the user can no longer log in) and its user database entry;
+- sends the tenant's `user.deleted` webhook (`{"user_id":…}`).
+
+The deleted user's data is soft-deleted; it is removed for good by
+`DELETE /objects/purge` (`users=true`).
+This cannot be undone through the API.
+
+`{group_id}` is ignored: the caller must be the owner or an administrator of the
+**user's** tenant. The tenant owner can't be deleted this way (delete the tenant
+instead). For a user deleting its own account, see
+`GET /users/{user_id}/delete`.
+
+If the subscription can't be cancelled, nothing is deleted but the response is still
+`SUCCESS`.
 
 ### Request
 
@@ -4748,23 +5036,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `user_id` | path | yes | integer |  |
+| `group_id` | path | yes | integer | Ignored. |
+| `user_id` | path | yes | integer | User id of the identity to delete. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Account deleted |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden (X-Error-Code 7001) — `Forbidden` (the caller is not owner or administrator of the user's tenant), `Tenant owner user cannot be deleted. Delete the tenant instead.`, or `A tenant owner can't be deleted.` (the user owns a tenant). |
+| `404` | Not Found — `User not found` (`{user_id}` is `0`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml
+#### `200` · text/plain
 
-```xml
+```text
 SUCCESS
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4780,7 +5080,14 @@ curl -X DELETE "https://api.cloudbackend.com/v1/organizations/{group_id}/member/
 
 **Get organization member**
 
-Allows a tenant owner or admin to get a user entry and billing info. The user must be a member of the tenant. Returns
+Lets the tenant owner or an administrator read a user of the tenant: the same
+`<userInfo>` as `GET /users/{user_id}`, with the
+user's entry (Atom, or `<db:user>` with `?datasrc=datamodel`) and `<logins>` in
+`<user>`, then `<locale>` and `<billing>`.
+
+The caller must be owner or administrator of `{group_id}`, which must be a tenant
+group, and the user must belong to that tenant; otherwise `403 Forbidden` (also for a
+user that does not exist).
 
 ### Request
 
@@ -4793,29 +5100,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `datasrc` | query | no | string · one of `datamodel` | `datamodel` returns the embedded user entry in its data-model form (`<db:user>`) instead of an Atom entry. Lowercase only. |
-| `group_id` | path | yes | integer |  |
-| `user_id` | path | yes | integer |  |
+| `group_id` | path | yes | integer | The tenant group. |
+| `user_id` | path | yes | integer | User id of the tenant user. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The user's info |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Forbidden` (X-Error-Code 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<userInfo>`
 
 ```xml
-<userInfo>
-<user>
-<atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
+<userInfo><user><atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
 <atom:title>cbeu1</atom:title>
 <atom:published>2024-02-27T05:25:43Z</atom:published>
 <atom:updated>1970-01-01T00:00:00Z</atom:updated>
-<atom:link rel='alternate' type='application/octet-stream' href='urn:x-i-o-s:users/17179869184/12884901981/1' length='0' />
+<atom:link rel='alternate' type='application/octet-stream' href='urn:x-i-o-s:users/17179869184/12884901981/1' length='0'/>
 <atom:id>mid:12884901981@xios.xcerion.com</atom:id>
 <dc:group>17179869184</dc:group>
 <dc:user>12884901981</dc:user>
@@ -4826,27 +5130,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <dc:gender></dc:gender>
 <dc:country></dc:country>
 <ni:profile></ni:profile>
-<dc:email>test@xcerion.com</dc:email>
+<dc:email>john.doe@example.com</dc:email>
 <dc:client>Mobile Web FileExplorer</dc:client>
 <dc:display>John</dc:display>
 <dc:social>mycloudme</dc:social>
 </atom:entry>
-<logins last="1970-01-01 00:00:00" number="0" />
-</user>
-<billing>
-<vat></vat>
-<name></name>
-<reference></reference>
-<reference2></reference2>
-<email>test@xcerion.com</email>
-<phone></phone>
-<address></address>
-<city></city>
-<zipCode></zipCode>
-<country>us</country>
-<countryFull>United States</countryFull>
-</billing>
-</userInfo>
+<logins last="1970-01-01 00:00:00" number="0"/></user><locale>en_US</locale><billing><vat></vat><name></name><reference></reference><reference2></reference2><email>john.doe@example.com</email><phone></phone><address></address><city></city><zipCode></zipCode><country>US</country><countryFull>United States</countryFull></billing></userInfo>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4871,7 +5172,8 @@ of `{user_id}` — it guards against changing the wrong user's email. Only the e
 is changed; the username stays the same. The address is stored as given (it is not
 verified and no mail is sent).
 
-The caller must be owner or administrator of `{group_id}`. Returns the bare text
+`{group_id}` is ignored: the caller must be owner or administrator of the **user's**
+tenant. The tenant owner's address can't be changed here. Returns the bare text
 `SUCCESS`.
 
 ### Request
@@ -4884,7 +5186,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | The tenant group. The caller must be its owner or an administrator. |
+| `group_id` | path | yes | integer | Ignored; the user's own tenant is checked. |
 | `user_id` | path | yes | integer | Id of the user whose email is changed. |
 
 #### Body
@@ -4900,15 +5202,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Email changed |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not owner or administrator of `{group_id}` |
+| `400` | Bad Request — `Invalid email address format`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden (X-Error-Code 7001) — `Forbidden` (not owner or administrator of the user's tenant) or `The tenant owner's email cannot be changed here.` |
 | `404` | Not Found — `username required`, `email required`, or `User not found` (no user with that id and username) |
-| `500` | Internal Server Error |
+| `409` | Conflict — `Email is already used by another user in this tenant.` |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 SUCCESS
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `404` · text/plain
@@ -4929,6 +5240,26 @@ email required
 
 ```text
 User not found
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4972,13 +5303,25 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Suborganizations |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<organizations>`
 
 ```xml
 <organizations><organization id="{group_id}" parentGroupId="{parent_group_id}" name='new-sub-org' signupSourceId="{tenant_id}" signupSource='new-sub-org'><subscription product='' productId='0' description='' price='0' vat='0' paymentMethod='' nextCharge='0' period='0'/><limits api='0' storage='0' user='0' groups='0'/></organization></organizations>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5013,9 +5356,21 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the operation is disabled. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -5028,9 +5383,17 @@ curl -X POST "https://api.cloudbackend.com/v1/organizations/{group_id}/organizat
 
 ## GET /organizations/{group_id}/taggedusers <a id="getv1organizationstaggedusers"></a>
 
-**List tagged users**
+**List the tenant's users with their plan**
 
-Gets tagged users The user of the API must be an admin or owner. Returns
+Lists the users of the caller's tenant with user name, e-mail, creation time and the
+product of their next (upcoming) purchase: `account` is the product description and
+`productId` its id (`''` and `0` when there is none). Suspended users are not listed.
+
+`{group_id}` is ignored: the tenant is the one the caller owns or administers
+(`400 Not owner or admin of tenant` otherwise).
+
+Sorting: the list is sorted by creation time, newest first. `order` is currently not
+applied, and `desc=true` gives the **oldest** first.
 
 ### Request
 
@@ -5042,38 +5405,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `order` | query | no | string | "created", "email", "username", "id" |
-| `desc` | query | no | string | "true" for descending sort, "false" for ascending sort |
-| `deleted` | query | no | string | "true" to include deleted users, "false" to only include non-deleted users |
-| `from` | query | no | string | date (user creation date), eg. "2023-08-30T11:04:51Z" |
-| `until` | query | no | string | date (user creation date), eg. "2023-08-30T11:04:51Z" |
-| `groupby` | query | no | string | <not used> |
-| `offset` | query | no | string | index of first user to list |
-| `count` | query | no | string | max number of users to list. Max value is 1000. |
+| `group_id` | path | yes | integer | Ignored; the caller's tenant is used. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
+| `count` | query | no | integer · default `100` | Maximum number of users to return; more than 1000 gives `400 'count' must be less than 1000`. |
+| `deleted` | query | no | string · one of `false`, `true`, `include`, `only` | `true` or `include` also lists deleted users, `only` lists only deleted users; anything else (default) leaves them out. |
+| `from` | query | no | string | Only users created at or after this time (HTTP date, for example `Wed, 30 Aug 2023 11:04:51 GMT`). |
+| `until` | query | no | string | Only users created before this time (HTTP date). |
+| `order` | query | no | string · one of `created`, `email`, `username`, `id` | Meant to choose the sort key; currently not applied (always `created`). |
+| `desc` | query | no | boolean · default `False` | Currently inverted. Default (`false`) is newest first; `true` gives oldest first. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The tenant's users |
+| `400` | Bad Request — `Not owner or admin of tenant` or `'count' must be less than 1000`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<users>`
 
 ```xml
-<users>
-<user id="12884901985"
-username='cbeu3'
-email='test@xcerion.com'
-account=''
-productId="0"
-created="2024-02-27T05:25:44Z" />
-<!-- ... -->
-</users>
+<users><user id="12884902029" username='testtenantcbebuyer' email='testtenantcbebuyer@cloudbackend.com' account='' productId="0" created="2026-11-19T09:26:34Z"/></users>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5093,7 +5458,9 @@ Withdraws the pending invitation of an e-mail address to the organization. The b
 an `<invite>` element whose `email` attribute names the invited address.
 
 The caller needs `delete` on the group's invitations ACL
-(`/groups/{group_id}/invitations;acl`). The response has an empty body.
+(`/groups/{group_id}/invitations;acl`). The response has an empty body, also when
+there was no invitation for that address. Needs `Content-Type: text/xml` or
+`application/xml`.
 
 ### Request
 
@@ -5120,14 +5487,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Invitation deleted (empty body) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid or incomplete XML in the request.`, `Missing email` or `Missing group id`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not delete invitations. |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
 
 #### `403` · text/plain
 
 ```text
 You are not allowed to delete invitations
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5173,15 +5568,15 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Members and invitations |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not an owner or administrator of the group. |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Forbidden` (X-Error-Code 7001), the caller is not an owner or administrator of the group. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<users>`
 
 ```xml
 <users>
-  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='invited@example.com' invitationKey='818863b6140353913b676b2d292b16cc' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='community' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-28T06:58:28Z' expireDate='1970-01-01T00:00:00Z' productDescription='' productSize='18446744073709551360'></invite>
+  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='invited@example.com' invitationKey='818863b6140353913b676b2d292b16cc' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='customer' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-28T06:58:28Z' expireDate='1970-01-01T00:00:00Z' productDescription='' productSize='18446744073709551360'></invite>
   <user id="{user_id}" name='dj001' email='admin@example.com' groupId="{group_id}" accountTypeId="2">
     <role>admin</role>
     <role>owner</role>
@@ -5190,6 +5585,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <role>customer</role>
   </customer>
 </users>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5223,11 +5630,13 @@ to a role they hold themselves: `customer`, or a custom role they are a member
 of. They cannot invite with a `productId`. Inviting as `admin` (by `<admin>` or
 `<role>admin</role>`), to a role the caller does not hold, or with a product gives
 `403` ("You can only invite to a role you have." or "Only the owner or an admin
-can invite with a product."). This aborts the whole request.
+can invite with a product.").
 
 The response lists an `<invite>` for every invitation created and a `<failed>` element
 (with `status` and `reason`) for every address that already belongs to the
-organization. Any other error aborts the whole request.
+organization. Entries are processed in order: when an entry fails with an error, the
+call answers with that error, but invitations created (and e-mailed) for earlier
+entries remain. Needs `Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -5260,19 +5669,46 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Created invitations and failures |
-| `400` | Bad Request — group id 0, an entry without `email`, an unknown element name, or a `<user>` without a valid `<role>`. |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid or incomplete XML in the request.`, `Missing group id`, `Missing email`, `Role invalid` (a `<user>` without a valid `<role>`) or `Incorrect user type` (unknown element name). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not invite users to this group, "You can only invite to a role you have." or "Only the owner or an admin can invite with a product." |
 | `404` | Not Found — the group or a referenced identity does not exist. |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<invites>`
 
 ```xml
 <invites>
-  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='customer@example.com' invitationKey='92d71e8c4c74602dbbcf26bf5bd05eba' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='community' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-21T15:18:25Z' expireDate='1970-01-01T00:00:00Z' productDescription='Business Plan' productSize='536870912000'></invite>
+  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='customer@example.com' invitationKey='92d71e8c4c74602dbbcf26bf5bd05eba' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='customer' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-21T15:18:25Z' expireDate='1970-01-01T00:00:00Z' productDescription='Business Plan' productSize='536870912000'></invite>
   <failed email='admin@example.com' status='409' reason='Already a user'/>
 </invites>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5326,18 +5762,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Created invitations and failures |
-| `400` | Bad Request — group id 0, an entry without `email`, an unknown element name, or a `<user>` without a valid `<role>`. |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid or incomplete XML in the request.`, `Missing group id`, `Missing email`, `Role invalid` (a `<user>` without a valid `<role>`) or `Incorrect user type` (unknown element name). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not invite users to this group, "You can only invite to a role you have." or "Only the owner or an admin can invite with a product." |
 | `404` | Not Found — the group or a referenced identity does not exist. |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<invites>`
 
 ```xml
 <invites>
-  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='customer@example.com' invitationKey='92d71e8c4c74602dbbcf26bf5bd05eba' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='community' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-21T15:18:25Z' expireDate='1970-01-01T00:00:00Z' productDescription='Business Plan' productSize='536870912000'></invite>
+  <invite inviterUserId='{user_id}' inviterGroupId='{group_id}' email='customer@example.com' invitationKey='92d71e8c4c74602dbbcf26bf5bd05eba' invitedGroupId='{invited_group_id}' inviterType='group' invitedRole='customer' paymentResponsibleId='{group_id}' productId='23' inviteDate='2017-03-21T15:18:25Z' expireDate='1970-01-01T00:00:00Z' productDescription='Business Plan' productSize='536870912000'></invite>
 </invites>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5357,9 +5820,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/organizations/{group_id}/users" \
 
 **Get organization user**
 
-Gets a user in the organization. The caller must be an admin or owner.
+Gets a member of the organization with its roles. The caller must be an owner or
+administrator of the group.
 
-For this operation `{user}` is a numeric user id.
+For this operation `{user}` is a numeric user id (a non-numeric value selects the
+e-mail invitation resource, which answers `GET` with `405`).
 
 **The root element is either `<user>` or `<customer>`** — a client must accept
 both. `<role>` may appear zero or more times, with values `community`, `admin`,
@@ -5383,32 +5848,17 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Caller is not an admin or owner |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Forbidden`, the caller is not an owner or administrator of the group. |
+| `404` | Not Found — `User not found in organization`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<user>`
-
-```xml
-<user id="{user_id}" name="{username}" email="{email}" groupId="{group_id}" accountTypeId="{id}">
-  <!-- zero or more: community, admin, custom, owner, contact, contact_role, customer, sales -->
-  <role>admin</role>
-  <role>owner</role>
-  <role>customer</role>
-</user>
-```
 
 *Root element is user*
 
 ```xml
-<user id="{user_id}" name="{username}" email="{email}" groupId="{group_id}" accountTypeId="{id}">
-  <!-- zero or more: community, admin, custom, owner, contact, contact_role, customer, sales -->
-  <role>admin</role>
-  <role>owner</role>
-  <role>customer</role>
-</user>
+<user id="12884901977" name='testTenantCBE' email='testtenantcbe@cloudbackend.com' groupId="17179869480" accountTypeId="15"><role>admin</role><role>owner</role><role>customer</role></user>
 ```
 
 *Root element is customer*
@@ -5417,6 +5867,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <customer id="{user_id}" name="{username}" email="{email}" groupId="{group_id}" accountTypeId="{id}">
   <role>customer</role>
 </customer>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -5432,10 +5894,14 @@ curl -X GET "https://api.cloudbackend.com/v1/organizations/{group_id}/users/{use
 
 **Delete invitation by email**
 
-Deletes a pending invitation to the organization.
+Deletes a pending e-mail invitation to the organization, like
+`DELETE /organizations/{group_id}/users`.
+Needs `delete` on the group's invitations ACL. Answers `200` with an empty body, also
+when there was no invitation for that address.
 
-For this operation `{user}` is the invitee's email address, not a user id. The
-service selects the operation by whether the segment is numeric.
+For this operation `{user}` is the invitee's e-mail address, not a user id. The
+service selects the operation by whether the segment is numeric (a numeric value
+answers `DELETE` with `405`).
 
 ### Request
 
@@ -5454,11 +5920,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Invitation deleted (empty body) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to delete invitations`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -5473,7 +5950,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/organizations/{group_id}/users/{
 
 **Search organization users**
 
-Allows a tenant owner or admin to search the tenant group. Returns
+Lets the tenant owner or an administrator search the users of the tenant by user name
+and/or e-mail prefix. `{group_id}` must be a tenant group the caller owns or
+administers (`403 Forbidden`, X-Error-Code 7001, otherwise). The result has OpenSearch
+paging elements followed by one `<user>` per match. E-mail addresses are included.
 
 ### Request
 
@@ -5485,112 +5965,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `q` | query | no | string | query. Can also be "" or "*" to search everything. The first characters of the query must match the email/username, so it's a wildcard search eg.some-name* |
-| `offset` | query | no | string | index of first user to list |
-| `count` | query | no | string | max number of users to list |
-| `deleted` | query | no | string | Pass in "only" to include only deleted users, "include" to include deleted and non-deleted users, any other value to include non-deleted users |
-| `type` | query | no | string | "email" to search by email, "username" to search by username, "all" to search by email and username |
+| `group_id` | path | yes | integer | The tenant group. |
+| `q` | query | no | string | Prefix the user name or e-mail must start with (`jo` matches `john…`). Empty or `*` lists all users. |
+| `type` | query | no | string · one of `email`, `username`, `all` · default `all` | Search the e-mail, the user name, or both. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
+| `count` | query | no | integer · default `100` | Maximum number of users to return. |
+| `deleted` | query | no | string · one of `include`, `only` | `include` also lists deleted users, `only` lists only deleted users; anything else (default) leaves them out. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Matching users |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Forbidden` (X-Error-Code 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<users>`
 
 ```xml
-<users xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-<os:totalResults>8</os:totalResults>
-<os:startIndex>0</os:startIndex>
-<os:itemsPerPage>100</os:itemsPerPage>
-<user username='cbeu7' userId='12884901993' firstname='John' lastname='Doe' email='test@xcerion.com' />
-<user username='cbeu8' userId='12884901995' firstname='John' lastname='Doe' email='test@xcerion.com' />
-<user username='cbeu9' userId='12884901997' firstname='John' lastname='Doe' email='test@xcerion.com' />
-<!-- ... -->
-</users>
+<users xmlns:os="http://a9.com/-/spec/opensearch/1.1/"><os:totalResults>1</os:totalResults><os:startIndex>0</os:startIndex><os:itemsPerPage>100</os:itemsPerPage><os:results>1</os:results><user username="testtenantcbebuyer" userId="12884902029" firstname="Test" lastname="Buyer" email="testtenantcbebuyer@cloudbackend.com"/></users>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/organizations/{group_id}/usersearch" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /tproducts/{group_id} <a id="getv1tproducts"></a>
-
-**Get group products**
-
-Get all products added to /Settings/Products/. The output (the product tags) is
-similar to the files stored in /Settings/Products/.
-
-A product file's `<product>` can carry `project="{project_id}"` to link the product to
-one of the tenant's projects; a product whose `project` is not a project of the
-tenant (or not a number) is skipped when the file is stored. A linked product is
-listed with its `project` attribute. Purchases of the product record the project,
-and a cart's products decide which Stripe or PayPal account is used, see
-`POST /users/{user_id}/purchases`.
-
-`?project={project_id}` lists only the products of that project, and `?project=0`
-only the products that aren't linked to a project.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/tproducts/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer |  |
-| `project` | query | no | integer | Only products linked to this project; `0` for products without a project. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<products>`
-
-```xml
-<products>
-<product id='prod1' description='This is product #1' subscription='false' duration='0'>
-<price cents='12345' currency='EUR' />
-</product>
-<product id='prod2' description='Another product' subscription='false' duration='0' project='{project_id}'>
-<price cents='34' currency='EUR' />
-</product>
-<product id='sub1' description='A subscription' subscription='true' duration='1'>
-<price cents='79999' currency='EUR' />
-</product>
-</products>
-```
-
-#### `400` · text/plain
-
-```text
-Invalid value for parameter 'project'
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/tproducts/{group_id}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -5608,12 +6020,16 @@ sent. The invited person accepts with `POST /users/{user_id}/accounts`.
 Body elements:
 
 - `account/email` (required): address to invite.
-- `account/type`: account type name (1-4 characters) of the prepaid plan to use.
-- `account/accessControl`: `true` lets the inviting account later delete the
+- `account/type` (required in practice): account type name (1-4 characters) of the
+  prepaid plan to use; missing or unknown gives `400 No account type exists with that
+  id`.
+- `account/accessControl`: exactly `true` lets the inviting account later delete the
   associated account (see `DELETE /users/{user_id}/accounts/{association_id}`).
 - `message` (optional): personal message included in the e-mail.
 
-Only the user itself may call it.
+Only the user itself may call it. The invitation e-mail uses the tenant's
+`inviteAssociate` template; the invited person can check the key without logging in
+with `POST /associatedinvite`.
 
 ### Request
 
@@ -5647,10 +6063,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Invitation created and e-mailed |
-| `400` | Bad Request (missing email, unknown account type, a pending invitation already exists for the address, or no prepaid plan of that type available) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing email`, `No account type exists with that id`, `Email address already has a pending invitation` or `No prepaid plans available of that type`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Access denied.` (X-Error-Code 7001), not the logged-in user. |
+| `500` | Internal Server Error — `User has no signup source`. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
 
 ### Example
 
@@ -5695,10 +6117,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Invitation deleted |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden (not the logged-in user) |
-| `404` | Not Found (no such invitation) |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Invite not found`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -5713,9 +6147,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/accounts/invites
 
 **Resend association invite**
 
-Sends a new association invitation key to the e-mail address of the pending
-invitation `invite_id`. The body is optional; if it contains `<invite><message>`, that
-message is used in the new e-mail. A missing or unparsable body is ignored.
+Generates a new invitation key for the pending invitation `invite_id` and e-mails it
+again; the link in the earlier e-mail stops working. The body's content is ignored
+(a `<message>` in it is not used), but the request must still be sent as XML
+(`Content-Type: text/xml` or `application/xml`, else `415`; send `<invite/>`).
 
 Only the inviting user may call it.
 
@@ -5737,9 +6172,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 `application/xml` (optional), root element `<invite>`
 
 ```xml
-<invite>
-  <message>Some optional message</message>
-</invite>
+<invite/>
 ```
 
 ### Responses
@@ -5747,11 +6180,38 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Invitation re-sent |
-| `400` | Bad Request (sign-up source not found for the user) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `404` | Not Found (no such invitation, or invalid account type) |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Sign-up source not found for user` or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — not the logged-in user. |
+| `404` | Not Found — `Invite not found` or `Invalid account type`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -5759,607 +6219,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/accounts/invites/{invite_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<invite>
-  <message>Some optional message</message>
-</invite>'
-```
-
----
-
-## GET /wsg[0_9]/{group_id} <a id="getv1wsg"></a>
-
-**List group public webshares**
-
-Get a group's public webshares.
-
-`[0_9]` in the path denotes an optional single digit: `/wsg`, `/wsg0`, `/wsg1` …
-`/wsg9` all reach this endpoint. The digit selects the response variant used by
-different clients.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `datasrc` | query | no | string · one of `datamodel` | `datamodel` returns the webshare list in the data-model format (`db:` elements) instead of an Atom feed. The `Content-Type` header still says `application/atom+xml`. Lowercase only. |
-| `group_id` | path | yes | integer | Group whose public webshares are listed. |
-| `offset` | query | no | integer | integer |
-| `count` | query | no | integer | integer: 0-1000 |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<feed>`
-
-```xml
-<atom:feed xmlns:atom="http://www.w3.org/2005/Atom"
-  xmlns:dc="http://xcerion.com/directory.xsd"
-  xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>0</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-  <!-- zero or more atom:entry elements -->
-</atom:feed>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/wsg/{group_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /wsg[0_9]/{group_id}/{webshare_id} <a id="getv1wsgwebshare"></a>
-
-**Get group webshare information**
-
-Returns the description of one group webshare. `?meta=true` is required here;
-without it the call fails with `400 Request missing path or meta-parameter` (to
-list the content, add a path: `GET /wsg[0_9]/{group_id}/{webshare_id}/`).
-
-No login is needed, except for webshares with visibility `invited`, which need a
-logged-in identity that was invited. For an invited webshare, `?visibility=true`
-(with `meta=true`) works without login and returns a shorter description with
-`<require login='true' invitation='true'/>`. A password-protected webshare is
-marked with `<category … term='protected'/>`.
-
-`[0_9]` in the path denotes an optional single digit, as on
-`GET /wsg[0_9]/{group_id}`. The two segments may be separated by `/` or `;`. No
-request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — an id or a name. |
-| `meta` | query | yes | string · one of `true` | Must be `true`. |
-| `visibility` | query | no | string · one of `true`, `false` · default `false` | `true` returns the short public description of an `invited` webshare without login. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Webshare description |
-| `400` | Bad Request — `Request missing path or meta-parameter` |
-| `401` | Unauthorized — an `invited` webshare without login |
-| `403` | Forbidden — the caller was not invited to the webshare |
-| `404` | Not Found — group or webshare not found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<webShare>`
-
-```xml
-<webShare><title>Photos</title><published>2026-09-23T10:00:00Z</published><updated>2026-09-23T10:00:00Z</updated><id>urn:x-i-o-s:webshare:{webshare_id}</id><type>gallery</type><link rel='alternate' type='text/html' href='{group_uri}/gwebshare/Photos/'/><groupName>Marketing</groupName><groupId>{group_id}</groupId><nrFollowers>2</nrFollowers><access>read</access><description>Product photos</description></webShare>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}?meta={meta}"
-```
-
----
-
-## POST /wsg[0_9]/{group_id}/{webshare_id} <a id="postv1wsgwebshare"></a>
-
-**Create a container in a group webshare**
-
-Creates a container inside a group webshare and returns its id. The body is a
-`<newContainer>` with `containerId` (the parent container, inside the webshare) and
-`childName` (name of the new container); the established spelling
-`<newFolder folderId childName>` is accepted too.
-
-A password-protected webshare needs the webshare password with Basic or Digest
-authentication (`401` otherwise).
-
-`[0_9]` in the path denotes an optional single digit, as on
-`GET /wsg[0_9]/{group_id}`. The two segments may be separated by `/` or `;`.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — an id or a name. |
-
-#### Body
-
-`application/xml` (required), root element `<newContainer>`
-
-```xml
-<newContainer containerId="{container_id}" childName="Uploads" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Id of the new container |
-| `400` | Bad Request — `No folder id given.` or `No ChildFolderName could be found.` |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource` |
-| `404` | Not Found — group or webshare not found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<newFolderId>`
-
-```xml
-<newFolderId>{container_id}</newFolderId>
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<newContainer containerId="{container_id}" childName="Uploads" />'
-```
-
----
-
-## POST /wsg[0_9]/{group_id}/{webshare_id}/{path} <a id="postv1wsg"></a>
-
-**Create group webshare container, or write an object stream**
-
-Two requests share this URL; the `s` query parameter selects the second.
-
-**Without `s` — create a container.** Creates a child container inside the
-webshare. The body is `<newContainer containerId="…" childName="…"/>`; the
-response is `<newFolderId>`. A password-protected webshare needs the webshare
-password with HTTP Digest or Basic authentication (any username, e.g.
-`anonymous`); otherwise `401`.
-
-**With `?s={stream_id}` — write one stream of an object.** `{path}` must name an
-object in the webshare.
-
-**Who may write.** The webshare must have access `update` and visibility
-`private` or `invited`; otherwise `403` ("This webshare is not set to update
-sharing"). A `private` webshare needs no CloudBackend PaaS login; when it is
-password-protected, send the webshare password with HTTP Digest or Basic
-authentication (any username, e.g. `anonymous`), otherwise `401` ("You need to
-provide a valid password to access this webshare-resource"). An `invited`
-webshare needs a logged-in identity that owns it or was invited to it
-(otherwise `401`, or `403` "You need to login to access this webshare" or
-"Webshare requires invitation").
-
-**Body.** The raw new content of the stream, sent with
-`Content-Type: application/octet-stream` (any other type, `multipart/form-data`
-included, gives `415`) and a `Content-Length` header (`411` without it, `413`
-above the drive's maximum file size). The stream is written in place: the object
-keeps its id and its other streams, and a stream id the object does not have yet
-is created. A write-locked or full drive gives `403`. The response is the
-object's Atom entry with its updated stream lengths, and the new ETag of the
-stream in the `ETag` header.
-
-**Conditional write.** Every stored stream version has an ETag: the id of its
-stored content in double quotes, e.g. `"200000577"`. It changes on every write,
-also when the new content has the same length. It is returned in the `ETag`
-header of a successful write, of a `GET` of the stream and of a lost conditional
-write (`412`), and in the `etag` attribute of the stream list
-(`GET /stream`).
-
-- `If-Match: "<etag>"` writes only when that is the stream's current ETag.
-  Exactly one entity tag; the weak form `W/"<etag>"` (nginx gzip weakens the ETag
-  of a compressed `GET` response) counts as the same tag. `*` or a list of tags
-  gives `400` ("If-Match must be one entity tag"). A stream that changed, or
-  does not exist, gives `412`.
-- `If-None-Match: *` writes only when the stream does not exist yet (create
-  only); an existing stream gives `412`. Any other value gives `400`
-  ("If-None-Match must be *").
-- Both headers together give `400` ("Use either If-Match or If-None-Match").
-  Without either, the write is unconditional.
-
-A lost conditional write stores nothing and answers `412 Precondition Failed`
-with the body `Stream modified` and the stream's current ETag in the `ETag`
-header (left out when the stream does not exist), so the client can re-read or
-retry without another `GET`.
-
-`{path}` is a location within the webshare's container structure and is parsed by
-the service, so it may span several segments — it is not a single path segment.
-
-`[0_9]` in the path denotes an optional single digit, as on
-`GET /wsg[0_9]/{group_id}`.
-
-The group and webshare segments may be separated by `/` or `;` —
-`/wsg2/{group_id};{webshare_id}/{path}` also routes.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}/{path}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — a numeric id, or a name prefixed with `:` (e.g. `:Photos`). |
-| `path` | path | yes | string | Location within the webshare's container structure, parsed by the service. May span several segments. With `s`, the object whose stream is written. |
-| `s` | query | no | integer | Stream id to write (`1` is the main stream). When given, the body is the raw stream content instead of `<newContainer>`. |
-| `If-Match` | header | no | string | Write only if the stream's current ETag is this one, e.g. `"200000577"`. Exactly one entity tag; the weak form `W/"200000577"` counts as the same tag. `*` or a list of tags is refused (`400`). |
-| `If-None-Match` | header | no | string · one of `*` | Only `*` — write only if the stream does not exist yet. Any other value is refused (`400`). |
-
-#### Body
-
-`application/octet-stream` (required)
-
-`application/xml` (required), root element `<newContainer>`
-
-```xml
-<newContainer containerId="{container_id}" childName="{child_name}" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Without `s`, the new container's id. With `s`, the Atom entry of the object with its updated stream lengths, and the new ETag of the stream in the `ETag` header. |
-| `400` | Bad Request — without `s`, `No folder id given.` or `No ChildFolderName could be found.`; with `s`, "'s' must be a stream id from 1 to 32768", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource` |
-| `403` | Forbidden — with `s`, "This webshare is not set to update sharing", "You need to login to access this webshare", "Webshare requires invitation", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." |
-| `404` | Not Found — group or webshare not found; with `s`, "Path not found in webshare", "Folder '…' not found", "Document '…' not found" or "Path is not a document". |
-| `411` | Length Required — with `s`, "Missing Content-Length header." |
-| `412` | Precondition Failed — "Stream modified". The `If-Match` tag is not the stream's current ETag (or the stream does not exist), or `If-None-Match` `*` found an existing stream. Nothing is written. |
-| `413` | Request Entity Too Large — with `s`, the body exceeds the drive's maximum file size. |
-| `415` | Unsupported Media Type — with `s`, the `Content-Type` is not `application/octet-stream`. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml
-
-*Container created (without s)*
-
-```xml
-<newFolderId>{container_id}</newFolderId>
-```
-
-*Stream written (with s)*
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>gws3doc.txt</atom:title>
-  <atom:published>{datetime}</atom:published>
-  <atom:updated>{datetime}</atom:updated>
-  <atom:link rel="alternate" type="text/plain" href="{object_url}" length="16" stream_1_length="16" />
-  <atom:id>{atom_id}</atom:id>
-  <dc:folder>{container_id}</dc:folder>
-  <dc:document>{object_id}</dc:document>
-</atom:entry>
-```
-
-#### `412` · text/plain
-
-```text
-Stream modified
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}/{path}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-Match: {if-match}" \
-  -H "If-None-Match: {if-none-match}" \
-  -H "Content-Type: application/octet-stream; charset=utf-8"
-```
-
----
-
-## GET /wsg[0_9]/{group_id}/{webshare_id}/{path} <a id="getv1wsgpath"></a>
-
-**Browse or download from a group webshare**
-
-Reads content of a group webshare at `{path}`. No CloudBackend PaaS login is
-needed, except for webshares with visibility `invited`, which need a logged-in
-identity that was invited.
-
-- When `{path}` is a container, the response is an Atom feed listing it
-  (`Content-Type: application/atom+xml`). Address a container with a trailing
-  slash — `/wsg3/{group_id}/{webshare_id}/` lists the webshare root; without the
-  slash the call answers `303 See Other` with the slash added in `Location`.
-- When `{path}` is an object, its stream is returned as is (`?s=` picks a
-  stream, `?dl` makes it a download). Objects cannot be read from a `createonly`
-  webshare (`403`).
-
-A password-protected webshare needs the webshare password with HTTP Digest or
-Basic authentication (any username, e.g. `anonymous`); otherwise `401`.
-
-`[0_9]` in the path denotes an optional single digit, as on
-`GET /wsg[0_9]/{group_id}`. The group and webshare segments may be separated by
-`/` or `;`. `?meta=true` is not allowed together with a path (`400`); use
-[`GET /wsg[0_9]/{group_id}/{webshare_id}`](#tag/Group/operation/getv1wsgwebshare)
-for the webshare description. No request body.
-
-**Object responses.** The stream is sent with its stored content type (`text/*`
-types get `; charset=UTF-8` added), `Last-Modified`, and `ETag: "<id>"` — the
-ETag that conditional writes compare against (see `POST` with `?s=` on this
-URL). For a gzip-compressed response nginx sends it weakened as `W/"<id>"`; both
-forms are accepted back. Browser scripts can read `ETag` (CORS
-`Access-Control-Expose-Headers`). A matching `If-None-Match` answers
-`304 Not Modified`; an `If-Match` that does not match answers
-`412 Precondition Failed`.
-
-**Download headers.** With `?dl` and a file name (the `dl` value, or the stream
-title when `dl` is empty), the `Content-Type` is `application/octet-stream`,
-`Content-Disposition` is `attachment; filename="…"; filename*=UTF-8''…` (the
-URL-encoded name), and `Content-Transfer-Encoding: binary` and
-`Pragma: public` are added. Without a download file name, a stream whose type
-is not `audio/*`, `image/*`, `video/*`, `application/pdf` or
-`application/x-shockwave-flash` still gets `Content-Disposition: attachment`, so
-a browser does not render it in the page. The request header
-`Suppress-Header: content-disposition` leaves `Content-Disposition` out in both
-cases (the other download headers stay), on every host.
-
-To write a stream, rename or delete an object through this URL, see `POST` (with
-`?s=`), `PUT` and `DELETE` on the same path; they need a webshare with access
-`update`.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}/{path}`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — a numeric id, or a name prefixed with `:` (e.g. `:Photos`). |
-| `path` | path | yes | string | Container or object inside the webshare, URL-encoded; may span several segments (`sub1/subfile1.txt`). Empty (just the trailing slash) for the webshare root. |
-| `offset` | query | no | integer · default `0` | Container listing only — index of the first entry. |
-| `count` | query | no | integer · default `100` | Container listing only — maximum number of entries (at most 1000). |
-| `order` | query | no | string | Container listing only — sort order of the entries. |
-| `desc` | query | no | string · one of `true`, `false` · default `false` | Container listing only — `true` sorts descending. |
-| `deleted` | query | no | string · one of `true`, `false` · default `false` | Container listing only — `true` lists deleted entries. |
-| `query` | query | no | string | Container listing only — filter text. |
-| `type` | query | no | string | Container listing only — filter on entry type. |
-| `datasrc` | query | no | string · one of `datamodel` | Container listing only — `datamodel` returns the listing in the data-model variant. |
-| `s` | query | no | integer | Object only — stream id to return. Default the object's default stream. |
-| `dl` | query | no | string | Object only — when present, the stream is sent as a download (`Content-Type: application/octet-stream`, `Content-Disposition: attachment`) with this file name; an empty `dl` uses the stream's title. `Suppress-Header` leaves the `Content-Disposition` header out. |
-| `Suppress-Header` | header | no | string · one of `content-disposition` | Object only — `content-disposition` (any letter case) sends no `Content-Disposition` header: neither the `attachment` one that `?dl` adds nor the default `attachment` for types that are not audio, image, video or PDF. The other `?dl` headers stay. Honoured on every host. Other values are ignored. |
-| `If-None-Match` | header | no | string | Object only — ETag(s) from an earlier response; the weak form `W/"…"` is accepted. When one matches the stream's current ETag (or the value is `*`), the answer is `304 Not Modified` without a body. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Container listing (Atom feed) or the object's content |
-| `303` | See Other — a container was addressed without a trailing slash; `Location` holds the URL with the slash |
-| `304` | Not Modified — `If-None-Match` matches the stream's current ETag (or is `*`). No body. |
-| `400` | Bad Request — `Meta-request with path not allowed`, or `'count' must be less than 1000` |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource`, or an `invited` webshare without login |
-| `403` | Forbidden — the caller was not invited to the webshare, or an object was requested from a `createonly` webshare |
-| `404` | Not Found — group, webshare or path not found |
-| `412` | Precondition Failed — an `If-Match` header that does not match the stream's current ETag. |
-| `500` | Internal Server Error |
-
-#### `200` · application/atom+xml · `<feed>`
-
-```text
-<atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>0</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>100</os:itemsPerPage>
-  <atom:link rel="self" href="{self_url}" />
-  <atom:author>
-    <atom:name>{group_name}</atom:name>
-    <atom:uri>{author_uri}</atom:uri>
-  </atom:author>
-  <atom:id>{self_url}</atom:id>
-  <atom:title>Photos</atom:title>
-  <atom:updated>{datetime}</atom:updated>
-  <atom:published>{datetime}</atom:published>
-  <atom:summary />
-  <dc:resourceFolder>{container_id}</dc:resourceFolder>
-  <dc:webshare id="{webshare_id}" access="read" name="Photos" description="" />
-</atom:feed>
-```
-
-#### `200` · text/plain
-
-```text
-Some wsg1 file 1
-```
-
-#### `404` · text/plain
-
-```text
-Document 'invalid-file.txt' not found
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}/{path}" \
-  -H "Suppress-Header: {suppress-header}" \
-  -H "If-None-Match: {if-none-match}"
-```
-
----
-
-## PUT /wsg[0_9]/{group_id}/{webshare_id}/{path} <a id="putv1wsgpath"></a>
-
-**Rename an object through a group webshare**
-
-Renames the object at `{path}` and returns its Atom entry. The body is
-`<renameDocument newName="…"/>`; `<renameObject newName="…"/>` is accepted too.
-A missing or empty `newName` gives `400` ("Missing newName entry").
-
-Needs the same access as a stream write (`POST` with `?s=` on this URL): access
-`update`, visibility `private` or `invited`, the webshare password with HTTP
-Digest or Basic authentication (any username) for a password-protected
-webshare, and an invited identity for an `invited` webshare. The rename is made
-on behalf of the webshare's owner (for a group webshare, the group's owner).
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}/{path}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — a numeric id, or a name prefixed with `:` (e.g. `:Photos`). |
-| `path` | path | yes | string | Object inside the webshare, URL-encoded; may span several segments (`sub1/doc1.txt`). |
-
-#### Body
-
-`application/xml` (required), root element `<renameDocument>`
-
-```xml
-<renameDocument newName="gws3doc renamed.txt"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Atom entry of the renamed object |
-| `400` | Bad Request — malformed XML, or `Missing newName entry` |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource` |
-| `403` | Forbidden — "This webshare is not set to update sharing", "You need to login to access this webshare" or "Webshare requires invitation". |
-| `404` | Not Found — "Path not found in webshare", "Folder '…' not found", "Document '…' not found", or "Path is not a document" (the path names a container). |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<entry>`
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>gws3doc renamed.txt</atom:title>
-  <atom:published>{datetime}</atom:published>
-  <atom:updated>{datetime}</atom:updated>
-  <atom:link rel="alternate" type="text/plain" href="{object_url}" length="16" stream_1_length="16" />
-  <atom:id>{atom_id}</atom:id>
-  <dc:folder>{container_id}</dc:folder>
-  <dc:document>{object_id}</dc:document>
-</atom:entry>
-```
-
-#### `403` · text/plain
-
-```text
-This webshare is not set to update sharing
-```
-
-#### `404` · text/plain
-
-```text
-Document 'doc2.txt' not found
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}/{path}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<renameDocument newName="gws3doc renamed.txt"/>'
-```
-
----
-
-## DELETE /wsg[0_9]/{group_id}/{webshare_id}/{path} <a id="deletev1wsgpath"></a>
-
-**Delete an object through a group webshare**
-
-Deletes the object at `{path}`, the same way the owner deletes it, on behalf of
-the webshare's owner (for a group webshare, the group's owner). Needs the same
-access as a stream write (`POST` with `?s=` on this URL). No request body; the
-answer is `204 No Content`. A later `GET` of the path gives `404`
-("Document '…' not found").
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/wsg[0_9]/{group_id}/{webshare_id}/{path}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group owning the webshare. |
-| `webshare_id` | path | yes | string | The webshare — a numeric id, or a name prefixed with `:` (e.g. `:Photos`). |
-| `path` | path | yes | string | Object inside the webshare, URL-encoded; may span several segments (`sub1/doc1.txt`). |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Object deleted. No response body. |
-| `401` | Unauthorized — `You need to provide a valid password to access this webshare-resource` |
-| `403` | Forbidden — "This webshare is not set to update sharing", "You need to login to access this webshare" or "Webshare requires invitation". |
-| `404` | Not Found — "Path not found in webshare", "Folder '…' not found", "Document '…' not found", or "Path is not a document" (the path names a container). |
-| `500` | Internal Server Error |
-
-#### `403` · text/plain
-
-```text
-This webshare is not set to update sharing
-```
-
-#### `404` · text/plain
-
-```text
-Document 'doc2.txt' not found
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}/{path}" \
-  -H "Authorization: WRAP access_token=<session_token>"
+  -d '<invite/>'
 ```
 
 ---
@@ -6368,7 +6228,9 @@ curl -X DELETE "https://api.cloudbackend.com/v1/wsg/{group_id}/{webshare_id}/{pa
 
 **Change group alias**
 
-Changes a user's alias within a group.
+Changes the caller's own alias in a group. The alias follows the alias rules (see
+Member ids and aliases) and must be unique in the group. Aliases can't be
+changed in the tenant group.
 
 ### Request
 
@@ -6392,14 +6254,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Alias changed |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get new alias.` or an invalid alias (X-Error-Code 7017). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `User not member of specified group.` or `Can't change alias in main tenant group`. |
+| `404` | Not Found — `User not found` (X-Error-Code 7025). |
+| `409` | Conflict — `Alias taken` (X-Error-Code 7034). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<changeGroupAliasResponse>`
 
 ```xml
 <changeGroupAliasResponse>OK</changeGroupAliasResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -6416,136 +6308,17 @@ curl -X POST "https://api.cloudbackend.com/v1/changegroupalias" \
 
 ---
 
-## GET /testemail <a id="getv1testemail"></a>
-
-**List test emails**
-
-Returns the test emails captured for the caller's current group. Used to verify
-that email sending works.
-
-These are emails captured for inspection, not sent mail — to *send* a test email,
-use `POST /sendemail` with `test="true"`. Reading them removes them. Only the Owner or an
-Administrator of a test tenant may call it (`400 Not owner or admin of tenant` or
-`400 Not test tenant` otherwise); emails are kept per tenant.
-
-Also reachable as `/groups/{group_id}/testemail`; `{group_id}` is ignored.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/testemail`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | List of captured test emails |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<emails>`
-
-```xml
-<emails>
-  <email userId="{user_id}" sent="{datetime}">
-    <!-- email content (MIME format) -->
-  </email>
-</emails>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/testemail" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## DELETE /testemail <a id="deletev1testemail"></a>
-
-**Delete test emails**
-
-Deletes all captured test emails for the caller's current tenant. Also reachable as `/groups/{group_id}/testemail`; `{group_id}` is ignored.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/testemail`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Test emails deleted |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/testemail" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /testexchangerate <a id="getv1testexchangerate"></a>
-
-**Get exchange rate**
-
-Gets the current exchange rate for a currency pair, using the caller's current
-group's configuration. Only for the Owner or an Administrator of a test tenant; `from`
-and `to` are both required (`400 Missing parameter from or to`).
-
-Also reachable as `/groups/{group_id}/testexchangerate`; `{group_id}` is ignored.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/testexchangerate`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `from` | query | no | string | Source currency, e.g. `SEK`. |
-| `to` | query | no | string | Target currency, e.g. `EUR`. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The exchange rate. `success` is `1` when the lookup worked; `result` is the rate to multiply by when converting from `from` to `to`. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<exchangeRate>`
-
-```xml
-<exchangeRate success="1" result="0.090219" />
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/testexchangerate" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
 ## GET /groupmemberships <a id="getv1groupmemberships"></a>
 
 **List group memberships**
 
-Lists the groups a user is a member of.
+Lists the groups (not roles) an identity is a member of. For yourself all memberships
+are listed; for another identity only its `public` memberships, plus its `friends`
+memberships when you are in its contacts (see
+`PUT /membershipvisibility`). Any
+authenticated caller may ask.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -6557,31 +6330,54 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `userid` | query | no | integer · default `0` | User whose group memberships are listed. |
+| `userid` | query | yes | integer | User id (or a member id) of the identity. Missing or `0` gives `400 Bad user id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Group memberships |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listGroupMembershipsResponse>`
 
 ```xml
-<listGroupMembershipsResponse>
-  <groups>
-    <group id="{group_id}"/>
-  </groups>
-</listGroupMembershipsResponse>
+<listGroupMembershipsResponse><groups><group id='17179869480'/><group id='17186674102'/></groups></listGroupMembershipsResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/groupmemberships" \
+curl -X GET "https://api.cloudbackend.com/v1/groupmemberships?userid={userid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -6591,7 +6387,15 @@ curl -X GET "https://api.cloudbackend.com/v1/groupmemberships" \
 
 **List role members**
 
-Lists the users holding a role in a group. See `/role` for the roles themselves.
+Lists the members holding a role: `id` is the member id, `name` the alias. Members with
+a `private` membership are only listed to the owner and administrators. See
+`GET /role` for the roles themselves.
+
+Who may list: for the `Owner` role, any member of the group, invited or accepted
+identities and those with `write` on the group's `users` access list; for other roles,
+identities with `read` on that role's access list (`/groups/{group_id}/roles/{role_id};acl`).
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -6603,32 +6407,57 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group the role belongs to. Defaults to 0. |
-| `roleid` | query | no | integer · default `0` | Role whose members are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | Group the role belongs to. Missing or `0` gives `400 Bad group id.` |
+| `roleid` | query | yes | integer | Role whose members are listed. Missing or `0` gives `400 Bad role id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of users holding the role |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Members holding the role |
+| `400` | Bad Request — `Bad group id.` or `Bad role id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to list members of this role.` |
+| `404` | Not Found — `Role not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listRoleUsersResponse>`
 
 ```xml
-<listRoleUsersResponse>
-  <users>
-    <user id="{member_id}" name="{alias}" />
-  </users>
-</listRoleUsersResponse>
+<listRoleUsersResponse><users><user id='12884901979' name='testTenantCBE'/></users></listRoleUsersResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/rolemember" \
+curl -X GET "https://api.cloudbackend.com/v1/rolemember?groupid={groupid}&roleid={roleid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -6638,7 +6467,11 @@ curl -X GET "https://api.cloudbackend.com/v1/rolemember" \
 
 **Add role member**
 
-Adds a user to a group role.
+Gives a group member a role. Name the member by member id (`<user id="…"/>`) or by
+alias (`<user>alias</user>`); it must already be a member of the group. Needs `write`
+on the role's access list (`/groups/{group_id}/roles/{role_id};acl`). To make someone
+the owner, use
+`PUT /changegroupowner` instead.
 
 ### Request
 
@@ -6654,7 +6487,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <addRoleMember>
   <group id="{group_id}"/>
   <role id="{role_id}"/>
-  <user>{username}</user>
+  <user>{alias}</user>
 </addRoleMember>
 ```
 
@@ -6663,14 +6496,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Role member added |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get role id.`, `Bad role id.` or `Failed to get member user id or member alias.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to add members to this role.` |
+| `404` | Not Found — `Role not found` (X-Error-Code 7024; also for the Owner role), `Group not found.` (the role is not in the group), `User not found.` (7023, not a member) or `Member user not found.` (unknown alias). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<addRoleMemberResponse>`
 
 ```xml
 <addRoleMemberResponse>OK</addRoleMemberResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -6682,7 +6544,7 @@ curl -X POST "https://api.cloudbackend.com/v1/rolemember" \
   -d '<addRoleMember>
   <group id="{group_id}"/>
   <role id="{role_id}"/>
-  <user>{username}</user>
+  <user>{alias}</user>
 </addRoleMember>'
 ```
 
@@ -6692,10 +6554,9 @@ curl -X POST "https://api.cloudbackend.com/v1/rolemember" \
 
 **Remove role member**
 
-Removes a user from a group role.
-
-Identify the member either by id, as `<user id="{user_id}" />`, or by name, as
-`<user>{username}</user>`.
+Takes a role away from a member. Name the member by member id (`<user id="…"/>`) or
+by alias (`<user>alias</user>`). Removing someone who does not hold the role also
+answers `OK`. Needs `delete` on the role's access list.
 
 ### Request
 
@@ -6707,31 +6568,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<removeRoleMember>`
 
+*Identify the member by member id*
+
 ```xml
 <removeRoleMember>
   <group id="{group_id}" />
   <role id="{role_id}" />
-  <user id="{user_id}" />
+  <user id="{member_id}" />
 </removeRoleMember>
 ```
 
-*Identify the member by id*
+*Identify the member by alias*
 
 ```xml
 <removeRoleMember>
   <group id="{group_id}" />
   <role id="{role_id}" />
-  <user id="{user_id}" />
-</removeRoleMember>
-```
-
-*Identify the member by username*
-
-```xml
-<removeRoleMember>
-  <group id="{group_id}" />
-  <role id="{role_id}" />
-  <user>{username}</user>
+  <user>{alias}</user>
 </removeRoleMember>
 ```
 
@@ -6740,14 +6593,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Role member removed |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Failed to get role id.`, `Bad role id.` or `Failed to get member user id or member alias.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `You are not allowed to remove members of this role.` |
+| `404` | Not Found — `User not found.` (unknown member id) or `Member user not found.` (unknown alias). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<removeRoleMemberResponse>`
 
 ```xml
 <removeRoleMemberResponse>OK</removeRoleMemberResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -6759,7 +6641,7 @@ curl -X DELETE "https://api.cloudbackend.com/v1/rolemember" \
   -d '<removeRoleMember>
   <group id="{group_id}" />
   <role id="{role_id}" />
-  <user id="{user_id}" />
+  <user id="{member_id}" />
 </removeRoleMember>'
 ```
 
@@ -6769,7 +6651,15 @@ curl -X DELETE "https://api.cloudbackend.com/v1/rolemember" \
 
 **List contacts**
 
-Returns the contact list for a group.
+Returns the caller's contact list. `groupid` must be the caller's own contacts group
+(the `<contacts>` id in the login response); see Contacts group.
+
+The response has three parts: `<users>` with one `<user memberId groupId visibility
+created/>` per contact, the contact roles as `<group role='Contact'>` elements (built
+in: `Uncategorized`, `%Pending`, `%Blocked`), and `<members>` with one
+`<member id roleId created/>` per contact-role membership.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -6781,30 +6671,55 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group whose contact list is returned. Defaults to 0. |
+| `groupid` | query | yes | integer | The caller's contacts group. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Contact list |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Contact group access denied` (not the caller's contacts group). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getContactListResponse>`
 
 ```xml
-<getContactListResponse>
-  <!-- zero or more contacts -->
-  <user id="{user_id}" name="{username}" visibility="{public|private}" />
-</getContactListResponse>
+<getContactListResponse><contacts><users></users><group id='17179869476'><group id='17179869477' role='Contact' name='Uncategorized'/><group id='17179869478' role='Contact' name='%Pending'/><group id='17179869479' role='Contact' name='%Blocked'/></group><members></members></contacts></getContactListResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/contact" \
+curl -X GET "https://api.cloudbackend.com/v1/contact?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -6820,7 +6735,7 @@ Adds a user to a contact group, the REST form of the SOAP action `addContact`.
 |---|---|
 | `<group id="…"/>` | Contact group. Required; without it the call fails with "Failed to get group id." |
 | `<role id="…"/>` | Optional contact role inside the group. |
-| `<user id="…"/>` | User to add. Required. |
+| `<user id="…"/>` | Identity to add, by user id or member id. Required. |
 | `<visibility>` | Optional: `public` (default), `friends`, `private` or `invited`. |
 
 The caller must be the owner of the contact group.
@@ -6848,9 +6763,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Contact added |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error. Application errors surface here as an embedded `<error>` element carrying the real status in its `code` attribute, rather than as that HTTP status. Read the `code` attribute, not the HTTP status, to tell these errors apart. |
+| `400` | Bad Request — `Failed to get group id.`, `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Contact group access denied` or `Invalid user id`. |
+| `409` | Conflict — `Contact is already added to contact list.` or `Contact is already added to role.` |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<addContactResponse>`
 
@@ -6858,18 +6776,30 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <addContactResponse>OK</addContactResponse>
 ```
 
-#### `500` · application/xml
+#### `401` · text/plain
 
-*The user id does not resolve*
-
-```xml
-<error number="0" code="403" description="Forbidden">User not found</error>
+```text
+You need to provide credentials to access this resource
 ```
 
-*The user is already in the contact list*
+#### `415` · text/plain
 
-```xml
-<error number="0" code="409" description="Conflict">Contact is already added to contact list.</error>
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -6918,14 +6848,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Visibility updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing visibility value`, `Missing user id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Contact group access denied`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<setContactVisibilityResponse>`
 
 ```xml
 <setContactVisibilityResponse>OK</setContactVisibilityResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -6985,15 +6943,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Contact removed |
 | `400` | Bad Request — `<group id>` or `<user id>` missing or `0`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller is not the owner of the contact group. |
 | `404` | Not Found — "Contact is not present in contact list, or is still part of a contact role", or "Contact is not present in role." when `<role>` is given. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<removeContactResponse>`
 
 ```xml
 <removeContactResponse>OK</removeContactResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7016,7 +6986,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/contact" \
 
 Lists the contact roles defined in a contact group. The roles are returned as
 `<group>` elements with `role="Contact"` inside a `<group>` element for the
-contact group.
+contact group. Every contacts group has the built-in roles `Uncategorized`,
+`%Pending` and `%Blocked`. Only the owner of the contacts group may list them.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -7028,32 +7001,55 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Contact group whose roles are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | The caller's contacts group. Missing or `0` gives `400 Bad group id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Contact role list |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Bad group id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Contact group access denied`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listContactRolesResponse>`
 
 ```xml
-<listContactRolesResponse>
-  <group id="{group_id}">
-    <!-- zero or more roles -->
-    <group id="{role_id}" role="Contact" name="{role_name}" />
-  </group>
-</listContactRolesResponse>
+<listContactRolesResponse><group id='17179869476'><group id='17179869477' role='Contact' name='Uncategorized'/><group id='17179869478' role='Contact' name='%Pending'/><group id='17179869479' role='Contact' name='%Blocked'/></group></listContactRolesResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/contactrole" \
+curl -X GET "https://api.cloudbackend.com/v1/contactrole?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -7095,10 +7091,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Contact role created |
 | `400` | Bad Request — `<group id>` or `<name>` missing ("Failed to get name parameter."). |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller is not the owner of the contact group. |
 | `409` | Conflict — "A contact role with the same name already exists". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<createContactRoleResponse>`
 
@@ -7108,6 +7104,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <group id="{role_id}" role="Contact" name="{role_name}" />
   </group>
 </createContactRoleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7159,15 +7167,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Contact role deleted |
 | `400` | Bad Request — `<group id>` or `<role id>` missing or `0`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller is not the owner of the contact group. |
 | `404` | Not Found — "Contact role not found". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<deleteContactRoleResponse>`
 
 ```xml
 <deleteContactRoleResponse>OK</deleteContactRoleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7188,7 +7208,13 @@ curl -X DELETE "https://api.cloudbackend.com/v1/contactrole" \
 
 **List friends**
 
-Returns the friend list for a user within a group.
+Lists an identity's friends (its contacts) who are members of `groupid`, usually the
+tenant group (the root group means the identity's tenant). If the caller is one of
+the identity's friends, all friends that are not `private` are listed; otherwise only
+`public` ones. Any authenticated caller may ask. Each friend is a
+`<user memberId groupId visibility created/>` element.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -7200,31 +7226,63 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group to list friends in. Defaults to 0. |
-| `userid` | query | no | integer · default `0` | Member whose friends are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | Group in which the friends are members (usually the tenant group). Missing or `0` gives `400 Bad group id.` |
+| `userid` | query | yes | integer | User id of the identity whose friends are listed. Missing or `0` gives `400 Bad user id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Friend list |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Bad group id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getFriendListResponse>`
 
+*One friend*
+
 ```xml
-<getFriendListResponse>
-  <!-- zero or more friends -->
-  <user id="{user_id}" name="{username}" />
-</getFriendListResponse>
+<getFriendListResponse><friends><users><user memberId='12884902030' groupId='17179869480' visibility='public' created='2026-11-27T13:40:20Z'/></users></friends></getFriendListResponse>
+```
+
+*No friends*
+
+```xml
+<getFriendListResponse><friends><users></users></friends></getFriendListResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/friendlist" \
+curl -X GET "https://api.cloudbackend.com/v1/friendlist?groupid={groupid}&userid={userid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -7234,7 +7292,11 @@ curl -X GET "https://api.cloudbackend.com/v1/friendlist" \
 
 **List a member's roles**
 
-Lists the roles a member holds in a group.
+Lists the roles a member holds in a group, as `<group>` elements inside the group's
+`<group>` (custom and `Customer` roles also carry a `name`). Your own roles can always
+be listed; another member's roles need `read` on the group's `roles` access list.
+
+Needs `Content-Type: text/xml` or `application/xml`, also on this `GET`.
 
 ### Request
 
@@ -7246,31 +7308,56 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group to look the member up in. Defaults to 0. |
-| `userid` | query | no | integer · default `0` | Member whose roles are listed. Defaults to 0. |
+| `groupid` | query | yes | integer | Group to look the member up in. Missing or `0` gives `400 Bad group id.` |
+| `userid` | query | yes | integer | **Member id** (not user id) whose roles are listed; see `memberId` in `GET /mygroups`. Missing or `0` gives `400 Bad user id.` |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Member role list |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The member's roles |
+| `400` | Bad Request — `Bad group id.` or `Bad user id.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Invalid member id` (not a member of the group) or `You are not allowed to list member roles.` |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listMemberRolesResponse>`
 
 ```xml
-<listMemberRolesResponse>
-  <!-- zero or more roles -->
-  <role id="{role_id}" name="{role_name}" />
-</listMemberRolesResponse>
+<listMemberRolesResponse><group id='17179869480'><group id='17179869481' role='Owner'/><group id='17179869482' role='Administrator'/><group id='17179869483' role='Customer' name='customers'/></group></listMemberRolesResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/memberroles" \
+curl -X GET "https://api.cloudbackend.com/v1/memberroles?groupid={groupid}&userid={userid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -7280,10 +7367,26 @@ curl -X GET "https://api.cloudbackend.com/v1/memberroles" \
 
 **Query the group database**
 
-Queries the group database.
+Searches the group database: the entries of the subgroups of one or more parent
+groups, with paging and sorting. Omit `<query>` to list all subgroups of the parents
+(like `GET /groupdb`, which returns the first 100).
 
-Omit `<query>` to list all groups under `<group id>`. This replaces the
-deprecated `GET /group` (`listGroups`) call.
+The body `<queryGroupDB>` takes:
+
+- one or more `<group id="…"/>`, the parent groups (required; none gives
+  `400 Missing parent id(s).`);
+- optionally `<query>` (search syntax as in
+  `POST /query`, for example
+  `group:{group_id}` or a custom `dc:` key set with `PUT /groupdb`), `<filter>`,
+  `<offset>` (default 0), `<count>` (default 100, less than 1000), `<order>`,
+  `<ascending>`, `<numeric>`, `<include_deleted>` and `<locale>`.
+
+Needs `read` on each parent's `subgroups` access list. Entries flagged `hidden` are
+only returned when the caller is owner or administrator of all parents; custom keys
+appear as plain child elements and `<flag>hidden</flag>` marks hidden groups. This
+replaces the deprecated `listGroups` call.
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 **Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored.
 
@@ -7299,8 +7402,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <queryGroupDB>
-  <group id="{group_id}" />
-  <query>group:{child_group_id}</query>
+  <group id="{tenant_group_id}" />
+  <query>group:{group_id}</query>
 </queryGroupDB>
 ```
 
@@ -7309,21 +7412,43 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Group query results |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing parent id(s).`, `'count' must be less than 1000.`, or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Group information listing access denied.` or `Invalid group id` (the root group). |
+| `404` | Not Found — `Group not found` (X-Error-Code 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryGroupDBResponse>`
 
 ```xml
-<queryGroupDBResponse xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink">
-  <db:result xlink:actuate="onRequest" xlink:href="home://">
-    <db:paging start="0" size="100" total="{total}" />
-    <db:group name="{group_name}" id="{group_id}" parentid="{parent_group_id}" published="{datetime}" updated="{datetime}">
-      <author>{owner_name}</author>
-    </db:group>
-  </db:result>
-</queryGroupDBResponse>
+<queryGroupDBResponse><db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:atom="http://www.w3.org/2005/Atom" xlink:actuate="onRequest" xlink:href="home://"><db:paging start="0" size="100" total="1"/><db:group name="New rest-group" id="17179869620" parentid="17179869480" published="2026-11-27T13:40:20Z" updated="2026-11-27T13:40:21Z"><author>Jane Doe</author><sometag1>somedata1</sometag1><sometag3>somedata3</sometag3><flag>hidden</flag></db:group></db:result></queryGroupDBResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7333,8 +7458,8 @@ curl -X POST "https://api.cloudbackend.com/v1/querygroup" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<queryGroupDB>
-  <group id="{group_id}" />
-  <query>group:{child_group_id}</query>
+  <group id="{tenant_group_id}" />
+  <query>group:{group_id}</query>
 </queryGroupDB>'
 ```
 
@@ -7349,7 +7474,10 @@ current group.
 
 Requirements:
 
-- The caller must be an admin or owner.
+- The caller must be the owner or an administrator of the tenant
+  (`400 Not owner or admin of tenant` otherwise).
+- The tenant must have added e-mail credentials
+  (`POST /emailcredentials`).
 - Every id in `<userIds>` must be a member of the tenant.
 - `Content-Type: application/xml` is required.
 
@@ -7357,12 +7485,13 @@ Requirements:
 has the same value — see
 `POST /emailrules/{organization_id}`.
 
-In batch mode both `<userIds>` and `<emailAddresses>` are optional and each accepts
-a list separated by commas or spaces, so a call can target members, arbitrary
-addresses, or both.
+In batch mode `<userIds>` and `<emailAddresses>` each accept a list separated by
+commas, tabs or spaces, so a call can target members, arbitrary addresses, or both
+(at least one recipient is required). The response is `200` with `OK` or `FAILED`.
 
-Setting `test="true"` sends a single test email. Where the template needs data that
-is only available in a real send, example data is substituted.
+Setting `test="true"` sends a single test email to exactly one user id (no e-mail
+addresses) and answers `204`. Where the template needs data that is only available
+in a real send, example data is substituted.
 
 The optional `project` attribute names one of the tenant's projects (its group id).
 The project's email rules for `type` are then used, falling back to the tenant's
@@ -7417,12 +7546,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Emails sent |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Caller is not an admin or owner of the tenant |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Batch processed. The body is `OK` when every e-mail was sent, `FAILED` otherwise. |
+| `204` | Test e-mail sent (`test="true"`). No body. |
+| `400` | Bad Request — `Not owner or admin of tenant`, `Missing email type`, `Invalid project`, `Not a project of this tenant`, `Tenant hasn't added email credentials yet`, `Invalid user id`, `User id not part of tenant`, `User not found`; in batch mode `Missing user ids and/or email addresses` or `The event type requires extra data that this API can't guess` (for `mfa_login`, `mfa_change`, `invoice…`, `share`, `cancelSubscription`, `deleteTenant`, `deleteUser`, `paypal_missed_ipn`); in test mode `Exactly one user id must be provided` or `Email addresses not supported, use a user id`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · text/plain
+
+```text
+OK
+```
 
 #### `400` · text/plain
 
@@ -7436,6 +7571,32 @@ Invalid project
 
 ```text
 Not a project of this tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7456,7 +7617,7 @@ curl -X POST "https://api.cloudbackend.com/v1/sendemail" \
 
 **List email groups**
 
-Lists the email groups defined for the caller's current group. Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
+Lists the e-mail groups (mailing categories users can opt in to or out of) of the caller's tenant. Only the tenant owner or an administrator may call it (`400 Not owner or admin of tenant`). Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
 
 ### Request
 
@@ -7469,10 +7630,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | List of email groups |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Not owner or admin of tenant`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<email_groups>`
 
@@ -7484,6 +7644,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <email_group id="456" name="sharing" label="Sharing" receive="true">Receive email when someone has shared something with you.</email_group>
   <email_group id="457" name="tips" label="Tips" receive="false">Get tips on how to use the service.</email_group>
 </email_groups>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7499,14 +7671,14 @@ curl -X GET "https://api.cloudbackend.com/v1/emailgroup" \
 
 **Add an email group**
 
-Adds an email group to the caller's current group. Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
+Adds an e-mail group to the caller's tenant, or updates it when a group with the same `name` exists (it keeps its id). Only the tenant owner or an administrator may call it. Needs `Content-Type: text/xml` or `application/xml`. Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
 
 | Field | Description |
 |---|---|
-| `name` | The unique group name. Use the special name **`must-email`** when the mail is important enough that the user must not be able to ignore it — password recovery, MFA, and similar. |
+| `name` | Required (`400 Missing @name attribute`). The unique group name. Use the special name **`must-email`** when the mail is important enough that the user must not be able to ignore it — password recovery, MFA, and similar. |
 | `label` | Optional display label. |
 | element text | Optional description. |
-| `receive` | Controls the default. **`true`** — the user receives the mail and may opt out. **`false`** — the mail is not sent unless the user opts in. |
+| `receive` | Optional, default `false`. Controls the default. **`true`** — the user receives the mail and may opt out. **`false`** — the mail is not sent unless the user opts in. |
 
 ### Request
 
@@ -7545,15 +7717,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Email group added |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Not owner or admin of tenant`, `Missing @name attribute` or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<email_group>`
 
 ```xml
 <email_group id="{id}" name="feedback" label="Feedback" receive="false">Help us get better by giving us your feedback.</email_group>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7571,7 +7769,7 @@ curl -X POST "https://api.cloudbackend.com/v1/emailgroup" \
 
 **Delete an email group**
 
-Deletes an email group from the caller's current group, identified by `name`. Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
+Deletes an e-mail group of the caller's tenant, identified by `name`. Answers `204` also when no group has that name. Only the tenant owner or an administrator may call it. Also reachable as `/groups/{group_id}/emailgroup`; `{group_id}` is ignored.
 
 ### Request
 
@@ -7592,10 +7790,36 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Email group deleted. Empty body. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Not owner or admin of tenant`, `Missing @name attribute` or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -7612,17 +7836,20 @@ curl -X DELETE "https://api.cloudbackend.com/v1/emailgroup" \
 
 **Get disk usage**
 
-Gets database and disk usage for the caller's current group.
+Gets the database and object storage usage of the caller's tenant.
 
-The caller must be the owner or an admin (`400 Not owner or admin of tenant`
-otherwise).
+The caller must be the tenant owner or an administrator (`400 Not owner or admin of
+tenant` otherwise), and the tenant must be partitioned (`400 Must be a partitioned
+tenant` otherwise).
 
 Also reachable as `/groups/{group_id}/diskusage`; `{group_id}` is ignored.
 
 | Attribute | Description |
 |---|---|
-| `db` | Database usage, in bytes |
-| `objects` | Object storage usage |
+| `db` | Size of the tenant's database, in bytes |
+| `objects` | Total size of the tenant's object files on disk, in bytes |
+
+Partitioned tenants are tenants with their own database.
 
 ### Request
 
@@ -7635,16 +7862,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Usage figures |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Caller is not the owner or an admin |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Not owner or admin of tenant` or `Must be a partitioned tenant`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — `Couldn't get database usage` or `Couldn't get object usage`. |
 
 #### `200` · application/xml · `<usage>`
 
 ```xml
 <usage db="7733248" objects="110"/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -7667,7 +7898,7 @@ whose type is `project`; it is created with
 `PUT /groups/{group_id}`. Deleted projects are not
 listed.
 
-`{group_id}` must be the tenant (root) group; any other group returns
+`{group_id}` must be a tenant group; any other group returns
 `400 Not a tenant group`. The caller needs `read` on the tenant's projects ACL
 (`GET /groups/{group_id}/projects;acl`),
 which by default the tenant's Owner and Administrator roles and a custom role named
@@ -7696,9 +7927,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The tenant's projects (zero or more) |
 | `400` | Bad Request — "Not a tenant group" |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "You are not allowed to list projects" |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — currently also returned for a group id that does not exist (`Server Error #we`) instead of a 4xx. |
 
 #### `200` · application/xml · `<projects>`
 
@@ -7707,6 +7938,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <project id='{group_id}' name='{project_name}' driveId='{drive_id}' folderId='{container_id}' creatorUserId='{user_id}'/>
   <project id='{group_id}' name='{project_name}' driveId='{drive_id}' folderId='{container_id}' creatorUserId='{user_id}' frozen='true'/>
 </projects>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -7760,9 +7997,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `200` | The ACL |
 | `304` | Not Modified — `If-None-Match` equals the current ETag. |
 | `400` | Bad Request — "Not a tenant group" |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Access denied." (the caller has no `read` on this ACL) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
 
@@ -7772,6 +8009,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <group id='{admin_role_id}' read='1' write='1' delete='1' changeACL='1'/>
   <group id='{developer_role_id}' read='1' write='1' delete='0' changeACL='0'/>
 </acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -7829,11 +8078,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | ACL replaced |
 | `400` | Bad Request — "Not a tenant group", `If-Match` header missing ("Missing If-Match Header"), `tag` attribute differs from `If-Match`, an entry without a valid `id`, an invalid flag value, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not change this ACL. |
 | `404` | Not Found — "Group not found" |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 

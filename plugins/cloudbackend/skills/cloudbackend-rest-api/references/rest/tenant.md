@@ -1,6 +1,6 @@
 # REST API — Tenant
 
-75 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
+42 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
 
 ## POST /emailrules/{organization_id} <a id="postv1emailrules"></a>
 
@@ -33,9 +33,12 @@ of the same name (`<sender>`, `<replyTo>` and so on), which earlier rules XML us
 is still read when the attribute is missing. So the output of `GET /emailrules` can
 be uploaded unchanged without losing a rule's own sender or recipients.
 
-The caller must be owner or administrator of the tenant. The `{organization_id}`
-path segment is ignored — the caller's own tenant is always used, and
-`POST /emailrules` works the same.
+The upload **replaces** all the tenant's rules and mails: rules and mails not in the
+body are deleted.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. The `{organization_id}` path segment is ignored —
+the caller's own tenant is always used, and `POST /emailrules` works the same.
 
 ### Request
 
@@ -74,9 +77,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Email rules uploaded successfully |
 | `400` | Bad Request. `N` is the 1-based position of the rule in the body. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
@@ -96,6 +98,24 @@ Rule 1: {project_id} isn't a project of this tenant
 
 ```text
 Rule 1: project rules can't have filters
+```
+
+*Not owner or admin*
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -162,8 +182,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The tenant's email rules |
 | `400` | Bad Request — the caller is not owner or administrator of a tenant |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<rules>`
 
@@ -212,6 +232,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Not owner or admin of tenant
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -221,438 +253,29 @@ curl -X GET "https://api.cloudbackend.com/v1/emailrules/{organization_id}" \
 
 ---
 
-## GET /accounttype/{tenant_id} <a id="getv1accounttype"></a>
-
-**List account types**
-
-Returns all account types of the caller's tenant. The caller must be owner or
-administrator of the tenant. The `{tenant_id}` path segment is ignored — the
-caller's own tenant is always used, and `GET /accounttype` works the same.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/accounttype/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | List of account types |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<accountTypes>`
-
-```xml
-<accountTypes>
-  <accountType id="54" name="ACC1" uiName="Account #1" size="123456789" cloudosPerMonth="121314"/>
-  <accountType id="55" name="ACC2" uiName="Account #2" size="0" cloudosPerMonth="123"/>
-  <accountType id="56" name="ACC3" uiName="Hallåäöß" size="456" cloudosPerMonth="0"/>
-  <accountType id="42" name="FREE" uiName="" size="104857600" cloudosPerMonth="0"/>
-  <accountType id="57" name="X" uiName="Hallåäöß" size="456" cloudosPerMonth="0"/>
-</accountTypes>
-```
-
-*With account types*
-
-```xml
-<accountTypes>
-  <accountType id="" name="ACC1" uiName="Account #1" size="123456789" cloudosPerMonth="121314" />
-  <accountType id="" name="ACC2" uiName="Account #2" size="0" cloudosPerMonth="123" />
-  <accountType id="" name="FREE" uiName="" size="104857600" cloudosPerMonth="0" />
-</accountTypes>
-```
-
-*Default (FREE only)*
-
-```xml
-<accountTypes>
-  <accountType id="" name="FREE" uiName="" size="104857600" cloudosPerMonth="0" />
-</accountTypes>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/accounttype/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /accounttype/{tenant_id} <a id="postv1accounttype"></a>
-
-**Create an account type**
-
-Creates an account type with name, UI name, size, and monthly cost. A name that
-already exists gives `400 Account type already exists`; use `PUT` to change an
-existing account type.
-
-The caller must be owner or administrator of the tenant. The `{tenant_id}` path
-segment is ignored — the caller's own tenant is always used, and
-`POST /accounttype` works the same.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/accounttype/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-
-#### Body
-
-`application/xml` (required), root element `<accountType>`
-
-```xml
-<accountType name="CAT1" uiName="Coupon Account Type 1" size="123456789" cloudosPerMonth="121314"/>
-```
-
-*Create Account*
-
-```xml
-<accountType name="ACC1" uiName="Account #1" size="123456789" cloudosPerMonth="121314" />
-```
-
-*Create Account*
-
-```xml
-<accountType name="ACC2" uiName="Account #2" size="0" cloudosPerMonth="123" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Account type created or updated |
-| `400` | Invalid input |
-
-#### `200` · application/xml · `<accountType>`
-
-```xml
-<accountType id="67" name="CAT1" uiName="Coupon Account Type 1" size="123456789" cloudosPerMonth="121314"/>
-```
-
-*Account*
-
-```xml
-<accountType id="" name="ACC1" uiName="Account #1" size="123456789" cloudosPerMonth="121314" />
-```
-
-*Account*
-
-```xml
-<accountType id="" name="ACC2" uiName="Account #2" size="0" cloudosPerMonth="123" />
-```
-
-#### `400` · text/plain
-
-*Invalid name format*
-
-```text
-Invalid account type name. Must be 1-4 chars and no spaces, tabs or control chars
-```
-
-*Missing uiName*
-
-```text
-Missing uiName attribute
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/accounttype/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<accountType name="CAT1" uiName="Coupon Account Type 1" size="123456789" cloudosPerMonth="121314"/>'
-```
-
----
-
-## DELETE /accounttype/{tenant_id} <a id="deletev1accounttype"></a>
-
-**Delete an account type**
-
-Deletes an account type of the caller's tenant by name.
-
-The caller must be owner or administrator of the tenant. The `{tenant_id}` path
-segment is ignored — the caller's own tenant is always used, and
-`DELETE /accounttype` works the same.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/accounttype/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-
-#### Body
-
-`application/xml` (required), root element `<accountType>`
-
-```xml
-<accountType name="X" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Account type deleted successfully |
-| `400` | Cannot delete built-in account type |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-Can't delete the FREE account type
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/accounttype/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<accountType name="X" />'
-```
-
----
-
-## PUT /accounttype/{tenant_id} <a id="putv1accounttype"></a>
-
-**Update an account type**
-
-Updates an existing account type of the caller's tenant: its `uiName`, `size`
-(storage in bytes), `cloudosPerMonth` (price) and `business` flag. The name itself
-cannot be changed.
-
-Identify the account type with `account_type_id` or, if that is left out, with
-`name`. Attributes that are left out keep their current value. The same rules as
-on create apply: a non-`FREE` type needs a non-empty `uiName`, and `FREE` must
-keep an empty `uiName` and cost nothing.
-
-The caller must be owner or administrator of the tenant. The `{tenant_id}` path
-segment is ignored — the caller's own tenant is always used, and `PUT /accounttype`
-works the same. Returns the updated account type.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/accounttype/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Ignored — the caller's own tenant is used. |
-
-#### Body
-
-`application/xml` (required), root element `<accountType>`
-
-*Identify by id*
-
-```xml
-<accountType account_type_id="{account_type_id}" uiName="create1" size="455" cloudosPerMonth="1" />
-```
-
-*Identify by name*
-
-```xml
-<accountType name="ACC3" uiName="Hallåäöß" size="456" cloudosPerMonth="0" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The updated account type |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Forbidden — `account_type_id` is an account type of another tenant. The caller must be owner or administrator of the tenant the account type belongs to. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<accountType>`
-
-```xml
-<accountType id='{account_type_id}' name='ACC3' uiName='create1' size='455' cloudosPerMonth='1'/>
-```
-
-#### `400` · text/plain
-
-*Neither account_type_id nor name given*
-
-```text
-ID or Name required
-```
-
-*Non-FREE type without uiName*
-
-```text
-Missing uiName attribute
-```
-
-*Caller is not tenant owner or administrator*
-
-```text
-Not owner or admin of tenant
-```
-
-#### `403` · text/plain
-
-```text
-Not owner or admin of the account type's tenant
-```
-
-#### `404` · text/plain
-
-```text
-AccountType not found
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/accounttype/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<accountType account_type_id="{account_type_id}" uiName="create1" size="455" cloudosPerMonth="1" />'
-```
-
----
-
-## GET /locale <a id="getv1locale"></a>
-
-**Get locale**
-
-Returns the current locale setting.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/locale`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Body
-
-`application/xml` (required), root element `<getLocale>`
-
-```xml
-<getLocale />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Locale setting |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<getLocaleResponse>`
-
-```xml
-<getLocaleResponse>
-  <locale>en_US</locale>
-</getLocaleResponse>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/locale" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<getLocale />'
-```
-
----
-
-## PUT /locale <a id="putv1locale"></a>
-
-**Set locale**
-
-Sets the locale for the authenticated user.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/locale`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Body
-
-`application/xml` (required), root element `<setLocale>`
-
-```xml
-<setLocale />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Locale updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<setLocaleResponse>`
-
-```xml
-<setLocaleResponse>
-  OK
-</setLocaleResponse>
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/locale" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<setLocale />'
-```
-
----
-
 ## PUT /locales <a id="putv1locales"></a>
 
 **Replace the strings of a locale**
 
 Sets the translated UI strings of one locale for the caller's tenant. The tenant's
-strings are used, for example, in e-mails and invoices sent by CloudBackend PaaS,
-and override the built-in strings with the same key.
+strings override CloudBackend's built-in strings with the same key. They are used in
+invoices and credit notes (`invoice.*` keys) and in lifestream notification e-mails
+(`from_email`, `to_email`, `email.header`, `email.footer`, `{event}.subject`,
+`{event}.body.{addressee}`, `{event}.link.{addressee}`). The texts of e-mail rule
+templates (`/emailrules`) are not managed
+here. Changes apply at once.
 
 Send a `<locale code="…">` element with one child element per string: the element
 name is the key, its text is the string. PUT first deletes all strings the tenant
 has for that locale and then stores the ones in the body; use PATCH to change
-only some keys. `code` must be the first attribute of `<locale>`.
+only some keys. The root element's name is not checked; `code` must be its first
+attribute. Locale codes and keys are not validated.
+
+A value is the element's text: child elements inside a value are dropped
+(`<k>a <b>b</b></k>` stores `a `). To store markup, escape it (`&lt;b&gt;`) or use
+`PUT /locales/{locale}/entries/{key}`.
+Values may contain variables such as `${expiration_days}` (or
+`${name:html_escape}`), filled in where the string is used.
 
 This is not the same as `/locale`, which reads or sets the language of the logged
 in identity. Only the owner or an administrator of the tenant may call it
@@ -681,14 +304,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Strings of the locale replaced |
 | `400` | Bad Request — "Updates not valid xml", "Locale xml must start with <locale code="..."", or "Not owner or admin of tenant". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `415` | Unsupported Media Type — "Content-Type must be application/xml or text/xml". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Locale xml must start with <locale code="..."
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -712,6 +361,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/locales" \
 Adds or overwrites some UI strings of one locale for the caller's tenant. Send a
 `<locale code="…">` element with one child element per string (element name =
 key, text = string). Keys that are not in the body are left unchanged.
+
+As with `PUT /locales`, the root element's name
+is not checked (`code` must be its first attribute), and child elements inside a
+value are dropped; escape markup or use
+`PUT /locales/{locale}/entries/{key}`.
 
 Only the owner or an administrator of the tenant may call it (otherwise `400`,
 "Not owner or admin of tenant"). Returns `204 No Content`.
@@ -739,14 +393,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Strings added or changed |
 | `400` | Bad Request — "Updates not valid xml", "Locale xml must start with <locale code="..."", or "Not owner or admin of tenant". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `415` | Unsupported Media Type — "Content-Type must be application/xml or text/xml". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Updates not valid xml
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -770,9 +450,11 @@ curl -X PATCH "https://api.cloudbackend.com/v1/locales" \
 Returns all UI strings the caller's tenant has stored for one locale, sorted by
 key, as `<locale code="…">` with one child element per key. Built-in strings are
 not included. A locale without strings returns an empty `<locale code="…"/>`.
+Values are returned as stored, with `${…}` variables unfilled.
 
 Only the owner or an administrator of the tenant may call it (otherwise `400`,
-"Not owner or admin of tenant"). No request body.
+"Not owner or admin of tenant"). No request body. The response has no
+`Content-Type` header; parse it as XML.
 
 ### Request
 
@@ -792,17 +474,37 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The strings of the locale |
 | `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<locale>`
 
+*Strings of a locale*
+
 ```xml
-<locale code="sv_SE">
-  <alpha>First value</alpha>
-  <beta>Updated value</beta>
-  <gamma>Third value</gamma>
+<locale code="en_US">
+  <invoice.credit_title>CREDIT NOTE</invoice.credit_title>
+  <invoice.invoice_expiration_days>${expiration_days} days</invoice.invoice_expiration_days>
+  <invoice.title>INVOICE</invoice.title>
 </locale>
+```
+
+*No strings for the locale*
+
+```xml
+<locale code="sv_SE"/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -840,8 +542,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Strings deleted |
 | `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -856,12 +570,16 @@ curl -X DELETE "https://api.cloudbackend.com/v1/locales/{locale}" \
 
 **Get one string of a locale**
 
-Returns the text of one UI string as `text/plain`. The string is resolved the
-same way CloudBackend PaaS resolves it when it uses it: the tenant's own string
-for the locale wins, then the tenant's string for the base language (`sv` for
-`sv_SE`), then the built-in strings for the locale, the base language and English.
-So a key the tenant has not set can still return a built-in text. `404` (empty
-body) if no text exists for the key.
+Returns the text of one UI string as `text/plain; charset=UTF-8`. The string is
+resolved the same way CloudBackend resolves it when it uses it, in this order: the
+tenant's string for the locale, then for the base language (`sv` for `sv_SE`), then
+CloudBackend's built-in strings for the locale and the base language, then the
+tenant's and the built-in `en_US`, then the tenant's and the built-in `en`. So a key
+the tenant has not set can still return a built-in text. An existing empty string
+returns `200` with an empty body; `404` (empty body) if no text exists for the key.
+
+A string that contains a `${…}` variable currently gives `500`; read such strings
+with `GET /locales/{locale}`.
 
 Only the owner or an administrator of the tenant may call it (otherwise `400`,
 "Not owner or admin of tenant"). No request body.
@@ -885,14 +603,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The text of the string |
 | `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Not Found — no text for this key (empty body). |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — also returned at present for a string that contains a `${…}` variable ("Server Error |
 
 #### `200` · text/plain
 
 ```text
 Updated through entry endpoint
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -910,7 +634,9 @@ curl -X GET "https://api.cloudbackend.com/v1/locales/{locale}/entries/{key}" \
 
 Sets the text of one UI string of the caller's tenant. The request body is the raw
 text (it is stored as sent, for example `text/plain; charset=utf-8`; markup is
-not interpreted). Creates the key if it does not exist.
+not interpreted). The `Content-Type` is not checked; the body is stored byte for
+byte, and an empty body stores an empty string. Creates the key if it does not
+exist.
 
 Only the owner or an administrator of the tenant may call it (otherwise `400`,
 "Not owner or admin of tenant"). Returns `204 No Content`.
@@ -942,8 +668,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | String set |
 | `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -984,304 +722,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | String deleted |
 | `400` | Bad Request — "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
 curl -X DELETE "https://api.cloudbackend.com/v1/locales/{locale}/entries/{key}" \
   -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /products/{tenant_id} <a id="getv1products"></a>
-
-**List products**
-
-Returns all products configured for the caller's tenant. The caller must be owner
-or administrator of the tenant. The `{tenant_id}` path segment is ignored — the
-caller's own tenant is always used, and `GET /products` works the same.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/products/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | List of products |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<products>`
-
-```xml
-<products>
-  <product id="30" sub="0" EUR="100" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="54" amount="7" description="Product desc #1" parent_product_id="0" duration="8" productIdentifier="account-product2-file" name="name 1a"/>
-  <product id="31" sub="0" EUR="1100" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="17" description="Product desc #2" parent_product_id="0" duration="18" productIdentifier="account-product3-file" name="name 2a"/>
-  <product id="32" sub="0" EUR="2100" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="56" amount="27" description="Product desc #3" parent_product_id="0" duration="28" productIdentifier="account-product4-file" name="name 3a"/>
-  <product id="33" sub="0" EUR="4100" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="56" amount="11" description="Product desc #5" parent_product_id="0" duration="5" productIdentifier="account-product5-file" name="name 4b"/>
-  <product id="35" sub="0" EUR="200" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="58" amount="1" description="Product desc #6" parent_product_id="0" duration="12" productIdentifier="account-product6-file" name="name 6"/>
-  <product id="36" sub="1" EUR="0" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="2" description="Product desc #6 (sub accounts)" parent_product_id="35" duration="12" productIdentifier="account-product6-file" name=""/>
-  <product id="37" sub="0" EUR="300" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="59" amount="1" description="Product desc #6" parent_product_id="0" duration="12" productIdentifier="account-product6-file" name="name 6"/>
-  <product id="38" sub="1" EUR="0" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="3" description="Product desc #6 (sub accounts)" parent_product_id="37" duration="12" productIdentifier="account-product6-file" name=""/>
-  <product id="39" sub="0" EUR="500" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="60" amount="1" description="Product desc #6" parent_product_id="0" duration="12" productIdentifier="account-product6-file" name="name 6"/>
-  <product id="40" sub="1" EUR="0" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="5" description="Product desc #6 (sub accounts)" parent_product_id="39" duration="12" productIdentifier="account-product6-file" name=""/>
-  <product id="41" sub="0" EUR="700" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="61" amount="1" description="Product desc #6" parent_product_id="0" duration="12" productIdentifier="account-product6-file" name="name 6"/>
-  <product id="42" sub="1" EUR="0" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="7" description="Product desc #6 (sub accounts)" parent_product_id="41" duration="12" productIdentifier="account-product6-file" name=""/>
-  <product id="43" sub="0" EUR="1100" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="62" amount="1" description="Product desc #6" parent_product_id="0" duration="12" productIdentifier="account-product6-file" name="name 6"/>
-  <product id="44" sub="1" EUR="0" USD="0" SEK="0" NOK="0" DKK="0" GBP="0" account_type_id="55" amount="11" description="Product desc #6 (sub accounts)" parent_product_id="43" duration="12" productIdentifier="account-product6-file" name=""/>
-</products>
-```
-
-*With products*
-
-```xml
-<products>
-  <product id="{product_id}"
-           sub="0"
-           EUR="100"
-           USD="0"
-           SEK="0"
-           NOK="0"
-           DKK="0"
-           GBP="0"
-           account_type_id="{account_type_id}"
-           amount="7"
-           description="Product desc #1"
-           name="name 1a"
-           parent_product_id="0"
-           duration="8"
-           productIdentifier="account-product2-file"/>
-  <product id="{product_id}"
-           sub="0"
-           EUR="1100"
-           USD="0"
-           SEK="0"
-           NOK="0"
-           DKK="0"
-           GBP="0"
-           account_type_id="{account_type_id}"
-           amount="17"
-           description="Product desc #2"
-           name="name 2a"
-           parent_product_id="0"
-           duration="18"
-           productIdentifier="account-product3-file"/>
-</products>
-```
-
-*No products*
-
-```xml
-<products>
-</products>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/products/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /products/{tenant_id} <a id="postv1products"></a>
-
-**Create or update a product**
-
-Creates a product (a price plan entry) for the caller's tenant, or updates one when
-the body carries the `id` of an existing product of the tenant. Returns the stored
-product.
-
-Body attributes of `<product>`:
-
-- `account_type_id` (required) — an account type of the caller's tenant.
-- `EUR`, `USD`, `SEK`, `NOK`, `DKK`, `GBP` — prices per currency (default 0).
-- `amount`, `duration` (months), `description`, `name`.
-- `sub` — `1` for a sub-account product, `0` (default) otherwise.
-- `parent_product_id` — a product of the tenant this one belongs to (default 0).
-- `subscription` — `true` for a recurring subscription; when left out, a product
-  with `duration="1"` is a subscription and any other duration a one-time payment.
-- `id` — set to update an existing product instead of creating one.
-
-The caller must be owner or administrator of the tenant. The `{tenant_id}` path
-segment is ignored — the caller's own tenant is always used, and `POST /products`
-works the same.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/products/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Ignored — the caller's own tenant is used. |
-
-#### Body
-
-`application/xml` (required), root element `<product>`
-
-*Create a product*
-
-```xml
-<product sub="0" EUR="1" USD="2" SEK="3" NOK="4" DKK="5" GBP="6"
-         account_type_id="{account_type_id}" amount="7" description="Product desc #1"
-         parent_product_id="0" duration="8" />
-```
-
-*Update an existing product*
-
-```xml
-<product id="{product_id}" sub="0" EUR="421" USD="422" SEK="423" NOK="424" DKK="425" GBP="426"
-         account_type_id="{account_type_id}" amount="427" description="New Product desc #3"
-         parent_product_id="0" duration="428" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The stored product |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<product>`
-
-```xml
-<product id='{product_id}' sub='0' EUR='1' USD='2' SEK='3' NOK='4' DKK='5' GBP='6' account_type_id='{account_type_id}' amount='7' description='Product desc #1' parent_product_id='0' duration='8' productIdentifier='' name=''/>
-```
-
-#### `400` · text/plain
-
-*account_type_id missing*
-
-```text
-Missing account_type_id attribute
-```
-
-*account_type_id unknown or of another tenant*
-
-```text
-Invalid account_type_id
-```
-
-*id unknown or of another tenant (parent_product_id gives `Invalid parent product id`)*
-
-```text
-Invalid product id
-```
-
-*sub not 0 or 1*
-
-```text
-Invalid 'sub' attribute: must be 0 or 1
-```
-
-*Caller is not tenant owner or administrator*
-
-```text
-Not owner or admin of tenant
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/products/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<product sub="0" EUR="1" USD="2" SEK="3" NOK="4" DKK="5" GBP="6"
-         account_type_id="{account_type_id}" amount="7" description="Product desc #1"
-         parent_product_id="0" duration="8" />'
-```
-
----
-
-## DELETE /products/{tenant_id} <a id="deletev1products"></a>
-
-**Delete a product**
-
-Deletes a product of the caller's tenant, identified by the `id` attribute of the
-`<product>` body. A product of another tenant cannot be deleted
-(`400 Invalid product id`).
-
-The caller must be owner or administrator of the tenant. The `{tenant_id}` path
-segment is ignored — the caller's own tenant is always used, and
-`DELETE /products` works the same.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/products/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Ignored — the caller's own tenant is used. |
-
-#### Body
-
-`application/xml` (required), root element `<product>`
-
-```xml
-<product id="{product_id}"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Product deleted |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-*id missing*
-
-```text
-Invalid or missing product id
-```
-
-*Unknown product or product of another tenant*
-
-```text
-Invalid product id
-```
-
-*Caller is not tenant owner or administrator*
-
-```text
-Not owner or admin of tenant
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/products/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<product id="{product_id}"/>'
 ```
 
 ---
@@ -1295,7 +755,10 @@ caller's tenant, as `<option name value>` elements. See
 `POST /tenantOptions/{tenant_id}` for the
 options the service reads.
 
-The caller must be owner or administrator of the tenant.
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. The options are always those of the caller's own
+tenant (the tenant the caller is logged in to, or the one they own): `{tenant_id}` is
+not used, and `/tenantOptions` without it works the same.
 
 ### Request
 
@@ -1307,26 +770,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
+| `tenant_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Tenant options |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<tenantOptions>`
-
-```xml
-<tenantOptions>
-  <option name="option1" value="value1"/>
-  <option name="option2" value="new-value2"/>
-  <option name="option3" value="value3"/>
-</tenantOptions>
-```
 
 *With options set*
 
@@ -1342,6 +797,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <tenantOptions>
 </tenantOptions>
+```
+
+#### `400` · text/plain
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1369,8 +842,13 @@ options change how the service behaves for the tenant:
 | `pow.signup.enable` | `1` or `true` requires a proof-of-work solution to sign up, see `POST /user`. Anything else: not required. |
 | `pow.signup.difficulty` | Leading zero bits of the tenant's proof-of-work challenges, `1` to `32`. Not set or out of range: `18`. |
 | `honeypot.signup.mode` | What happens when a sign-up fills in the hidden `<website>` field: `log` logs it, `enforce` logs and rejects it with `422`. Anything else: nothing. |
+| `password.min-length` | Minimum password length of the tenant's identities, `8` to `128`. Not set: 16, or 8 for identities with MFA and for CloudMe. Checked when a password is set; existing passwords keep working. |
 
-The caller must be owner or administrator of the tenant.
+All options are checked before any is stored: if one is invalid, none is stored.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. The options are stored for the caller's own
+tenant: `{tenant_id}` is not used, and `/tenantOptions` without it works the same.
 
 ### Request
 
@@ -1382,7 +860,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
+| `tenant_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 #### Body
 
@@ -1416,16 +894,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Options set successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `422` | Unprocessable Entity — an option without a name or value, an invalid `purchase.invoice.enable` value, or `purchase.invoice.enable` set to `0` for CloudMe. No option is stored. |
-| `500` | Internal Server Error |
+| `200` | Options stored. No response body. |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `422` | Unprocessable Entity — an option without a name or value, an invalid `purchase.invoice.enable` or `password.min-length` value, or `purchase.invoice.enable` set to `0` for CloudMe. No option is stored. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · text/plain
+#### `400` · text/plain
 
 ```text
-OK
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `422` · text/plain
@@ -1434,6 +918,12 @@ OK
 
 ```text
 'purchase.invoice.enable' must be 0 or 1
+```
+
+*password.min-length not a whole number from 8 to 128*
+
+```text
+'password.min-length' must be 8 to 128
 ```
 
 *Invoices can't be turned off for CloudMe*
@@ -1454,6 +944,12 @@ Missing or empty 'name' attribute
 Missing 'value' attribute
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -1472,7 +968,13 @@ curl -X POST "https://api.cloudbackend.com/v1/tenantOptions/{tenant_id}" \
 
 **Delete tenant options**
 
-Deletes specific tenant-level options.
+Deletes the named options of the caller's tenant. Only the `name` attribute of each
+`<option>` is read; `value` is ignored. Deleting an option that is not set is not an
+error. An option without a name gives `422` and nothing is deleted.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{tenant_id}` is not used, and `/tenantOptions`
+without it works the same.
 
 ### Request
 
@@ -1484,7 +986,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
+| `tenant_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 #### Body
 
@@ -1492,8 +994,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <tenantOptions>
-  <option name="option1" value="value1"/>
-  <option name="option3" value="value3"/>
+  <option name="option1"/>
+  <option name="option3"/>
 </tenantOptions>
 ```
 
@@ -1501,10 +1003,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Options deleted successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Options deleted. No response body. |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `422` | An `<option>` without a `name` attribute. Nothing is deleted. |
+| `500` | Internal Server Error, e.g. `Could not delete option` |
+
+#### `400` · text/plain
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `422` · text/plain
+
+```text
+Missing or empty 'name' attribute
+```
 
 ### Example
 
@@ -1513,8 +1034,8 @@ curl -X DELETE "https://api.cloudbackend.com/v1/tenantOptions/{tenant_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<tenantOptions>
-  <option name="option1" value="value1"/>
-  <option name="option3" value="value3"/>
+  <option name="option1"/>
+  <option name="option3"/>
 </tenantOptions>'
 ```
 
@@ -1524,7 +1045,16 @@ curl -X DELETE "https://api.cloudbackend.com/v1/tenantOptions/{tenant_id}" \
 
 **Get signup referral settings**
 
-Returns the signup referral settings for a group.
+Returns whether the caller's tenant requires a signup referral code. With
+`enabled='1'`, signing up (`POST /user`) needs a
+valid `<referralCode>`: without one the sign-up fails with
+`400 Can't sign up without a referral code`, with an unknown one with
+`403 Invalid referral code`. Codes are made with
+`GET /signupreferral/{group_id}`.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{group_id}` is not used: the caller's own tenant
+is read.
 
 ### Request
 
@@ -1536,33 +1066,47 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group whose signup referral settings are returned. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Signup referral settings |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<signupReferralSettings>`
 
+*Referral codes not required*
+
 ```xml
-<signupReferralSettings enabled="0"/>
+<signupReferralSettings enabled='0' />
 ```
 
-*Referral disabled*
+*Referral codes required*
 
 ```xml
-<signupReferralSettings enabled="0" />
+<signupReferralSettings enabled='1' />
 ```
 
-*Referral enabled*
+#### `400` · text/plain
 
-```xml
-<signupReferralSettings enabled="1" />
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1578,7 +1122,13 @@ curl -X GET "https://api.cloudbackend.com/v1/signupreferralsettings/{group_id}" 
 
 **Update signup referral settings**
 
-Enables or disables signup referrals for a group. Set `enabled="1"` to enable, `enabled="0"` to disable.
+Turns the signup referral code requirement of the caller's tenant on
+(`enabled="1"`) or off (`enabled="0"`). See
+`GET /signupreferralsettings/{group_id}`
+for what it does.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{group_id}` is not used.
 
 ### Request
 
@@ -1590,7 +1140,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Group whose signup referral settings are updated. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 #### Body
 
@@ -1613,9 +1163,35 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Settings updated successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | No `enabled` attribute, or the caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+*No enabled attribute*
+
+```text
+Missing signupReferralSettings enabled attribute
+```
+
+*Not owner or admin*
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1632,19 +1208,22 @@ curl -X POST "https://api.cloudbackend.com/v1/signupreferralsettings/{group_id}"
 
 **Generate a referral code**
 
-Generates a new signup referral code and returns it.
+**Creates** a new signup referral code in the caller's tenant and returns it (this GET
+has a side effect). New identities give the code when they sign up; see
+`GET /signupreferralsettings/{group_id}`.
 
-If the caller has already generated as many codes as they are allowed, an error is
-returned instead. Use
+Any identity of the tenant with an allowance may call it. The allowance is granted
+with
 `POST /signupreferral/{group_id}`
-to grant an allowance.
+and counts **uses**, not codes: a code with `uses=3` takes 3 of it. When the new code's
+uses would exceed the allowance, the call fails with `403`. An identity without any
+allowance gets `400 User is not allowed to get referral codes`.
 
-With `uses`, the code is reusable that many times; without it the code is
-single-use and the response carries no `uses` attribute.
+With `uses`, the code can be used that many times and the response has a
+`remaining-uses` attribute; a single-use code has none.
 
-**The group id may be omitted** — call `/signupreferral` when the caller is an
-ordinary member of the tenant. It is required when the caller is not, for example
-the tenant owner.
+`{group_id}` is not used: the code is always made in the caller's own tenant, and
+`/signupreferral` without it works the same.
 
 ### Request
 
@@ -1656,35 +1235,57 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group to generate the code in. |
-| `uses` | query | no | integer | Number of times the code may be used. Omit for a single-use code. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
+| `uses` | query | no | integer · default `1` | Number of times the code may be used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | The generated referral code |
-| `401` | Unauthorized |
-| `403` | The caller has no remaining code allowance |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | The caller has no referral code allowance |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | The new code's uses would exceed the caller's allowance |
+| `500` | Internal Server Error, e.g. `Failed to generate a referral code` |
 
 #### `200` · application/xml · `<code>`
-
-```xml
-<code uses="2">239d17e899c955822d02f7ca74a2f6cd33fbb39c</code>
-```
 
 *Reusable code — ?uses=2*
 
 ```xml
-<code uses="2">239d17e899c955822d02f7ca74a2f6cd33fbb39c</code>
+<code remaining-uses="2">fdc44bb54108ee70e6a458e7c4471a331c54c967</code>
 ```
 
 *Single-use code*
 
 ```xml
 <code>865f3c2c1aa9e7dada28a456959f0e2bf5402134</code>
+```
+
+#### `400` · text/plain
+
+```text
+User is not allowed to get referral codes
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+*Single-use code*
+
+```text
+You can't create more referral codes
+```
+
+*uses greater than 1*
+
+```text
+You can't create more referral codes, try limiting the number of uses
 ```
 
 ### Example
@@ -1700,24 +1301,35 @@ curl -X GET "https://api.cloudbackend.com/v1/signupreferral/{group_id}" \
 
 **Grant code-generation allowances**
 
-Sets how many signup referral codes users and roles may generate with
+Adds or changes allowances for how many signup referral code uses identities and roles
+may generate with
 `GET /signupreferral/{group_id}`.
 
-Each entry sets a `maxCodes` allowance:
+Each entry gives a `maxCodes` allowance, counted in uses (a code with `uses=3`
+takes 3):
 
 | Element | Effect |
 |---|---|
-| `<user id="…" maxCodes="n"/>` | That user may generate up to `n` codes |
-| `<user name="…" maxCodes="n"/>` | Same, addressing the user by name |
-| `<role id="…" maxCodes="n"/>` | **Each** user holding that role may generate up to `n` codes |
-| `<role id="0" maxCodes="n"/>` | Role id `0` means every user in the group |
-| `<role name="owner\|admin" maxCodes="n"/>` | Same, addressing the role by name |
+| `<user id="…" maxCodes="n"/>` | That identity may generate up to `n` |
+| `<user name="…" maxCodes="n"/>` | Same, addressing the identity by user name |
+| `<role id="…" maxCodes="n"/>` | **Each** identity holding that role may generate up to `n` |
+| `<role id="0" maxCodes="n"/>` | Role id `0` (`community`) means every member of the tenant |
+| `<role name="…" maxCodes="n"/>` | Same, addressing the role by name: `community`, `admin`, `owner`, `custom`, `contact`, `contact_role`, `customer` or `sales` |
 
-Note that a `<role>` allowance is per user holding the role, not a pool shared
-between them.
+Each element needs `maxCodes` and exactly one of `id` and `name`. A `<role>`
+allowance is per identity holding the role, not a pool shared between them. An
+entry for the identity itself wins over role entries; a specific role wins over
+`community`. Sending an entry for a user or role that already has one replaces its
+`maxCodes`; entries not sent are kept. Once an identity has generated or listed codes
+it stays tied to the entry that applied then: a later change of that entry's
+`maxCodes` applies to it, a new, more specific entry does not.
 
-Read the current allowances back with
+Read the allowances back with
 `GET /signupreferral/{group_id}/users`.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{group_id}` is not used: the caller's own tenant
+is changed.
 
 ### Request
 
@@ -1729,7 +1341,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group the allowances apply to. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 #### Body
 
@@ -1757,9 +1369,77 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Allowances updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Invalid entry, or the caller is not owner or administrator of the tenant. Entries before the invalid one are not stored either. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+*Not owner or admin*
+
+```text
+Not owner or admin of tenant
+```
+
+*A <user> without maxCodes*
+
+```text
+<user>: Missing maxCodes attribute
+```
+
+*A <user> with both or neither of id and name*
+
+```text
+<user>: Exactly one of id and name attributes must be used.
+```
+
+*Unknown user name*
+
+```text
+Invalid username
+```
+
+*Unknown user id*
+
+```text
+Invalid user id
+```
+
+*The identity belongs to another tenant*
+
+```text
+User is not a member of this tenant
+```
+
+*A <role> without maxCodes*
+
+```text
+<role>: Missing maxCodes attribute
+```
+
+*A <role> with both or neither of id and name*
+
+```text
+<role>: Exactly one of id and name attributes must be used.
+```
+
+*Unknown role name*
+
+```text
+Invalid role name
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1776,12 +1456,14 @@ curl -X POST "https://api.cloudbackend.com/v1/signupreferral/{group_id}" \
 
 **Retract a referral code**
 
-Retracts a referral code the caller generated. **A user can only retract their own
-codes.**
+Retracts a referral code the caller generated. Any identity of the tenant may call
+it, but only for its own codes: another identity's code, like an unknown one, gives
+`404 Failed to find code to delete`.
 
-The code becomes unusable immediately, even if it had uses remaining. Those
-remaining uses are returned to the caller's allowance, so retracting a code frees
-capacity to generate another.
+The code stops working at once, even if it had uses left. The caller's allowance is
+**not** given back for the code's unused uses.
+
+`{group_id}` is not used, and `/signupreferral?code=…` works the same.
 
 ### Request
 
@@ -1793,18 +1475,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group the code belongs to. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 | `code` | query | yes | string | The referral code to retract. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Code retracted |
-| `401` | Unauthorized |
-| `403` | The code was generated by another user |
-| `404` | No such code |
-| `500` | Internal Server Error |
+| `200` | Code retracted. No response body. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | No `code`, an unknown code, or a code generated by another identity |
+| `500` | Internal Server Error, e.g. `Failed to update code count` |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Failed to find code to delete
+```
 
 ### Example
 
@@ -1819,12 +1512,16 @@ curl -X DELETE "https://api.cloudbackend.com/v1/signupreferral/{group_id}?code={
 
 **List generated referral codes**
 
-Lists the referral codes that have been generated, with the caller's allowance and
-how much of it is used.
+Lists the referral codes the caller generated in its tenant, with the caller's
+allowance and how much of it is used.
 
-On the `<codes>` element, `max` is the allowance and `used` is how many codes have
-been generated against it. A `<code>` carries `remaining-uses` **only when it may
-be used more than once** — a single-use code has no such attribute.
+On the `<codes>` element, `max` is the allowance and `used` is how much of it has
+been taken, counted in uses (a code made with `uses=2` takes 2). A `<code>` carries
+`remaining-uses` **only when it can still be used more than once**.
+
+Any identity of the tenant with an allowance may call it; one without gets
+`400 User is not allowed to get referral codes`. `{group_id}` is not used, and
+`/signupreferral/list` works the same.
 
 ### Request
 
@@ -1836,39 +1533,47 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group whose codes are listed. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Generated codes |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | The caller has no referral code allowance |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<codes>`
-
-```xml
-<codes max="3" used="3">
-  <code>0888f0c235ce32fc03d4186ce8322522eec5622d</code>
-  <code remaining-uses="2">de3bfdc99046dedfcf3591bf24004f7adde22a5e</code>
-</codes>
-```
 
 *A single-use code and a reusable one*
 
 ```xml
-<codes max="3" used="3">
-  <code>0888f0c235ce32fc03d4186ce8322522eec5622d</code>
-  <code remaining-uses="2">de3bfdc99046dedfcf3591bf24004f7adde22a5e</code>
-</codes>
+<codes max='10' used='3' ><code>0888f0c235ce32fc03d4186ce8322522eec5622d</code><code remaining-uses="2">fdc44bb54108ee70e6a458e7c4471a331c54c967</code></codes>
 ```
 
 *No codes generated yet*
 
 ```xml
-<codes max="3" used="0" />
+<codes max='10' used='0' ></codes>
+```
+
+#### `400` · text/plain
+
+```text
+User is not allowed to get referral codes
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1890,7 +1595,11 @@ one's `maxCodes` allowance.
 This reads back what
 `POST /signupreferral/{group_id}`
 sets. Note that `<role>` entries come back with the role's **name** in the `id`
-attribute, e.g. `id='admin'`.
+attribute, e.g. `id='admin'` (role `0` as `id='community'`).
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{group_id}` is not used: the caller's own tenant
+is listed.
 
 ### Request
 
@@ -1902,25 +1611,39 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group whose allowances are listed. |
+| `group_id` | path | yes | integer | Ignored; the caller's own tenant is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Users and roles with a code allowance |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<signupReferral>`
 
 ```xml
-<signupReferral>
-  <user id="12884901976" maxCodes="2" />
-  <user id="12884901978" maxCodes="3" />
-  <role id="admin" maxCodes="4" />
-</signupReferral>
+<signupReferral><user id='12884901976' maxCodes='2'/><user id='12884901978' maxCodes='3'/><role id='admin' maxCodes='4'/></signupReferral>
+```
+
+#### `400` · text/plain
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1974,8 +1697,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Identities of the tenant |
 | `400` | Bad Request — `Not owner or admin of tenant`, or a filter that cannot be parsed (for example `Cannot parse count; abc.` or `Both asc and desc parameters provided.`) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<data>`
 
@@ -1996,6 +1719,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```text
 Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2042,8 +1777,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The code was activated (`usecode`) or can be used (`testcode`). Empty body. |
 | `400` | Bad Request — `Invalid campaign-code or code already used`, or `Missing required parameters` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
@@ -2057,120 +1792,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Invalid campaign-code or code already used
 ```
 
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/campaign" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## DELETE /cancelSubscription <a id="deletev1cancelSubscription"></a>
-
-**Confirm subscription cancellation**
-
-Confirms the cancellation of the logged-in identity's subscription. The user must
-first request cancellation with
-`GET /cancelSubscription` and then
-follow the link in the email, which eventually calls this API with the code.
-
-The code must match the one issued to the caller and is valid for 24 hours; it is
-consumed on success. The subscription is then cancelled with its payment provider
-(invoice, PayPal or Stripe).
-
-Works for blocked accounts too. No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/cancelSubscription`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `code` | query | yes | string | Confirmation code from the cancellation email. |
-| `reason` | query | no | string | Optional free-text reason for cancelling, passed on with the cancellation request. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Subscription cancelled |
-| `400` | Bad Request — `Invalid code` (missing, wrong or older than 24 hours), or `Invalid user id` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error — `Could not cancel the subscription` |
-
-#### `400` · text/plain
+#### `401` · text/plain
 
 ```text
-Invalid code
+You need to provide credentials to access this resource
 ```
 
 #### `500` · text/plain
 
 ```text
-Could not cancel the subscription
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/cancelSubscription?code={code}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /cancelSubscription <a id="getv1cancelSubscription"></a>
-
-**Request subscription cancellation**
-
-Requests cancellation of the logged-in identity's subscription. A confirmation code
-is created and the tenant's `cancelSubscription` system email is sent to the user
-with it. When the user follows the link in the email,
-`DELETE /cancelSubscription` is
-called to confirm.
-
-If the tenant hasn't added a 'cancel subscription' email, this call fails with 400.
-The confirmation code expires after 24 hours.
-
-The body is plain text: `Ok` when the email was triggered, otherwise `Failed`
-(still with status 200). Works for blocked accounts too. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/cancelSubscription`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | `Ok` if the email was triggered, otherwise `Failed` |
-| `400` | Bad Request — `This tenant can't cancel subscriptions`, or `Invalid user id` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · text/plain
-
-```text
-Ok
-```
-
-#### `400` · text/plain
-
-```text
-This tenant can't cancel subscriptions
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/cancelSubscription" \
+curl -X GET "https://api.cloudbackend.com/v1/campaign" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -2218,14 +1855,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Client created or restored |
 | `400` | Bad Request — `client name empty`, `client name too long`, `client name is already in use`, `Could not create a client`, `Could not restore client`, or `Not owner of tenant` |
-| `401` | Unauthorized |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 client name is already in use
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2235,69 +1898,6 @@ curl -X POST "https://api.cloudbackend.com/v1/clients/{tenant_group_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<client name="client_name"/>'
-```
-
----
-
-## GET /coupon <a id="getv1coupon"></a>
-
-**Activate or test a coupon**
-
-Activates a coupon code on the caller's own account, or tests whether the caller could use it.
-Requires an authenticated user.
-
-Pass exactly one of the query parameters:
-
-- `?activate={code}` activates the coupon on the caller's account. If the account already has
-  a coupon from another campaign, it is replaced. The coupon expires on the campaign's expiry
-  date, or after the campaign's number of days when it has no fixed expiry date.
-- `?testcode={code}` only checks that the coupon exists and that the caller may use it (usage
-  limits, activation deadline, target users). Nothing is changed.
-
-If both are given, `activate` wins. The response has no body; 200 means the coupon was
-activated or is usable.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/coupon`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `activate` | query | no | string | Coupon code to activate on the caller's account. |
-| `testcode` | query | no | string | Coupon code to test without activating it. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Coupon activated, or coupon is usable. No response body. |
-| `400` | `Invalid coupon-code` (the coupon cannot be used by the caller), or `Missing required parameters` (neither `activate` nor `testcode` given). |
-| `401` | Unauthorized |
-| `404` | `activate` only: no coupon with that code. |
-| `409` | `activate` only: this coupon is already active on the account. |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-Invalid coupon-code
-```
-
-#### `409` · text/plain
-
-```text
-Coupon already activated.
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/coupon" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -2334,8 +1934,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Deletion code created; `Ok` if the email event was triggered, `Failed` if not. |
 | `400` | `Invalid tenant` (unknown or non-deletable tenant) or `Invalid user` (caller is not the tenant owner). |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
@@ -2347,6 +1947,18 @@ Ok
 
 ```text
 Invalid tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2365,7 +1977,7 @@ curl -X GET "https://api.cloudbackend.com/v1/deleteTenant" \
 Step two of deleting a tenant: checks the code obtained with `GET /deleteTenant` and marks the
 tenant for deletion. The deletion itself runs asynchronously after the call returns.
 
-Only the tenant owner may call this. The code must be the latest one issued to the caller and
+Only the tenant owner (or the owner of the tenant's group) may call this. The code must be the latest one issued to the caller and
 at most 24 hours old; a successful call consumes it.
 
 #### Attributes of `<deleteTenant>`
@@ -2395,13 +2007,25 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Tenant marked for deletion. No response body. |
 | `400` | `Invalid code` (wrong, missing or older than 24 hours), `Invalid tenant` or `Invalid user` (caller is not the tenant owner). |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Invalid code
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2458,8 +2082,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Deleted data purged |
 | `400` | Bad Request — "Must be a partitioned tenant", or "Not owner or admin of tenant". |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2474,12 +2110,17 @@ curl -X DELETE "https://api.cloudbackend.com/v1/objects/purge" \
 
 **Get user count**
 
-Gets the total user count for the caller's tenant.
+Gets the number of identities of the caller's tenant created between `from` and
+`until` (default: all of them), as a bare number. With `project`, the members of
+that project, counted from the day they joined it.
 
 The other `/statistictenant/…` operations have `/stats/…` equivalents; this one
 does not, so `/statistictenant/users` remains the way to call it. Counts every
 user in the tenant rather than grouping them — `/stats/users` is a different
 operation and not a substitute.
+
+The caller must be owner or administrator of the tenant, or of the project given in
+`project`; anyone else gets `403`.
 
 ### Request
 
@@ -2491,24 +2132,49 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `after` | query | no | string | (optional) after date (unix epoch time) |
-| `before` | query | no | string | (optional) before date (unix epoch time) |
-| `deleted` | query | no | string | (optional) "include" to include total users weather created or deleted as of time, omit to include users created but not yet deleted during time |
+| `from` | query | no | string | (optional) Start of the period, as unix epoch time, an HTTP or UTC date, or a past timespan such as `30d`. |
+| `until` | query | no | string | (optional) End of the period (exclusive), in the same formats as `from`. Default now. |
+| `deleted` | query | no | string · one of `only`, `include` | `only` counts only deleted identities, `include` counts deleted and existing ones. Omitted: only identities that are not deleted. |
+| `project` | query | no | integer | (optional) Count only the members of this project (counted from the day they joined). `0` = what is not linked to a project. The project's Owner and Administrators may call this with their project's id. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Successful response. The body is a bare count (no `Content-Type` header). |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.`, or `Invalid query parameters: …` for an unreadable parameter. The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
-42
+262
+```
+
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Forbidden
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2520,74 +2186,66 @@ curl -X GET "https://api.cloudbackend.com/v1/statistictenant/users" \
 
 ---
 
-## GET /tenantkey <a id="getv1tenantkey"></a>
+## POST /users/{user_id}/gifts <a id="postv1usersgifts"></a>
 
-**Get tenant keys**
+**Give a gift**
 
-Returns the tenant keys (the unique tenant names, also called signup sources) owned
-by the logged-in identity, as a `<tenantkeys>` list with one `<tenantkey>` element
-per tenant. In a partitioned tenant database only the current tenant's key is
-returned.
+Gives one of the tenant's users a product for free. Works for every tenant, the
+cloudbackend tenant included.
 
-Only the tenant owner gets keys. For any other identity the request still succeeds
-with an empty `<tenantkeys></tenantkeys>` element.
+| Product | Lasts | Example |
+|---|---|---|
+| Tenant subscription product (`/tproducts`, `subscription="true"`) | 1 calendar month, or `days` / `expires` | a premium feature |
+| One-time tenant product | for good, until revoked | an unlock |
+| Plan: an account type product (`/products`) | 1 calendar month, or `days` / `expires` | a bigger account type than `FREE` |
 
-A trailing `/` is accepted; anything after it returns 404.
+A month is the same day and time next month, or that month's last day if it has no
+such day (31 January gives 28 or 29 February).
 
-### Request
+**Who can call it.** The owner of the user's tenant or an administrator of the
+tenant's group; anyone else gets `403`, as does an unknown `{user_id}`. The owner
+logs in at the `cloudbackend` tenant (`Tenant: cloudbackend`), an administrator at
+their own tenant; the gift is made in the user's tenant either way. The access check
+comes before the body is read.
 
-`GET https://api.cloudbackend.com/v1/tenantkey`
+**Body.** `<gift product="…" days="…" expires="…"/>`:
 
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+| Attribute | |
+|---|---|
+| `product` | Required. A tenant product's `productId`; otherwise a plan, by the account type product's numeric id or its name. |
+| `days` | Optional. Number of days from now, `1` to `3650`. |
+| `expires` | Optional. An Atom time in the future, at most 3650 days away. |
 
-### Responses
+Give `days` or `expires`, not both, and neither for a one-time product. Without
+them a subscription or plan lasts one month.
 
-| Status | Meaning |
-| --- | --- |
-| `200` | Tenant keys owned by the caller (empty list if none) |
-| `401` | Unauthorized |
-| `404` | Path continues after `/tenantkey/` |
-| `500` | Internal Server Error |
+**Plans.** A plan gift replaces the user's account type at once. The account then has
+state `PCAN` (it ends at `expires`, like a cancelled paid plan), `expires` set, and
+`subscriptionId` `gift-{purchaseId}` (see
+`GET /users/{user_id}/account`). A plan
+can't be given to a sub-account (whose plan comes from another account) or to a user
+who pays for a plan (PayPal or Stripe subscription, also while its cancellation is in
+progress, or an invoice or grouped invoice). The `FREE` plan can't be given. Shortly
+after `expires` the account goes back to `FREE`.
 
-#### `200` · application/xml · `<tenantkeys>`
+**What the user and the tenant see.**
 
-*Caller owns a tenant*
+- A gift is a purchase with `paymentMethod` `gift` and price `0` in
+  `GET /users/{user_id}/purchases`.
+- An active gifted subscription is listed in the user's account under
+  `<subscriptions>` with `paymentMethod="gift"`, `price="0"` and `nextCharge` its
+  end. A subscription gift simply stops being active at `expires`: nothing renews
+  it and no payment processor is involved.
+- Who gave or revoked what is in the purchase records of kind `gift` and
+  `gift-revoked`, where `by` is the giver's user id
+  (`GET /users/{user_id}/purchase-records``?kind=gift`).
 
-```xml
-<tenantkeys><tenantkey>{tenant_key}</tenantkey></tenantkeys>
-```
-
-*Caller owns no tenant*
-
-```xml
-<tenantkeys></tenantkeys>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/tenantkey" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /users/{user_id}/billing <a id="getv1usersbilling"></a>
-
-**Get billing info**
-
-Returns the user's billing information. If none has been stored yet, defaults are
-returned: the user's e-mail and the user's country. `<country>` is the upper-case
-country code and `<countryFull>` its full name.
-
-`<country>` is the user's `/user/country` config value when that is a known country
-code; otherwise it is guessed from the user's locale, and `US` if that fails too.
-
-Only the user itself may call it.
+Keep the returned `purchaseId`: it is the id to revoke the gift with
+(`DELETE /users/{user_id}/gifts/{purchase_id}`).
 
 ### Request
 
-`GET https://api.cloudbackend.com/v1/users/{user_id}/billing`
+`POST https://api.cloudbackend.com/v1/users/{user_id}/gifts`
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
@@ -2595,216 +2253,122 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Billing information |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<billing>`
-
-```xml
-<billing>
-  <vat></vat>
-  <name></name>
-  <reference></reference>
-  <reference2></reference2>
-  <email>test@xcerion.com</email>
-  <phone></phone>
-  <address></address>
-  <city></city>
-  <zipCode></zipCode>
-  <country>SE</country>
-  <countryFull>Sverige</countryFull>
-</billing>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/billing" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## PUT /users/{user_id}/billing <a id="putv1usersbilling"></a>
-
-**Update billing info**
-
-Stores the user's billing information. `<country>` is required: a country code such
-as `SE`, in any case (it is stored upper case). A missing, empty or unknown country
-(for example a country name such as `Sweden`) gives `400 Missing or invalid country`.
-The other elements are optional.
-
-If `<vat>` (a VAT number) is given, `<name>` must be set too, and the VAT number is
-validated. An EU VAT number is checked with VIES; it may be entered with its country
-prefix (`DK26121264`; `EL` or `GR` for Greece) and with spaces, dots or dashes, which
-are removed before the check.
-
-Only the user itself may call it.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/users/{user_id}/billing`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `user_id` | path | yes | integer | The user who gets the gift. |
 
 #### Body
 
-`application/xml` (required), root element `<billing>`
+`application/xml` (required), root element `<gift>`
+
+*A subscription product until a date*
 
 ```xml
-<billing>
-  <vat></vat>
-  <name></name>
-  <reference></reference>
-  <reference2></reference2>
-  <email>test@xcerion.com</email>
-  <phone></phone>
-  <address></address>
-  <city></city>
-  <zipCode></zipCode>
-  <country>SE</country>
-</billing>
+<gift product="premium-sub" expires="2027-01-31T00:00:00Z"/>
+```
+
+*A one-time product*
+
+```xml
+<gift product="unlock-export"/>
+```
+
+*A plan for 14 days*
+
+```xml
+<gift product="pro-plan" days="14"/>
+```
+
+*A subscription or plan for one month*
+
+```xml
+<gift product="premium-sub"/>
 ```
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `204` | Billing information stored |
-| `400` | Bad Request (missing or invalid country, missing required business parameters, invalid VAT number, or the information could not be stored) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
+| `200` | The gift. `plan` says whether it is a plan; `expires` is left out for a one-time product. |
+| `400` | Invalid body or product |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | The caller is not the owner or an administrator of the user's tenant, or the user is unknown (`X-Error-Code` 7001) |
+| `404` | A plan for a user without an account |
+| `409` | A plan for a sub-account, or for a user who pays for a plan |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `400` · text/plain
+#### `200` · application/xml · `<gift>`
 
-*country missing or not a known country code*
-
-```text
-Missing or invalid country
-```
-
-*VAT number without name*
-
-```text
-Missing required business parameters
-```
-
-*VAT number rejected*
-
-```text
-Invalid VAT number
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/billing" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<billing>
-  <vat></vat>
-  <name></name>
-  <reference></reference>
-  <reference2></reference2>
-  <email>test@xcerion.com</email>
-  <phone></phone>
-  <address></address>
-  <city></city>
-  <zipCode></zipCode>
-  <country>SE</country>
-</billing>'
-```
-
----
-
-## GET /users/{user_id}/invoices/{purchase_id} <a id="getv1usersinvoices"></a>
-
-**Get invoice**
-
-Gets one of `{user_id}`'s invoices as HTML, XML or PDF.
-
-`?id=purchase` (the default) takes `{purchase_id}` as a purchase id; `?id=invoice`
-takes it as an invoice number, which can also be the number of a usage-based invoice
-or a commission invoice of a tenant. `?format=` is `html` (default), `xml` or `pdf`,
-in any case.
-
-A commission invoice bills CloudBackend's commission on a tenant's sales of one month
-(see `GET /reports/commission/{month}`).
-It is in EUR and has one product line per commission rate, described like
-`Commission 5 % of sales 20.00 EUR`, with VAT as for a business purchase (reverse
-charge, Swedish VAT or the VAT of the owner's country).
-
-Find the ids with
-`GET /users/{user_id}/invoices`:
-`purchaseId` with `?id=purchase`, or `number` with `?id=invoice`. Purchases that have
-no stored invoice number (e.g. PayPal purchases) are listed with a generated number
-that `?id=invoice` can't find (`400 Invalid invoice number`); fetch those by
-`purchaseId`.
-
-The caller must be the user itself, or an Owner or Administrator of the user's tenant
-(the current tenant); `403 Access denied.` otherwise. Owners and Administrators get
-the same invoice as the user, both for purchase invoices and usage-based invoices. A
-usage-based or commission invoice belongs to the tenant's owner: for any other
-`{user_id}` it is not found.
-
-Purchases paid by invoice have an invoice from the start, other purchases once they
-are paid. Stripe purchases have no invoice here: Stripe makes their invoices.
-
-An invoice file is generated the first time it is asked for in a format, stored in
-CloudBackend's database (no longer in the tenant's `/System/UserInvoices` folder) and
-returned unchanged after that. The response body is the file itself.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/invoices/{purchase_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity the invoice was issued to. |
-| `purchase_id` | path | yes | string | A purchase id (`?id=purchase`) or an invoice number (`?id=invoice`). |
-| `id` | query | no | string · one of `purchase`, `invoice` · default `purchase` | Whether `{purchase_id}` is a purchase id or an invoice number. |
-| `format` | query | no | string · one of `html`, `xml`, `pdf` · default `html` | (optional) Format of the invoice file, case-insensitive. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The invoice file, `text/html`, `application/xml` or `application/pdf` by `format` |
-| `400` | Bad Request — `Invalid purchase id`, `Invalid invoice number`, `Invalid id kind` or `Format not supported` |
-| `401` | Unauthorized |
-| `403` | Forbidden — not the user itself or an Owner or Administrator of the user's tenant |
-| `404` | Not Found — not the user's purchase or invoice, or the purchase has no invoice |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<invoice>`
+*A subscription product*
 
 ```xml
-<invoice><user id='1001'/><purchase><paymentMethod>invoice</paymentMethod>…</purchase>…<products><product price='9900' amount='1' total='9900' description='Pro monthly'/></products>…</invoice>
+<gift purchaseId='990823' product='gift-sub' plan='false' expires='2030-01-31T00:00:00Z'/>
+```
+
+*A one-time product*
+
+```xml
+<gift purchaseId='990809' product='unlock-export' plan='false'/>
+```
+
+*A plan*
+
+```xml
+<gift purchaseId='990825' product='gift-plan' plan='true' expires='2026-12-21T12:08:10Z'/>
 ```
 
 #### `400` · text/plain
 
+*No product*
+
 ```text
-Invalid invoice number
+Missing product
+```
+
+*Both days and expires*
+
+```text
+Give days or expires, not both
+```
+
+*days out of range*
+
+```text
+days must be 1 to 3650
+```
+
+*expires is not an Atom time*
+
+```text
+Invalid expires, eg. 2027-01-31T00:00:00Z
+```
+
+*expires not in the future*
+
+```text
+expires must be in the future
+```
+
+*expires too far away*
+
+```text
+expires can be at most 3650 days away
+```
+
+*days or expires with a one-time product*
+
+```text
+A one-time product doesn't expire
+```
+
+*Not a product of the user's tenant, a deleted one, a sub-account product, or the FREE plan*
+
+```text
+Invalid product
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
@@ -2815,93 +2379,59 @@ Access denied.
 
 #### `404` · text/plain
 
-*No such purchase of the user*
-
 ```text
-No purchase found with that id
+No such account
 ```
 
-*A purchase that is not paid by invoice and not paid yet*
+#### `409` · text/plain
+
+*Sub-account*
 
 ```text
-No invoice found with that id, the purchase hasn't been paid
+The user's plan comes from another account
 ```
 
-*A Stripe purchase*
+*The user pays for a plan*
 
 ```text
-No invoice found with that id, Stripe creates the invoices of Stripe purchases
+The user has a paid subscription
 ```
 
-*A usage-based invoice and {user_id} is not the tenant's owner*
+#### `500` · text/plain
 
 ```text
-No invoice found with that id
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/invoices/{purchase_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
+curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/gifts" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<gift product="premium-sub" expires="2027-01-31T00:00:00Z"/>'
 ```
 
 ---
 
-## GET /users/{user_id}/invoices <a id="getv1usersinvoiceslist"></a>
+## DELETE /users/{user_id}/gifts/{purchase_id} <a id="deletev1usersgift"></a>
 
-**List invoices**
+**Revoke a gift**
 
-Lists `{user_id}`'s invoices, newest first.
+Revokes a gift made with
+`POST /users/{user_id}/gifts`:
 
-- By default the unpaid ones: purchases paid by invoice that have not been paid
-  yet, plus unpaid usage-based and commission invoices of tenants `{user_id}` owns.
-  Credit notes and invoices that have been credited are not listed; an unpaid
-  invoice whose credit note has been deleted is listed again.
-- `paid=true` lists the paid ones instead: paid purchases (a PayPal subscription
-  only once a payment has been received) and paid usage-based and commission
-  invoices of tenants `{user_id}` owns. Credit notes are not listed.
-- `all=true` lists both, plus credit notes and credited invoices. `all` wins over
-  `paid`.
+- Subscription: ends now; it is no longer listed in the user's account.
+- One-time product: no longer listed in the user's purchases.
+- Plan: the user goes back to `FREE` at once.
 
-Stripe purchases are never listed: Stripe makes their invoices.
-
-The caller must be the user itself, or an Owner or Administrator of the user's tenant
-(the current tenant); `403 Access denied.` otherwise.
-
-Paging: `offset` (default `0`) and `count` (at most `1000`). With `paid` or `all`,
-`count` defaults to `100`; the default unpaid list returns every unpaid invoice
-unless `count` is given. `total` on `<invoices>` is the number of invoices in the
-chosen mode before paging.
-
-Each `<invoice>` has the invoice `number`, the `created`, `due`, `start` and `end`
-times (Atom format, UTC), the price in cents (`priceCents`), the `currency`, the
-subscription length in months (`durationMonths`), `paid` (`true` or `false`, always
-`false` for a credit note), `kind` (`invoice`, `credit-note` or `credited-invoice`)
-and either `purchaseId` (an invoice of a purchase) or `usagePurchaseId` (a
-usage-based invoice or a commission invoice). A credit note also has `credits`, the
-number of the invoice it credits.
-
-A commission invoice bills CloudBackend's commission on one month of a tenant's sales
-(see `GET /reports/commission/{month}`).
-It is listed like a usage-based invoice: `kind='invoice'`, `usagePurchaseId`,
-`currency='EUR'`, `durationMonths='1'`, `start` and `end` in the month of the
-commissions, and `priceCents` with VAT. The list doesn't tell the two apart; the
-invoice itself does. Tenant owners are CloudBackend users, so these invoices are
-listed for the owner's user in the `cloudbackend` tenant. A commission invoice still
-unpaid 14 days after its `due` date stops the tenant's sales (see
-`POST /users/{user_id}/purchases`).
-
-Fetch one invoice as HTML, XML or PDF with
-`GET /users/{user_id}/invoices/{purchase_id}`,
-passing `purchaseId` (`?id=purchase`) or a usage-based or commission invoice's
-`number` (`?id=invoice`).
-
-Works for blocked accounts too. No request body.
+A `gift-revoked` purchase record is written. Same callers as giving: the owner of the
+user's tenant (logged in at `cloudbackend`) or an administrator of the tenant's
+group. No request body.
 
 ### Request
 
-`GET https://api.cloudbackend.com/v1/users/{user_id}/invoices`
+`DELETE https://api.cloudbackend.com/v1/users/{user_id}/gifts/{purchase_id}`
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
@@ -2909,52 +2439,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity the invoices were issued to. |
-| `paid` | query | no | string · one of `true`, `1`, `false`, `0` | (optional) `true` or `1` to list the paid invoices instead of the unpaid ones. |
-| `all` | query | no | string · one of `true`, `1`, `false`, `0` | (optional) `true` or `1` to list unpaid and paid invoices, credit notes and credited invoices. |
-| `offset` | query | no | integer · default `0` | (optional) Number of invoices to skip. |
-| `count` | query | no | integer | (optional) Maximum number of invoices to return, at most 1000. Default 100 with `paid` or `all`; the default unpaid list has no limit unless `count` is given. |
+| `user_id` | path | yes | integer | The user who got the gift. |
+| `purchase_id` | path | yes | integer | The gift's `purchaseId`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Invoices (zero or more), newest first |
-| `400` | Bad Request — `count can be at most 1000`, or `Invalid value for parameter '…'` (an `offset` or `count` that is not a number) |
-| `401` | Unauthorized |
-| `403` | Forbidden — not the user itself or an Owner or Administrator of the user's tenant |
-| `500` | Internal Server Error |
+| `204` | Gift revoked |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | The caller is not the owner or an administrator of the user's tenant, or the user is unknown (`X-Error-Code` 7001) |
+| `404` | No gift with that id for that user (also a one-time gift that was already revoked) |
+| `409` | The subscription or plan gift was already revoked, or has expired |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<invoices>`
-
-*Default, unpaid invoices*
-
-```xml
-<invoices total='1'>
-  <invoice number='CB-1042' created='2026-10-01T08:00:00Z' due='2026-10-31T08:00:00Z' start='2026-10-01T08:00:00Z' end='2026-11-01T08:00:00Z' priceCents='9900' currency='EUR' durationMonths='1' paid='false' kind='invoice' purchaseId='8812'/>
-</invoices>
-```
-
-*all=true, with a credit note and the invoice it credits*
-
-```xml
-<invoices total='3'>
-  <invoice number='CB-1057' created='2026-11-02T09:14:00Z' due='2026-12-02T09:14:00Z' start='2026-10-01T08:00:00Z' end='2026-11-01T08:00:00Z' priceCents='-9900' currency='EUR' durationMonths='1' paid='false' kind='credit-note' purchaseId='8840' credits='CB-1042'/>
-  <invoice number='CB-1042' created='2026-10-01T08:00:00Z' due='2026-10-31T08:00:00Z' start='2026-10-01T08:00:00Z' end='2026-11-01T08:00:00Z' priceCents='9900' currency='EUR' durationMonths='1' paid='false' kind='credited-invoice' purchaseId='8812'/>
-  <invoice number='CB-1031' created='2026-09-01T00:00:00Z' due='2026-09-30T00:00:00Z' start='2026-08-01T00:00:00Z' end='2026-09-01T00:00:00Z' priceCents='4900' currency='EUR' durationMonths='1' paid='true' kind='invoice' usagePurchaseId='77'/>
-</invoices>
-```
-
-*No invoices*
-
-```xml
-<invoices total="0" />
-```
-
-#### `400` · text/plain
+#### `401` · text/plain
 
 ```text
-count can be at most 1000
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
@@ -2963,648 +2465,28 @@ count can be at most 1000
 Access denied.
 ```
 
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/invoices" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/invoices/{invoice_id}/credit-notes <a id="postv1usersinvoicescreditnotes"></a>
-
-**Credit an invoice**
-
-Credits an issued invoice: a credit note (a new invoice with negated amounts that
-refers to the original purchase) is created for `{user_id}` and the action is logged
-in the identity's purchase transactions. Only an Owner or Administrator of
-`{user_id}`'s tenant may call it: `400 Not owner or admin of tenant` when the caller
-administers no tenant, `403 Access denied.` when `{user_id}` is not a user of the
-caller's tenant.
-
-Only an invoice of one of `{user_id}`'s purchases can be credited, and only once: an
-unknown invoice number, another identity's invoice, a usage-based invoice, a credit
-note, or an invoice that has already been credited gives
-`400 Invoice can't be credited`. Credit note lines show negative prices, matching
-their negative totals.
-
-The body is a `<credit-note>` with a required `<reason>` and an optional
-`<recordedBy>` naming who credited the invoice. The reason is written to the
-transaction log only.
-
-The credited invoice is no longer listed as unpaid. Credit notes and credited
-invoices are listed by
-`GET /users/{user_id}/invoices?all=true`
-(`kind` `credit-note` and `credited-invoice`).
-
-Works for blocked accounts too. The response has no body.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/invoices/{invoice_id}/credit-notes`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity the invoice was issued to. |
-| `invoice_id` | path | yes | string | Invoice number (letters, digits, `_` and `-`), e.g. `CB-1042`. |
-
-#### Body
-
-`application/xml` (required), root element `<credit-note>`
-
-```xml
-<credit-note>
-  <reason>Duplicate order</reason>
-  <recordedBy>jane@example.com</recordedBy>
-</credit-note>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Invoice credited |
-| `400` | Bad Request — `Missing reason`, `Not owner or admin of tenant`, `Invoice can't be credited`, or a body that is not XML |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not a user of the caller's tenant |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-*No reason*
+#### `404` · text/plain
 
 ```text
-Missing reason
+No such gift
 ```
-
-*Unknown, another identity's, usage-based, already credited, or a credit note*
-
-```text
-Invoice can't be credited
-```
-
-#### `403` · text/plain
-
-```text
-Access denied.
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/invoices/{invoice_id}/credit-notes" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<credit-note>
-  <reason>Duplicate order</reason>
-  <recordedBy>jane@example.com</recordedBy>
-</credit-note>'
-```
-
----
-
-## POST /users/{user_id}/invoices/{invoice_id}/payments <a id="postv1usersinvoicespayments"></a>
-
-**Mark an invoice as paid**
-
-Records a payment for an invoice and marks it as paid. Only an Owner or Administrator
-of `{user_id}`'s tenant may call it: `400 Not owner or admin of tenant` when the
-caller administers no tenant, `403 Access denied.` when `{user_id}` is not a user of
-the caller's tenant. An identity can't mark its own invoices as paid unless it
-administers its tenant.
-
-The invoice must be `{user_id}`'s: an invoice of one of its purchases, or for a
-usage-based invoice, `{user_id}` must be the tenant's owner. Otherwise the call fails
-with `400 Invalid invoice number` and nothing is marked as paid.
-
-The body is a `<payment>` with the `currency` attribute and the children
-`<amount>` and `<bankFee>` (in cents), `<paidAt>` (date the money arrived,
-`YYYY-MM-DD`) and an optional `<recordedBy>` naming who registered the payment.
-`amount`, `bankFee`, `paidAt` and `currency` are required.
-
-For a subscription invoice the identity's drive is unlocked. For a usage-based
-(tenant) invoice the tenant and its owner are unblocked when no unpaid invoices
-remain.
-
-The invoice then moves from the default (unpaid) list of
-`GET /users/{user_id}/invoices` to
-its `paid=true` list.
-
-Works for blocked accounts too. The response has no body.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/invoices/{invoice_id}/payments`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity the invoice was issued to. |
-| `invoice_id` | path | yes | string | Invoice number (letters, digits, `_` and `-`), e.g. `CB-1042`. |
-
-#### Body
-
-`application/xml` (required), root element `<payment>`
-
-```xml
-<payment currency="EUR">
-  <amount>9900</amount>
-  <bankFee>150</bankFee>
-  <paidAt>2026-10-12</paidAt>
-  <recordedBy>jane@example.com</recordedBy>
-</payment>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Payment recorded |
-| `400` | Bad Request — `Missing payment data`, `Invalid invoice number`, `Failed marking purchase as paid: …` (unknown invoice number) or `Not owner or admin of tenant` |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not a user of the caller's tenant |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-Missing payment data
-```
-
-#### `403` · text/plain
-
-```text
-Access denied.
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/invoices/{invoice_id}/payments" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<payment currency="EUR">
-  <amount>9900</amount>
-  <bankFee>150</bankFee>
-  <paidAt>2026-10-12</paidAt>
-  <recordedBy>jane@example.com</recordedBy>
-</payment>'
-```
-
----
-
-## GET /users/{user_id}/purchases <a id="getv1userspurchases"></a>
-
-**List purchases**
-
-Lists the user's purchases. `amount` on `<purchases>` is the number of purchases.
-For each purchase: payment method (`invoice` or `paypal`), creation time, invoice
-number, an optional `<creditedPurchase>` (another `<purchase>`), the time payment was
-received (when paid), due date, price with currency, and the coupon used (if any).
-
-Only the user itself may call it. The payment processor events of the purchases
-(payments, failed payments, refunds, cancelled subscriptions) are listed by
-`GET /users/{user_id}/purchase-records`,
-which the tenant's Owner and Administrators may call too.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/purchases`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The purchases |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<purchases>`
-
-```xml
-<purchases amount='1'>
-  <purchase id='{purchase_id}'>
-    <paymentMethod>invoice</paymentMethod>
-    <created>2026-01-01T10:00:00Z</created>
-    <invoiceNumber>{invoice_number}</invoiceNumber>
-    <paymentReceived>2026-01-05T10:00:00Z</paymentReceived>
-    <paymentDue>2026-01-31T10:00:00Z</paymentDue>
-    <price currency='EUR'>{price}</price>
-    <coupon>{coupon}</coupon>
-  </purchase>
-</purchases>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/purchases" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/purchases <a id="postv1userspurchases"></a>
-
-**Create a purchase**
-
-Buys one or more products for the user, optionally with a coupon. A tenant can create
-campaigns and coupons by uploading campaign files.
-
-Body elements:
-
-- `paymentMethod` (required): `invoice`, `paypal` or `stripe`.
-- `products/product` (one or more): `id` and `amount` (max 100000). A numeric `id`
-  is an account type product; a non-numeric `id` is a tenant product. Both kinds can
-  not be mixed in one purchase. A user has one account type, so a purchase can hold
-  only one account type product (not sub-account products), with `amount` 1.
-- `coupon/@code` (optional): coupon code.
-- `@sendEmail` (optional): the only supported value is `signup`, which also sends the
-  sign-up e-mail.
-- `billing` (required): `vat`, `name`, `reference`, `reference2`, `email`, `phone`,
-  `address`, `city`, `zipCode`, `country`. `country` is required: a country code
-  such as `SE` (any case). If a VAT number is set, `name` must be set too. An EU VAT
-  number may be entered with its country prefix (`DK26121264`; `EL` or `GR` for
-  Greece) and with spaces, dots or dashes; these are removed before it is checked
-  with VIES.
-- `currency` (optional): must be `EUR` (the default).
-- `returnUrl` (required for `stripe`): where Stripe returns after checkout.
-- `uiMode` (optional, `stripe` only): Stripe checkout UI mode, default `embedded_page`.
-
-Payment accounts: account type products are paid to the tenant's Stripe or PayPal
-account. Tenant products linked to a project (see
-`GET /tproducts/{group_id}`) are paid to the
-project's account when the project has Stripe or PayPal credentials of its own, and
-to the tenant's account otherwise. Products that would be paid to different accounts
-can't be bought together.
-
-Only tenants whose owner has a paid CloudBackend account can sell: when the owner of
-the user's tenant has the `FREE` account type, or the owner's paid period ended more
-than 14 days ago, the purchase is refused with
-`403 Purchases are not available for this tenant`. The same happens while the tenant
-has a commission invoice (CloudBackend's commission on the tenant's sales, see
-`GET /reports/commission/{month}`)
-that is still unpaid 14 days after its due date; sales start again once it is paid.
-CloudBackend's own tenants and test tenants can always sell. Renewals and
-cancellations of existing subscriptions are not affected.
-
-Invoice payments can be turned off by the tenant with the tenant option
-`purchase.invoice.enable` set to `0` (see
-`POST /tenantOptions/{tenant_id}`).
-
-Responses by payment method:
-
-- `invoice` (account type products only): `204 No Content`.
-- `paypal`: `200` with `<auth url='...' tid='...'/>` for account type products
-  (`tid` is the transaction id) or `<auth url='...'/>` for tenant products. Visit the
-  URL to pay. The URL is empty when nothing needs to be paid.
-- `stripe`: `200` with JSON `{"clientSecret": "..."}` for the Stripe checkout.
-
-Only the user itself may call it.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/purchases`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-
-#### Body
-
-`application/xml` (required), root element `<purchase>`
-
-*Account type product with PayPal (from the live tests)*
-
-```xml
-<purchase>
-  <paymentMethod>paypal</paymentMethod>
-  <coupon code="13DAYSOFF30"/>
-  <products>
-    <product id="{product_id}" amount="1"/>
-  </products>
-  <billing>
-    <email>test@xcerion.com</email>
-    <country>SE</country>
-  </billing>
-</purchase>
-```
-
-*Tenant products with PayPal (from the live tests)*
-
-```xml
-<purchase>
-  <paymentMethod>paypal</paymentMethod>
-  <products>
-    <product id="couponprod1" amount="1"/>
-    <product id="couponprod2" amount="2"/>
-  </products>
-  <billing>
-    <email>test@xcerion.com</email>
-    <country>SE</country>
-  </billing>
-</purchase>
-```
-
-*Stripe checkout*
-
-```xml
-<purchase>
-  <paymentMethod>stripe</paymentMethod>
-  <returnUrl>https://example.com/checkout/return</returnUrl>
-  <products>
-    <product id="{product_id}" amount="1"/>
-  </products>
-  <billing>
-    <email>{email}</email>
-    <country>SE</country>
-  </billing>
-</purchase>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Payment URL (PayPal) or client secret (Stripe) |
-| `204` | Invoice purchase created |
-| `400` | Bad Request (missing products, mixed product kinds, invalid payment method, amount too high, currency not EUR, missing returnUrl, not a valid coupon code, usage based product not supported by the payment method, missing or unknown billing country, VAT number without name, invalid VAT number, more than one account type, products paid to different accounts) |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `500` | Internal Server Error |
-
-#### `200` · application/json
-
-```json
-{
- "clientSecret": "{stripe_client_secret}"
-}
-```
-
-#### `200` · application/xml · `<auth>`
-
-```xml
-<auth url='https://www.paypal.com/cgi-bin/webscr?cmd=_xclick-subscriptions&amp;...' tid='{transaction_id}'/>
-```
-
-#### `400` · text/plain
-
-*billing/country missing or not a known country code*
-
-```text
-Missing or invalid country
-```
-
-*More than one account type product, or amount above 1*
-
-```text
-Multiple account types
-```
-
-*Tenant products paid to different Stripe or PayPal accounts*
-
-```text
-Products from different payment accounts
-```
-
-*VAT number without name*
-
-```text
-Missing required business parameters
-```
-
-*VAT number rejected*
-
-```text
-Invalid VAT number
-```
-
-#### `403` · text/plain
-
-*Not the logged-in user*
-
-```text
-Access denied.
-```
-
-*The tenant's owner doesn't pay for CloudBackend, or the tenant has an overdue commission invoice*
-
-```text
-Purchases are not available for this tenant
-```
-
-*paymentMethod invoice and the tenant has turned invoices off*
-
-```text
-Invoice payments are not enabled for this tenant
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/purchases" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<purchase>
-  <paymentMethod>paypal</paymentMethod>
-  <coupon code="13DAYSOFF30"/>
-  <products>
-    <product id="{product_id}" amount="1"/>
-  </products>
-  <billing>
-    <email>test@xcerion.com</email>
-    <country>SE</country>
-  </billing>
-</purchase>'
-```
-
----
-
-## GET /vat-numbers/ <a id="getv1vatnumbers"></a>
-
-**List tenant VAT numbers**
-
-Lists the VAT numbers registered for the caller's tenant, each with the time it
-became effective (UTC). Older numbers are kept so past VAT reports stay correct.
-Only the tenant Owner or an Administrator may call it
-(`400 Not owner or admin of tenant` otherwise).
-
-The trailing slash is required: `/vat-numbers` without it is `404`. Works for
-blocked tenants too. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/vat-numbers/`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | VAT numbers (zero or more) |
-| `400` | Bad Request — `Not owner or admin of tenant` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<vat-numbers>`
-
-```xml
-<vat-numbers>
-  <vat-number>
-    <vat_number>SE556677889901</vat_number>
-    <effective_from>2026-08-13 09:30:00</effective_from>
-  </vat-number>
-</vat-numbers>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/vat-numbers/" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /vat-numbers/ <a id="postv1vatnumbers"></a>
-
-**Add a tenant VAT number**
-
-Registers a VAT number for the caller's tenant. Only EU VAT numbers can be added: the
-tenant's newest number is the seller's number used for reverse charge, VIES checks
-and the OSS report, which all need an EU number.
-
-The number (in `<number>`) is upper-cased and must be at least 3 letters/digits,
-starting with the EU country code (`EL` or `GR` for Greece). Spaces, dots and dashes
-are not accepted here. A number whose prefix is not an EU country gives
-`400 Only EU VAT numbers can be added`. The number is validated with the EU VIES
-service before it is stored, and is stored as sent (upper case). It takes effect
-from the time it is added (its `effective_from`, inclusive); an OSS VAT report uses
-the number in effect at the last second of its quarter. Only the tenant Owner or an
-Administrator may call it.
-
-The trailing slash is required. Works for blocked tenants too. The response has no
-body.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/vat-numbers/`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Body
-
-`application/xml` (required), root element `<vat-number>`
-
-```xml
-<vat-number>
-  <number>SE556677889901</number>
-</vat-number>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | VAT number stored |
-| `400` | Bad Request — `Invalid VAT number` (malformed or rejected by VIES), `Only EU VAT numbers can be added`, or `Not owner or admin of tenant` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-*Malformed, or rejected by VIES*
-
-```text
-Invalid VAT number
-```
-
-*Not an EU country prefix (e.g. NO or GB)*
-
-```text
-Only EU VAT numbers can be added
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/vat-numbers/" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<vat-number>
-  <number>SE556677889901</number>
-</vat-number>'
-```
-
----
-
-## DELETE /vat-numbers/{vat_number} <a id="deletev1vatnumbers"></a>
-
-**Delete a tenant VAT number (test tenants)**
-
-Deletes a VAT number of the caller's tenant. For testing only: the caller must be
-Owner or Administrator of a test tenant (`400 Not test tenant` otherwise). Real
-tenants keep their VAT number history.
-
-Purchases by businesses fail while the tenant has no VAT number in effect, so the
-last number in effect can't be deleted (`409`): add the new number first. Deleting a
-number that is not registered also returns `200` as long as another number is in
-effect. No request body. The response has no body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/vat-numbers/{vat_number}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `vat_number` | path | yes | string | The VAT number as stored (upper case), e.g. `SE556677889901`. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | VAT number deleted |
-| `400` | Bad Request — `Not test tenant` or `Not owner or admin of tenant` |
-| `401` | Unauthorized |
-| `409` | Conflict — no other VAT number of the tenant is in effect |
-| `500` | Internal Server Error |
 
 #### `409` · text/plain
 
 ```text
-The last VAT number can't be deleted, add the new one first
+The gift has ended
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/vat-numbers/{vat_number}" \
+curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/gifts/{purchase_id}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3614,7 +2496,10 @@ curl -X DELETE "https://api.cloudbackend.com/v1/vat-numbers/{vat_number}" \
 
 **Get tenant group**
 
-Returns the tenant group ID and name for the authenticated user.
+Returns the group id, name and tenant id of the tenant the request is made against.
+No authentication: the tenant comes from the request (the `Tenant` header, the
+`tenant` query parameter or cookie, or the host name; see
+Authentication), not from an identity.
 
 ### Request
 
@@ -3627,239 +2512,31 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Tenant group info |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `404` | Unknown tenant |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<tenantgroup>`
 
 ```xml
-<tenantgroup id="{group_id}" name="{tenant_name}" />
+<tenantgroup id='17186674102' name='cloudbackend' tenantId='513' />
+```
+
+#### `404` · text/plain
+
+```text
+Tenant not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/tenantgroup" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /paypalcredentials/{tenant_id} <a id="getv1paypalcredentials"></a>
-
-**Get PayPal credentials**
-
-Gets the PayPal credentials of the caller's tenant, or with `?project=` of one of its
-projects. The API password and signature are not returned. `handler_id` names the
-account's IPN handler, `/paypalhandler_{handler_id}`: the tenant's source id for the
-tenant's own account, `{source_id}_{project_id}` for a project's.
-
-A project without PayPal credentials of its own uses the tenant's account; asking for
-such a project gives `404`.
-
-Only an owner or administrator of the tenant can access this.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-| `project` | query | no | integer | Group id of one of the tenant's projects. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | PayPal credentials |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<paypalCredentials>`
-
-```xml
-<paypalCredentials business='{email}' api_username='{username}' is_sandbox='false' handler_id='{source_id}_{project_id}'/>
-```
-
-#### `400` · text/plain
-
-*project is not a number*
-
-```text
-'project' must be a project group id
-```
-
-*Caller is not tenant owner or administrator*
-
-```text
-Not owner or admin of tenant
-```
-
-#### `404` · text/plain
-
-*project is not a project of the tenant*
-
-```text
-No such project in the tenant
-```
-
-*The project has no PayPal credentials of its own*
-
-```text
-PayPal credentials not configured for this project
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /paypalcredentials/{tenant_id} <a id="postv1paypalcredentials"></a>
-
-**Set PayPal credentials**
-
-Sets or updates the PayPal credentials of the caller's tenant, or with `?project=` of
-one of its projects. A project with its own credentials gets its own IPN handler,
-`/paypalhandler_{source_id}_{project_id}`, and purchases of the project's products
-are paid to that account (see
-`POST /users/{user_id}/purchases`).
-
-`business`, `api_username`, `api_password` and `api_signature` are required and may
-not be empty. `is_sandbox` (`true`, `false`, `1` or `0`, default `false`) selects
-PayPal's sandbox for this account.
-
-Only an owner or administrator of the tenant can use this.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-| `project` | query | no | integer | Group id of one of the tenant's projects. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-#### Body
-
-`application/xml` (required), root element `<paypalCredentials>`
-
-```xml
-<paypalCredentials business="{email}" api_username="{username}" api_password="{password}" api_signature="{signature}" is_sandbox="false" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Credentials saved |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-*A required attribute was empty*
-
-```text
-'api_signature' can't be empty
-```
-
-*Invalid is_sandbox*
-
-```text
-'is_sandbox' must be one of: true, false, 1, 0
-```
-
-*project is not a number*
-
-```text
-'project' must be a project group id
-```
-
-#### `404` · text/plain
-
-```text
-No such project in the tenant
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<paypalCredentials business="{email}" api_username="{username}" api_password="{password}" api_signature="{signature}" is_sandbox="false" />'
-```
-
----
-
-## DELETE /paypalcredentials/{tenant_id} <a id="deletev1paypalcredentials"></a>
-
-**Delete PayPal credentials**
-
-Deletes the PayPal credentials of the caller's tenant, or with `?project=` of one of
-its projects. A deleted project's credentials are kept for its existing
-subscriptions, and can be removed here too. After deleting a project's credentials
-its products are paid to the tenant's account.
-
-Only an owner or administrator of the tenant can use this.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer |  |
-| `project` | query | no | integer | Group id of one of the tenant's projects, also a deleted one. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Credentials deleted |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-'project' must be a project group id
-```
-
-#### `404` · text/plain
-
-```text
-No such project in the tenant
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/paypalcredentials/{tenant_id}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3907,13 +2584,25 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Deletion started. No response body. |
 | `400` | `Invalid tenant group` (no tenant with that group id), `Invalid tenant` (caller is not the group owner), `Old free users can only be deleted if free users have been disabled`, `Missing @beforeDate attribute` or `Invalid beforeDate attribute`. |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Old free users can only be deleted if free users have been disabled
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3932,9 +2621,12 @@ curl -X POST "https://api.cloudbackend.com/v1/deleteoldfreeusers/{tenant_id}" \
 **Check whether a tenant name is available**
 
 Checks whether a tenant name may be used. Returns 200 when the name is free and
-409 with a plain-text reason when it is not.
+409 with a plain-text reason when it is not. The name of a tenant whose creation was
+started but not finished is reported as `Ok`, so its owner can retry; creating it
+(`POST /organizations`) still refuses
+anyone else.
 
-Unauthenticated — the test suite calls this without credentials.
+No authentication.
 
 ### Request
 
@@ -3953,13 +2645,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The name is available |
+| `400` | No `name` parameter |
 | `409` | The name cannot be used. The body carries the reason as plain text. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 Ok
+```
+
+#### `400` · text/plain
+
+```text
+name parameter required
 ```
 
 #### `409` · text/plain
@@ -3988,6 +2687,12 @@ Tenant with that name already exists
 Tenant name is reserved
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -4001,7 +2706,11 @@ curl -X GET "https://api.cloudbackend.com/v1/organizations/check?name={name}" \
 
 **Get tenant bandwidth usage**
 
-Returns bandwidth consumed by the tenant, broken down by date.
+Returns the bandwidth used by the identities of the caller's tenant per month, sorted
+by date. Each `<date>` is the first day of a month.
+
+The caller must be owner or administrator of the tenant; anyone else gets
+`400 Not owner or admin of tenant`. `{group_id}` is not used.
 
 ### Request
 
@@ -4013,296 +2722,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `group_id` | path | yes | integer | Tenant group id. |
+| `group_id` | path | yes | integer | Tenant group id (ignored; the caller's tenant is used). |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Bandwidth usage per date |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Bandwidth usage per month |
+| `400` | The caller is not owner or administrator of the tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<bandwidth>`
 
 ```xml
-<bandwidth>
-  <!-- zero or more dates -->
-  <date value="{datetime}" bandwidth="{bytes}" />
-</bandwidth>
+<bandwidth><date value='2026-12-01T00:00:00Z' bandwidth='640336'/></bandwidth>
+```
+
+#### `400` · text/plain
+
+```text
+Not owner or admin of tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/organizations/{group_id}/bandwidth" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /stripecredentials/{tenant_id} <a id="getv1stripecredentials"></a>
-
-**Get Stripe credentials**
-
-Returns the Stripe credentials stored for the caller's tenant, or with `?project=` for
-one of its projects. The secrets (`api_key`, `whsec`) are not echoed back; the
-publishable key is. `handler_id` names the account's webhook,
-`/stripehandler_{handler_id}`: the tenant's source id for the tenant's own account,
-`{source_id}_{project_id}` for a project's. Point the Stripe webhook endpoint of the
-account at that path.
-
-For the tenant's own account an empty `publishable_key` means none is stored. A
-project without Stripe credentials of its own uses the tenant's account; asking for
-such a project gives `404`.
-
-The caller must be owner or administrator of the tenant. Compare
-`/paypalcredentials/{tenant_id}`.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Tenant the credentials belong to. |
-| `project` | query | no | integer | Group id of one of the tenant's projects. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Stored Stripe credentials |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<stripeCredentials>`
-
-```xml
-<stripeCredentials publishable_key='{stripe_publishable_key}' handler_id='{source_id}_{project_id}'/>
-```
-
-#### `400` · text/plain
-
-*project is not a number*
-
-```text
-'project' must be a project group id
-```
-
-*Caller is not tenant owner or administrator*
-
-```text
-Not owner or admin of tenant
-```
-
-#### `404` · text/plain
-
-*project is not a project of the tenant*
-
-```text
-No such project in the tenant
-```
-
-*The project has no Stripe credentials of its own*
-
-```text
-Stripe credentials not configured for this project
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /stripecredentials/{tenant_id} <a id="postv1stripecredentials"></a>
-
-**Set Stripe credentials**
-
-Stores or replaces the Stripe credentials of the caller's tenant, or with `?project=`
-of one of its projects. A project with its own credentials gets its own webhook,
-`/stripehandler_{source_id}_{project_id}`, and purchases of the project's products
-are paid to that account (see
-`POST /users/{user_id}/purchases`).
-
-Attributes of `<stripeCredentials>`:
-
-- `api_key` (required, not empty) — the account's secret or restricted key.
-- `whsec` (required, not empty) — the webhook signing secret.
-- `is_sandbox` (optional) — `true`, `false`, `1` or `0`, default `false`.
-- `publishable_key` (optional) — served to the CloudBackend PaaS checkout. It must
-  start with `pk_test_` when `is_sandbox` is true and with `pk_live_` otherwise. An
-  empty value clears it; when the attribute is left out the stored key is kept, and
-  it must still match `is_sandbox`.
-
-A Stripe account can only be one of the tenant's accounts, because Stripe sends an
-account's events to all of its webhook endpoints. Storing the tenant's own account
-for a project, or a project's account for another project or for the tenant, is
-refused (`400`). The same
-key is always detected; a different key of the same account only when Stripe reports
-the keys' account ids.
-
-Returns 204 with an empty body on success.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Tenant the credentials belong to. |
-| `project` | query | no | integer | Group id of one of the tenant's projects. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-#### Body
-
-`application/xml` (required), root element `<stripeCredentials>`
-
-```xml
-<stripeCredentials api_key="{stripe_api_key}" whsec="{stripe_webhook_secret}" publishable_key="{stripe_publishable_key}" is_sandbox="false" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Credentials stored. Empty body. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-*api_key was empty*
-
-```text
-'api_key' can't be empty
-```
-
-*whsec was empty*
-
-```text
-'whsec' can't be empty
-```
-
-*Invalid is_sandbox*
-
-```text
-'is_sandbox' must be one of: true, false, 1, 0
-```
-
-*publishable_key doesn't match is_sandbox*
-
-```text
-'publishable_key' must start with pk_live_ when 'is_sandbox' is false
-```
-
-*A project given the tenant's own Stripe account*
-
-```text
-This is the tenant's Stripe account, a project uses it when it has no Stripe credentials of its own
-```
-
-*The account is already another project's*
-
-```text
-This Stripe account is already used by project {project_id}
-```
-
-*The account is still kept for a deleted project's existing subscriptions*
-
-```text
-This Stripe account is still used by deleted project {project_id} for its existing subscriptions. DELETE /v1/stripecredentials?project={project_id} frees it, but Stripe then keeps charging those subscriptions while CloudBackend no longer records their renewals and can't cancel or refund them: cancel them in Stripe first
-```
-
-*project is not a number*
-
-```text
-'project' must be a project group id
-```
-
-#### `404` · text/plain
-
-```text
-No such project in the tenant
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<stripeCredentials api_key="{stripe_api_key}" whsec="{stripe_webhook_secret}" publishable_key="{stripe_publishable_key}" is_sandbox="false" />'
-```
-
----
-
-## DELETE /stripecredentials/{tenant_id} <a id="deletev1stripecredentials"></a>
-
-**Delete Stripe credentials**
-
-Removes the Stripe credentials stored for the caller's tenant, or with `?project=` for
-one of its projects. A deleted project's credentials are kept for its existing
-subscriptions and can be removed here too; Stripe then keeps charging those
-subscriptions, but CloudBackend no longer records their renewals and can't cancel or
-refund them, so cancel them in Stripe first. After deleting a project's credentials
-its products are paid to the tenant's account.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant_id` | path | yes | integer | Tenant the credentials belong to. |
-| `project` | query | no | integer | Group id of one of the tenant's projects, also a deleted one. Left out, `0` or the tenant group's id means the tenant's own account. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Credentials deleted. Empty body. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-'project' must be a project group id
-```
-
-#### `404` · text/plain
-
-```text
-No such project in the tenant
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/stripecredentials/{tenant_id}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -4317,7 +2775,15 @@ over a date range. Account types, subscriptions and total users can be included.
 
 The returned `groupByValue` attribute is the year, month, day or hour selected by
 `groupby`. With `groupby=hour`, `groupByValue=3` means the 3:00–4:00 hour after
-`after`.
+`from`.
+
+Each `<users>` element counts the identities created in one period. With
+`premium=true` the counts are split by account type (`type` attribute), and
+`<subscription id>` elements count the identities with each tenant subscription
+product. With `groupby=total` there is no `groupByValue`.
+
+Results for a period that ended in the past may be cached for as long again as the
+time since its end, so recent changes can take a while to show for such a period.
 
 Replaces `/statistictenant/{group_id}/usersgrouped`, which took the tenant as a
 path parameter; this operation always reports on the caller's own tenant.
@@ -4332,14 +2798,14 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupby` | query | no | string | (optional) year, month, day, hour, total |
-| `premium` | query | no | string | (optional) If true, also group by account type / subscription |
+| `groupby` | query | no | string · one of `year`, `month`, `day`, `hour`, `minute`, `second`, `total` · default `month` | Length of the periods to count in. `total` counts the whole range at once. |
+| `premium` | query | no | boolean · default `False` | If true, split the counts by account type and add the tenant subscription products. |
 | `from` | query | no | string | (optional) Start of the period, as unix epoch time, an HTTP or UTC date, or a past timespan such as `30d`. |
 | `until` | query | no | string | (optional) End of the period (exclusive), in the same formats as `from`. Default now. |
-| `activeafter` | query | no | string | (optional) show only users that logged in within timespan after creation |
-| `accounttypes` | query | no | string | (optional) 1 = include account types in result; 0 = do not include them |
-| `subscriptions` | query | no | string | (optional) 1 = include user defined subscriptions in result; 0 = do not include them |
-| `deleted` | query | no | string | (optional) "only" for users deleted in the period, "include" for total users whether created or deleted during the period |
+| `activeafter` | query | no | string | Count only identities that logged in within this time after they were created, as a timespan such as `30d` or a number of seconds. |
+| `accounttypes` | query | no | boolean · default `True` | Include the `<users>` elements. False leaves them out. |
+| `subscriptions` | query | no | boolean · default `True` | Include the `<subscription>` elements (only with `premium=true`). False leaves them out. |
+| `deleted` | query | no | string · one of `only`, `include` | `only` counts only deleted identities, `include` counts deleted and existing ones. Omitted (or any other value): only identities that are not deleted. |
 | `project` | query | no | integer | (optional) Limit the statistics to one project: payments by the share of their purchase's lines that belong to it, subscriptions of its products, and users who are its members (counted from the day they joined). `0` = what is not linked to a project. The project's Owner and Administrators may call this with their project's id. |
 
 ### Responses
@@ -4347,13 +2813,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request — e.g. "Invalid project" or "Invalid query parameters …" (an unreadable `from`, `until` or `groupby`) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.` (`from` not before `until`, or `until` in the future), or `Invalid query parameters: …` for an unreadable parameter (e.g. `from`, `until` or `groupby`). The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<usersGrouped>`
+
+*Default, grouped by month*
+
+```xml
+<usersGrouped><users count="7" groupByValue="12" /></usersGrouped>
+```
+
+*groupby=total*
+
+```xml
+<usersGrouped><users count="1"/></usersGrouped>
+```
+
+*premium=true&groupby=total*
 
 ```xml
 <usersGrouped>
@@ -4363,6 +2842,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <subscription id="sub8" count="1"/>
   <subscription id="sub4" count="1"/>
 </usersGrouped>
+```
+
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4403,16 +2900,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response. The body is a bare count. |
-| `400` | Bad Request — e.g. "Invalid project" or "Invalid query parameters …" (an unreadable `from`, `until` or `groupby`) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.` (`from` not before `until`, or `until` in the future), or `Invalid query parameters: …` for an unreadable parameter (e.g. `from`, `until` or `groupby`). The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 42
+```
+
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4429,7 +2943,8 @@ curl -X GET "https://api.cloudbackend.com/v1/stats/users/active" \
 **Get total login count**
 
 Gets the number of users in the caller's tenant whose total login count falls in
-the given range.
+the given range (`greaterThan`, `lessThan`, or `equal`). The count covers all
+logins ever; `from` and `until` are not applied.
 
 Replaces `/statistictenant/{group_id}/totallogins`.
 
@@ -4443,9 +2958,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `greater` | query | no | string | (optional) count users with more logins than this |
-| `less` | query | no | string | (optional) count users with fewer logins than this |
-| `equal` | query | no | string | (optional) count users with exactly this many logins |
+| `greaterThan` | query | no | integer | Count users with more logins than this. |
+| `lessThan` | query | no | integer | Count users with fewer logins than this. |
+| `equal` | query | no | integer | Count users with exactly this many logins. Can't be combined with `greaterThan` or `lessThan` (`400`). |
 | `deleted` | query | no | string | (optional) "only" for users deleted at some point, "include" for total users whether created or deleted |
 | `project` | query | no | integer | (optional) Limit the statistics to one project: payments by the share of their purchase's lines that belong to it, subscriptions of its products, and users who are its members (counted from the day they joined). `0` = what is not linked to a project. The project's Owner and Administrators may call this with their project's id. |
 
@@ -4454,16 +2969,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response. The body is a bare count of users. |
-| `400` | Bad Request — e.g. "Invalid project" or "Invalid query parameters …" (an unreadable `from`, `until` or `groupby`) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.` (`from` not before `until`, or `until` in the future), or `Invalid query parameters: …` for an unreadable parameter (e.g. `from`, `until` or `groupby`). The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 42
+```
+
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4485,7 +3017,12 @@ separately.
 
 The returned `groupByValue` attribute is the year, month, day or hour selected by
 `groupby`. With `groupby=hour`, `groupByValue=3` means the 3:00–4:00 hour after
-`after`.
+`from`.
+
+Without `from` and `until` the response is the current totals: one
+`<account type count>` per paid account type and one `<subscription id count>` per
+tenant subscription product. With either of them it lists, per period, the accounts
+and subscriptions `<added>` and `<removed>`.
 
 Replaces `/statistictenant/{group_id}/premiumusers`.
 
@@ -4499,12 +3036,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupby` | query | no | string | (optional) year, month, day, hour |
+| `groupby` | query | no | string · one of `year`, `month`, `day`, `hour`, `minute`, `second`, `total` · default `month` | Length of the periods, with `from` or `until`. |
 | `from` | query | no | string | (optional) Start of the period, as unix epoch time, an HTTP or UTC date, or a past timespan such as `30d`. |
 | `until` | query | no | string | (optional) End of the period (exclusive), in the same formats as `from`. Default now. |
-| `accounttypes` | query | no | string | (optional) 1 = include account types in result; 0 = do not include them |
-| `subscriptions` | query | no | string | (optional) 1 = include user defined subscriptions in result; 0 = do not include them |
-| `deleted` | query | no | string | (optional) "only" for deleted users, "include" for deleted and non-deleted users |
+| `accounttypes` | query | no | boolean · default `True` | Include the `<account>` elements (account types). Always left out with `project`, as account types aren't linked to projects. |
+| `subscriptions` | query | no | boolean · default `True` | Include the `<subscription>` elements (tenant subscription products). |
+| `deleted` | query | no | string · one of `only`, `include` | `only` counts only deleted identities, `include` counts deleted and existing ones. Omitted: only identities that are not deleted. |
 | `project` | query | no | integer | (optional) Limit the statistics to one project: payments by the share of their purchase's lines that belong to it, subscriptions of its products, and users who are its members (counted from the day they joined). `0` = what is not linked to a project. The project's Owner and Administrators may call this with their project's id. |
 
 ### Responses
@@ -4512,13 +3049,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request — e.g. "Invalid project" or "Invalid query parameters …" (an unreadable `from`, `until` or `groupby`) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.` (`from` not before `until`, or `until` in the future), or `Invalid query parameters: …` for an unreadable parameter (e.g. `from`, `until` or `groupby`). The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<premiumAccounts>`
+
+*Current totals (no from or until)*
+
+```xml
+<premiumAccounts>
+  <account type="10GB" count="5"/>
+  <subscription id="sub1" count="2"/>
+</premiumAccounts>
+```
+
+*No premium accounts*
+
+```xml
+<premiumAccounts />
+```
+
+*With from, grouped by month*
 
 ```xml
 <premiumAccounts>
@@ -4534,6 +3087,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </premiumAccounts>
 ```
 
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -4543,12 +3114,83 @@ curl -X GET "https://api.cloudbackend.com/v1/stats/users/subscriptions" \
 
 ---
 
+## GET /stats/users/client/{client_name} <a id="getv1statsusersclient"></a>
+
+**Get client user count**
+
+Returns the number of users of a named client (a client name from the tenant's client
+list, see `POST /clients/{tenant_group_id}`),
+as a plain number. The caller needs the statistics read permission in the tenant that
+owns the client (the tenant's owner or administrators).
+
+Replaces `/statisticclient/{clientName}/users` and `/statistics/{clientName}/users`,
+which were two spellings of the same route.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/stats/users/client/{client_name}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `client_name` | path | yes | string | Client to report on, e.g. `cloudme`. |
+| `after` | query | no | string | (optional) Only accounts created after this time, as Unix epoch time or a date. |
+| `before` | query | no | string | (optional) Only accounts created before this time, as Unix epoch time or a date. |
+| `deleted` | query | no | string · one of `omit`, `only`, `include` · default `omit` | (optional) `only` for deleted users, `include` for deleted and non-deleted users; default `omit` (only users that are not deleted). |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The number of users, as plain text (the response has no `Content-Type` header). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `client not found.` (`X-Error-Code` 7027) or `tenant not found.` for an unknown client, or `Forbidden` (`X-Error-Code` 7001) when the caller may not read the statistics of the client's tenant. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · text/plain
+
+```text
+42
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+client not found.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/stats/users/client/{client_name}" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
 ## GET /stats/revenue <a id="getv1statsrevenue"></a>
 
 **Get revenue statistics**
 
-Gets revenue for the caller's tenant, grouped by year, month or day over a date
-range.
+Gets the revenue of the caller's tenant from received payments, per currency and
+period (by the date the payment was received). With `convertToEUR` (the default),
+payments in other currencies are converted to EUR with the ECB rate of the payment
+day; when a rate is missing the call fails with `422`.
 
 Replaces `/statistictenant/{group_id}/revenue`.
 
@@ -4562,13 +3204,13 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupby` | query | no | string | (optional) year, month, day |
+| `groupby` | query | no | string · one of `year`, `month`, `day`, `hour`, `minute`, `second`, `total` · default `month` | Length of the periods. |
 | `from` | query | no | string | (optional) Start of the period, as unix epoch time, an HTTP or UTC date, or a past timespan such as `30d`. |
 | `until` | query | no | string | (optional) End of the period (exclusive), in the same formats as `from`. Default now. |
-| `deleted` | query | no | string | (optional) "only" for users deleted in the period, "include" for total users whether created or deleted during the period |
-| `includeFee` | query | no | string | (optional) if true or 1, include the payment processor fee in the result, i.e. amount = sum - fee |
-| `convertToEUR` | query | no | string | (optional) if true or 1, convert all payments to EUR before returning the result |
-| `sub` | query | no | string | (optional) `sub` for subscriptions only, `one` for non-recurring, `all` for all revenue |
+| `deleted` | query | no | string | Which buyers' payments count: `only` payments by deleted identities, `include` payments by deleted and existing ones. Omitted: only payments by identities that are not deleted. |
+| `includeFee` | query | no | boolean · default `False` | If true, subtract the payment processor's fee, so `amount` is the net revenue. |
+| `convertToEUR` | query | no | boolean · default `True` | If true, convert all payments to EUR (one `<revenue>` per period). False gives one `<revenue>` per currency and period. |
+| `sub` | query | no | string · one of `all`, `sub`, `one` · default `all` | `sub` counts only subscription payments (including usage-based invoices, which are paid monthly), `one` only one-time payments, `all` both. |
 | `project` | query | no | integer | (optional) Limit the statistics to one project: payments by the share of their purchase's lines that belong to it, subscriptions of its products, and users who are its members (counted from the day they joined). `0` = what is not linked to a project. The project's Owner and Administrators may call this with their project's id. |
 
 ### Responses
@@ -4576,11 +3218,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request — e.g. "Invalid project" or "Invalid query parameters …" (an unreadable `from`, `until` or `groupby`) |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.` (`from` not before `until`, or `until` in the future), or `Invalid query parameters: …` for an unreadable parameter (e.g. `from`, `until` or `groupby`). The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `422` | An ECB exchange rate needed for `convertToEUR` is missing; try again later. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<revenues>`
 
@@ -4591,10 +3233,107 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </revenues>
 ```
 
+#### `400` · text/plain
+
+```text
+Invalid project
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `422` · text/plain
+
+```text
+No exchange rate for 2016-02-01, try again later
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/stats/revenue" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## GET /admin/users/total <a id="getv1adminuserstotal"></a>
+
+**Get end user statistics**
+
+Gets the number of end users created per tenant. Requires the caller to be the
+CloudBackend owner or an administrator (`403` "Access denied." otherwise).
+
+Give a time range with `after` and/or `before`. Without one, or with an invalid
+range, the response body is just `0`.
+
+Replaces `/statisticeus`.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/admin/users/total`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `groupby` | query | no | string | (optional) year, month, day, hour, total. Default month. |
+| `after` | query | no | string | (optional) created after date (unix epoch time) |
+| `before` | query | no | string | (optional) created before date (unix epoch time) |
+| `deleted` | query | no | string | (optional) "only" for deleted users, "include" for deleted and non-deleted users |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Successful response |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller is not the CloudBackend owner or an administrator. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<endUserCount>`
+
+```xml
+<endUserCount>
+  <totalResults>2</totalResults>
+  <tenant name="cloudbackend" count="7" groupbyValue="1"/>
+  <tenant name="cloudme" count="20" groupbyValue="3"/>
+</endUserCount>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/admin/users/total" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -4631,11 +3370,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Access denied." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller is not the CloudBackend owner or an administrator. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<deployCount>`
 
@@ -4645,6 +3382,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <tenant name="testtenantcbe" count="1" groupbyValue="1"/>
   <tenant name="bobtenant" count="3" groupbyValue="2"/>
 </deployCount>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4704,7 +3459,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `204` | Credentials stored. No response body. |
 | `400` | `Not owner or admin of tenant`, `Invalid email host`, an invalid or non-SMTP port, a host that does not resolve or resolves to a non-public address, `Invalid email username` or `Invalid email password`. |
 | `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 | `502` | Bad Gateway — the host's DNS lookup failed temporarily; try again later. |
 
 #### `400` · text/plain
@@ -4737,6 +3492,12 @@ Invalid email host
 
 ```text
 You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 #### `502` · text/plain
@@ -4818,10 +3579,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request — "Invalid project", "Invalid query parameters: …" (e.g. "Cannot parse from time; …") or "Invalid time range." |
-| `401` | Unauthorized |
+| `400` | Bad Request — `Invalid project`, `Invalid time range.`, or `Invalid query parameters: …` for an unreadable parameter. The text after `Invalid query parameters:` is currently a list of character codes (`73, 110, 118, …`) rather than readable text. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — the caller may not read the tenant's (or the project's) statistics. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<projects>`
 
@@ -4836,609 +3597,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </projects>
 ```
 
-### Example
+#### `401` · text/plain
 
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/stats/projects" \
-  -H "Authorization: WRAP access_token=<session_token>"
+```text
+You need to provide credentials to access this resource
 ```
 
----
+#### `500` · text/plain
 
-## GET /stripepublishablekey <a id="getv1stripepublishablekey"></a>
-
-**Get the Stripe publishable key**
-
-Returns the Stripe publishable key of the tenant the logged-in identity belongs to, for
-a client that embeds Stripe's checkout. It is the key of the same Stripe account the
-checkout session is created in. Any identity of the tenant may call it; the key is not
-secret. No request body.
-
-With `project`, the key of the account that project's products are bought with: the
-project's own Stripe account if it has credentials, otherwise the tenant's.
-
-The tenant Owner or an Administrator sets the key with the `publishable_key` attribute
-of `POST /stripecredentials/{tenant_id}`.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/stripepublishablekey`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `project` | query | no | integer | (optional) A project group id of the tenant. `0` or the tenant group id means the tenant itself. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The publishable key |
-| `400` | Bad Request — "'project' must be a project group id" |
-| `401` | Unauthorized |
-| `404` | Not Found — "Stripe publishable key not configured", or "No such project in the tenant". |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<stripePublishableKey>`
-
-```xml
-<stripePublishableKey key='pk_live_51Hxxxxxxxxxxxxxxxx'/>
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/stripepublishablekey" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /vat-rates/eu <a id="getv1vatrateseu"></a>
-
-**List EU VAT rates for reverse charge**
-
-Lists the active EU countries whose business customers buy from the caller's tenant
-without being charged VAT (reverse charge), with each country's standard VAT rate. The
-seller's (tenant's) own country is left out, since businesses there are charged VAT.
-Countries are sorted by code and use the VAT-number prefixes, so Greece appears as both
-`EL` and `GR`.
-
-`vat` is the rate in hundredths of a percent: `2000` is 20 %, `2550` is 25.5 %.
-
-The response is XML unless the `Accept` header starts with `application/json`. The
-tenant must have a VAT number
-(`POST /vat-numbers/`), otherwise the
-call fails with `500 The seller has no VAT number`. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/vat-rates/eu`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `Accept` | header | no | string | `application/json` for JSON; anything else gives XML. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The countries and their rates |
-| `401` | Unauthorized |
-| `500` | Internal Server Error — "The seller has no VAT number", or another server error. |
-
-#### `200` · application/json
-
-```json
-{"vat-rates":[{"country":[{"country_code":"AT","vat":"2000"},{"country_code":"BE","vat":"2100"},{"country_code":"FI","vat":"2550"}]}]}
-```
-
-#### `200` · application/xml · `<vat-rates>`
-
-```xml
-<vat-rates>
-  <country>
-    <country_code>AT</country_code>
-    <vat>2000</vat>
-  </country>
-  <country>
-    <country_code>BE</country_code>
-    <vat>2100</vat>
-  </country>
-  <country>
-    <country_code>FI</country_code>
-    <vat>2550</vat>
-  </country>
-</vat-rates>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/vat-rates/eu" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Accept: {accept}"
-```
-
----
-
-## GET /purchase-records <a id="getv1purchaserecords"></a>
-
-**List the tenant's purchase records**
-
-Lists the purchase records of the current tenant's buyers, newest first. A purchase
-record is written for each completed, failed or refunded Stripe or PayPal payment
-and for each cancelled subscription. Records used to be files in the tenant's
-`/System/Purchases` and `/System/UserPurchases/{user_id}` folders; they are now
-stored in CloudBackend's database and can only be read through this API and
-`GET /users/{user_id}/purchase-records`.
-
-Only the Owner and Administrators of the current tenant may call it
-(`403 Access denied.` otherwise). They see the whole record, including the payment
-processor's `fee` and the buyer's `<user>` element.
-
-Filters (all optional, combined with AND):
-
-- `user`: one buyer's records. A user of another tenant gives an empty list.
-- `kind`: `purchase`, `purchase-failed`, `purchase-refunded` or
-  `subscription-cancel` (`400 Invalid kind` otherwise).
-- `start` and `end`: unix epoch seconds (UTC). Records created at or after `start`
-  and before `end`. `0` or no value means no limit.
-
-Paging: `offset` (default `0`) and `count` (default `100`, at most `1000`).
-`total` on `<purchaseRecords>` is the number of matching records before paging.
-
-Each `<purchaseRecord>` has the record's `id`, `kind`, `created` (Atom format, UTC),
-the buyer's `userId` and, when the payment belongs to a purchase, its `purchaseId`.
-It holds the record: a `<purchase>` element (kinds `purchase`, `purchase-failed`,
-`purchase-refunded`) or a `<subscription-cancel>` element, with
-`<paymentProcessor>` (`name` is `stripe` or `paypal`; a completed payment also has
-`gross`, `fee`, `currency`, `transactionId`, a subscription's `subscriptionId`, and
-for Stripe a `receiptUrl`), a `<refund>` for a refunded payment (`reason` is `refund`
-or `chargeback`, `amount`, `currency`, optional `full`, `paymentId`), `<user>`
-(`id`, `firstname`, `lastname`, `email`, `payerId`, `country`), one `<product>` per
-purchased product and `<vat>`. Characters XML can't hold are dropped. A record that
-can't be read is sent as an empty `<purchaseRecord/>` instead of failing the list.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/purchase-records`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user` | query | no | integer | (optional) Only this buyer's records. `0` means all buyers. |
-| `kind` | query | no | string · one of `purchase`, `purchase-failed`, `purchase-refunded`, `subscription-cancel` | (optional) Only records of this kind. |
-| `start` | query | no | integer · default `0` | (optional) Only records created at or after this time, as unix epoch seconds. `0` = no limit. |
-| `end` | query | no | integer · default `0` | (optional) Only records created before this time (exclusive), as unix epoch seconds. `0` = no limit. |
-| `offset` | query | no | integer · default `0` | (optional) Number of matching records to skip. |
-| `count` | query | no | integer · default `100` | (optional) Maximum number of records to return, at most 1000. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The purchase records (zero or more), as the tenant's Owner and Administrators see them |
-| `400` | Bad Request — `Invalid kind`, `count can be at most 1000`, `start and end can't be negative`, or `Invalid value for parameter '…'` (a `user`, `start`, `end`, `offset` or `count` that is not a number) |
-| `401` | Unauthorized |
-| `403` | Forbidden — not an Owner or Administrator of the current tenant |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<purchaseRecords>`
-
-```xml
-<purchaseRecords total='2'>
-  <purchaseRecord id='312' kind='subscription-cancel' created='2026-11-17T09:40:12Z' userId='1001' purchaseId='8812'><subscription-cancel date="2026-11-17T09:40:12Z" purchaseId="8812"><paymentProcessor name="stripe" subscriptionId="sub_1QxYz2AbCdEf"/><user id="1001" firstname="Ann" lastname="Smith" email="ann@example.com" payerId="cus_R4tUv5WxYz" country="SE"/><product quantity="1" id="pro-monthly" price="9.5" currency="EUR" subscription="1" duration="1" description="Pro monthly"/><vat price="2.38" currency="EUR"/></subscription-cancel></purchaseRecord>
-  <purchaseRecord id='311' kind='purchase' created='2026-10-17T09:38:02Z' userId='1001' purchaseId='8812'><purchase type="subscription" date="2026-10-17T09:38:02Z" purchaseId="8812"><paymentProcessor name="paypal" gross="11.88" fee="0.60" currency="EUR" transactionId="5TY12345AB678901C" subscriptionId="I-BW452GLLEP1G"/><user id="1001" firstname="Ann" lastname="Smith" email="ann@example.com" payerId="Q8ZK3V5LXYZ2A" country="SE"/><product quantity="1" id="pro-monthly" price="9.5" currency="EUR" subscription="1" duration="1" description="Pro monthly"/><vat price="2.38" currency="EUR"/></purchase></purchaseRecord>
-</purchaseRecords>
-```
-
-#### `400` · text/plain
-
-*Unknown kind*
-
-```text
-Invalid kind
-```
-
-*count over 1000*
-
-```text
-count can be at most 1000
-```
-
-*start is not a number*
-
-```text
-Invalid value for parameter 'start'
-```
-
-*Negative start or end*
-
-```text
-start and end can't be negative
-```
-
-#### `403` · text/plain
-
-```text
-Access denied.
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/purchase-records" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /users/{user_id}/purchase-records <a id="getv1userspurchaserecords"></a>
-
-**List a user's purchase records**
-
-Lists `{user_id}`'s purchase records, newest first: one per completed, failed or
-refunded Stripe or PayPal payment and per cancelled subscription. Records used to be
-files in `/System/UserPurchases/{user_id}`; they are now stored in CloudBackend's
-database.
-
-The caller must be the user itself, or an Owner or Administrator of the user's tenant
-(the current tenant); `403 Access denied.` otherwise, also for an unknown user.
-
-What the caller sees:
-
-- The user itself (the buyer) gets each record without the payment processor's
-  `fee` and without the `<user>` element (name, e-mail, payment processor customer
-  id). This also applies when an Owner or Administrator lists their own records.
-- The tenant's Owner and Administrators get the whole record, as with
-  `GET /purchase-records`.
-
-Takes the same `kind`, `start`, `end`, `offset` and `count` parameters, with the same
-errors, as `GET /purchase-records`; see there for the record format. `total` on
-`<purchaseRecords>` is the number of matching records before paging.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/purchase-records`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The buyer. |
-| `kind` | query | no | string · one of `purchase`, `purchase-failed`, `purchase-refunded`, `subscription-cancel` | (optional) Only records of this kind. |
-| `start` | query | no | integer · default `0` | (optional) Only records created at or after this time, as unix epoch seconds. `0` = no limit. |
-| `end` | query | no | integer · default `0` | (optional) Only records created before this time (exclusive), as unix epoch seconds. `0` = no limit. |
-| `offset` | query | no | integer · default `0` | (optional) Number of matching records to skip. |
-| `count` | query | no | integer · default `100` | (optional) Maximum number of records to return, at most 1000. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The user's purchase records (zero or more); the buyer's own view shown |
-| `400` | Bad Request — `Invalid kind`, `count can be at most 1000`, `start and end can't be negative`, or `Invalid value for parameter '…'` (a `start`, `end`, `offset` or `count` that is not a number) |
-| `401` | Unauthorized |
-| `403` | Forbidden — not the user itself or an Owner or Administrator of the user's tenant |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<purchaseRecords>`
-
-*Called by the user itself (no fee, no user)*
-
-```xml
-<purchaseRecords total='1'>
-  <purchaseRecord id='311' kind='purchase' created='2026-10-17T09:38:02Z' userId='1001' purchaseId='8812'><purchase type="subscription" date="2026-10-17T09:38:02Z" purchaseId="8812"><paymentProcessor name="paypal" gross="11.88" currency="EUR" transactionId="5TY12345AB678901C" subscriptionId="I-BW452GLLEP1G"/><product quantity="1" id="pro-monthly" price="9.5" currency="EUR" subscription="1" duration="1" description="Pro monthly"/><vat price="2.38" currency="EUR"/></purchase></purchaseRecord>
-</purchaseRecords>
-```
-
-*Called by an Owner or Administrator of the user's tenant*
-
-```xml
-<purchaseRecords total='1'>
-  <purchaseRecord id='311' kind='purchase' created='2026-10-17T09:38:02Z' userId='1001' purchaseId='8812'><purchase type="subscription" date="2026-10-17T09:38:02Z" purchaseId="8812"><paymentProcessor name="paypal" gross="11.88" fee="0.60" currency="EUR" transactionId="5TY12345AB678901C" subscriptionId="I-BW452GLLEP1G"/><user id="1001" firstname="Ann" lastname="Smith" email="ann@example.com" payerId="Q8ZK3V5LXYZ2A" country="SE"/><product quantity="1" id="pro-monthly" price="9.5" currency="EUR" subscription="1" duration="1" description="Pro monthly"/><vat price="2.38" currency="EUR"/></purchase></purchaseRecord>
-</purchaseRecords>
-```
-
-*No records*
-
-```xml
-<purchaseRecords total="0" />
-```
-
-#### `400` · text/plain
-
-```text
-Invalid kind
-```
-
-#### `403` · text/plain
-
-```text
-Access denied.
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/purchase-records" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /commission-rates <a id="getv1commissionrates"></a>
-
-**List the commission rates of the tenant's sales**
-
-Lists the commission rules in force now that can apply to the caller's tenant's sales.
-
-CloudBackend takes a commission on each payment the tenant's buyers make for the
-tenant's account types and products (by Stripe, PayPal or invoice): a percentage of
-the price without VAT. The payment processor's fee is not deducted, and a refund takes
-back the commission of the refunded part. Each line of a payment gets the rate of the
-most specific rule that matches it and was in force when the payment was received.
-A rule for this tenant beats the general ones; after that a rule naming a product
-beats one naming a project, then the item kind, the payment method and the owner's
-account type. A line that no rule matches has no commission. The rules are set by
-CloudBackend and can't be changed with the API.
-
-The commissions of a month are invoiced to the tenant's owner as a commission invoice
-(see `GET /users/{user_id}/invoices`).
-A month whose commissions add up to less than 1 EUR is carried over to a later month.
-Each payment's commission is listed by
-`GET /reports/commission/{month}`.
-
-`<commissionRates>` has the tenant id (`tenant`) and the tenant owner's CloudBackend
-account type (`ownerAccountType`, e.g. `PROF`; empty if unknown). Each `<rule>`, in
-id order, has:
-
-- `id`: the rule's id.
-- `rate`: the commission in percent with two decimals: `5.00` is 5 %, `2.50` is 2.5 %.
-- `from`: when the rule came into force, `YYYY-MM-DD HH:MM:SS` (UTC).
-- What the rule is limited to. A missing attribute matches anything:
-  - `tenant`: only this tenant's sales.
-  - `ownerAccountType`: only while the tenant's owner has this account type.
-  - `project`: only sales of products of this project (group id).
-  - `kind`: `account-type` (account type products), `product` (tenant products), or
-    empty for lines that are neither.
-  - `product`: the tenant product id or account type name.
-  - `paymentMethod`: `invoice`, `paypal` or `stripe`.
-
-Rules of other tenants and rules for another owner account type are not listed.
-
-Only the tenant Owner or an Administrator may call it
-(`400 Not owner or admin of tenant` otherwise). The trailing slash is optional.
-Works for blocked tenants too. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/commission-rates`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The commission rules in force (zero or more) |
-| `400` | Bad Request — the caller is not owner or administrator of a tenant |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<commissionRates>`
-
-```xml
-<commissionRates tenant='762' ownerAccountType='PROF'>
-  <rule id='1' rate='10.00' from='2025-11-01 00:00:00'/>
-  <rule id='2' rate='5.00' tenant='762' from='2025-11-01 00:00:00'/>
-  <rule id='4' rate='2.50' tenant='762' kind='product' paymentMethod='invoice' from='2026-01-01 00:00:00'/>
-</commissionRates>
-```
-
-#### `400` · text/plain
-
-```text
-Not owner or admin of tenant
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/commission-rates" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /reports/commission/{month} <a id="getv1reportscommission"></a>
-
-**Get the tenant's commission report of a month**
-
-Lists the commission CloudBackend takes on each of the caller's tenant's payments
-received in a calendar month (UTC), with the month's totals in EUR. Refunds are
-payments too: they have negative amounts and take back their share of the commission.
-The rules are described under
-`GET /commission-rates`.
-
-A payment is listed once its commission has been computed, which CloudBackend does
-once a day, so the newest payments may not be listed yet. A month without payments
-gives an empty `<commissionReport>`.
-
-`<commissionReport>` has the `month`, the `tenant` id, `currency` (always `EUR`),
-`sales` (the prices without VAT, in EUR) and `commission` (in EUR). Amounts have two
-decimals.
-
-Each `<payment>`, oldest first, has its `id`, when it was `received`
-(`YYYY-MM-DD HH:MM:SS`, UTC), the buyer (`user`), the `purchase` id, the
-`paymentMethod` (`invoice`, `paypal` or `stripe`), the payment processor's
-`transaction` id, for a refund `refunds` (the transaction id of the refunded payment),
-and the payment's `currency` and `total` (with VAT).
-
-Each `<line>` of a payment has:
-
-- `line`: the purchased line's number, from `0`.
-- `kind`: `account-type`, `product` or empty; `product`: the product id or account
-  type name, or empty; `project`: the project's group id, `0` for none.
-- `base`: the price without VAT in the payment's currency, `rate`: the commission in
-  percent, `commission`: the commission in the payment's currency.
-- `eurRate`: the ECB rate used, units of the payment's currency per EUR (`1` for
-  EUR); `baseEur` and `commissionEur`: the same amounts in EUR.
-- `billed`: the month (`YYYY-MM`) of the commission invoice the line was billed on.
-  Missing while the line is not billed yet, e.g. a month under 1 EUR that is carried
-  over.
-
-Only the tenant Owner or an Administrator may call it
-(`400 Not owner or admin of tenant` otherwise). The trailing slash is optional.
-Works for blocked tenants too. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/reports/commission/{month}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `month` | path | yes | string · pattern `^[0-9]{4}-(0[1-9]\|1[0-2])$` | The month, `YYYY-MM` (e.g. `2025-10`). Any other value gives `404 Unknown API endpoint`. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The month's commissions |
-| `400` | Bad Request — the caller is not owner or administrator of a tenant |
-| `401` | Unauthorized |
-| `404` | Not Found — `{month}` is not a valid `YYYY-MM` month |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<commissionReport>`
-
-*Three payments and a refund at 5 %*
-
-```xml
-<commissionReport month='2025-10' tenant='762' currency='EUR' sales='20.00' commission='1.00'>
-  <payment id='12' received='2025-10-03 10:00:00' user='3' purchase='800201' paymentMethod='paypal' transaction='PAYPAL800201' currency='EUR' total='12.55'>
-    <line line='0' kind='' product='' project='0' base='10.00' rate='5.00' commission='0.50' eurRate='1' baseEur='10.00' commissionEur='0.50' billed='2025-10'/>
-  </payment>
-  <payment id='13' received='2025-10-06 10:00:00' user='3' purchase='800202' paymentMethod='stripe' transaction='pi_monthly800202' currency='EUR' total='12.50'>
-    <line line='0' kind='' product='' project='0' base='10.00' rate='5.00' commission='0.50' eurRate='1' baseEur='10.00' commissionEur='0.50' billed='2025-10'/>
-  </payment>
-  <payment id='16' received='2025-10-07 10:00:00' user='3' purchase='800203' paymentMethod='stripe' transaction='pi_monthly800203' currency='EUR' total='10.00'>
-    <line line='0' kind='' product='' project='0' base='10.00' rate='5.00' commission='0.50' eurRate='1' baseEur='10.00' commissionEur='0.50' billed='2025-10'/>
-  </payment>
-  <payment id='17' received='2025-10-20 10:00:00' user='3' purchase='800203' paymentMethod='stripe' transaction='re_monthly800203' refunds='pi_monthly800203' currency='EUR' total='-10.00'>
-    <line line='0' kind='' product='' project='0' base='-10.00' rate='5.00' commission='-0.50' eurRate='1' baseEur='-10.00' commissionEur='-0.50' billed='2025-10'/>
-  </payment>
-</commissionReport>
-```
-
-*A month without payments*
-
-```xml
-<commissionReport month='2025-09' tenant='762' currency='EUR' sales='0.00' commission='0.00'/>
-```
-
-#### `400` · text/plain
-
-```text
-Not owner or admin of tenant
-```
-
-#### `404` · text/plain
-
-```text
-Unknown API endpoint
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/reports/commission/{month}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /reports/invalid-vat-numbers <a id="getv1reportsinvalidvatnumbers"></a>
-
-**List buyers with invalid VAT numbers**
-
-Lists the caller's tenant's buyers whose current billing VAT number the EU VIES service
-said is invalid in its latest answer.
-
-CloudBackend checks a VAT number with VIES when the billing information is saved or a
-purchase is made, and checks again, about every 30 days, the reverse-charged numbers
-of buyers with an active subscription. A check that VIES could not answer doesn't
-count. A buyer whose number is invalid is still reverse charged: their subscription
-is not changed, so the tenant may want to contact them.
-
-Each `<vatNumber>`, latest check first, has the buyer's `user` id and `username`, the
-billing `name`, the VAT `number` as entered, the `country` (VIES country code, `EL`
-for Greece), when it was `checked` (`YYYY-MM-DD HH:MM:SS`, UTC), why it was checked
-(`reason`: `billing`, `usage-invoice` or `recheck`), and `lastValid`, the last time
-VIES said the same number was valid (missing if never). Deleted users are left out.
-
-Only the tenant Owner or an Administrator may call it
-(`400 Not owner or admin of tenant` otherwise). The trailing slash is optional.
-Works for blocked tenants too. No request body.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/reports/invalid-vat-numbers`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The buyers with an invalid VAT number (zero or more) |
-| `400` | Bad Request — the caller is not owner or administrator of a tenant |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<invalidVatNumbers>`
-
-*One buyer whose number was valid before*
-
-```xml
-<invalidVatNumbers tenant='762'>
-  <vatNumber user='4021' username='buyer@example.com' name='Example GmbH' number='DE123456789' country='DE' checked='2026-11-19 03:12:40' reason='recheck' lastValid='2026-10-18 03:10:02'/>
-</invalidVatNumbers>
-```
-
-*No invalid numbers*
-
-```xml
-<invalidVatNumbers tenant='762'/>
-```
-
-#### `400` · text/plain
-
-```text
-Not owner or admin of tenant
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/reports/invalid-vat-numbers" \
+curl -X GET "https://api.cloudbackend.com/v1/stats/projects" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 

@@ -6,7 +6,12 @@
 
 **Rename a drive**
 
-Renames a drive. Only extra drives can have their sysname changed.
+Renames one of the caller's own drives: sets its `sysname` (the short name used in
+paths) and its display `name`. Both are required. Only `extra-drive` and `blob-drive`
+drives can be renamed; the four system drives (`home`, `library`, `incoming`,
+`outgoing`) give `400` "Can only change sysname on extra drives", and a drive the
+caller does not own (also a group drive) gives `403`. Any identity may call it for its
+own drives. See Drive.
 
 ### Request
 
@@ -30,16 +35,36 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Drive renamed successfully |
-| `400` | Bad request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Drive renamed |
+| `400` | Bad Request — "Missing drive ID." (no `<drive id>`), "Missing sysname", "Missing name", or "Can only change sysname on extra drives" (a system drive) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Forbidden": the drive belongs to someone else |
+| `404` | Not Found — "Drive not found": unknown drive id |
+| `409` | Conflict — "Drive sysname already taken" |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<renameDriveResponse>`
+
+```xml
+<renameDriveResponse>OK</renameDriveResponse>
+```
 
 #### `400` · text/plain
 
 ```text
 Can only change sysname on extra drives
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -61,11 +86,16 @@ curl -X PUT "https://api.cloudbackend.com/v1/drive" \
 
 **List drives**
 
-Lists the drives for a user. Returns drive details including quota, size, and system type.
+Lists an identity's drives with their quota, size and type (fields: see
+Drive): the home, library, incoming and outgoing drives and any extra
+drives. Group drives are not included; use
+`GET /driveinfo` with the group's drive id.
 
-Without `userid` (or with your own id) your own drives are listed. To list another
-user's drives, the caller must be the owner or an administrator of that user's
-tenant (`403` otherwise). An unknown `userid` gives `400` ("Invalid user id").
+`userid` is required: pass your own identity id to list your own drives (without it
+the server answers `400`). To list another identity's drives the caller must be the
+owner or an administrator of that identity's tenant (`403` otherwise).
+
+The response has no `Content-Type` header; parse it as XML.
 
 ### Request
 
@@ -77,18 +107,17 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `userid` | query | no | integer · default `0` | User whose drives are listed. |
+| `userid` | query | yes | integer | Identity whose drives are listed; use your own identity id to list your own drives. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | List of drives |
-| `400` | Bad Request — "Invalid user id" (unknown `userid`). |
-| `401` | Unauthorized |
-| `403` | Forbidden — `userid` is another user, and the caller is not the owner or an administrator of that user's tenant. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing user id or group id" (no `userid`, or `0`) or "Invalid user id" (unknown identity). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Forbidden": `userid` is another identity, and the caller is not the owner or an administrator of its tenant. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<listDrivesResponse>`
 
@@ -155,10 +184,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </listDrivesResponse>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/drive" \
+curl -X GET "https://api.cloudbackend.com/v1/drive?userid={userid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -175,14 +216,15 @@ The body names the drive in one of two ways:
 
 | Element | Description |
 |---|---|
-| `<username>` | The home drive of this identity in the caller's tenant. |
+| `<username>` | The home drive of this identity in the caller's tenant. An unknown username gives `404` "Drive not found". |
 | `<driveid>` | A drive by id. Used when `<username>` is left out. The drive must belong to the caller's tenant: the home or other drive of an identity of the tenant, or the drive of the tenant's group or of any group under it (subgroups and projects). Any other drive, also one that exists in another tenant, gives `404` "Drive not found". |
 | `<quota>` | Required. The new quota in bytes. |
 | `<override>` | Optional, default `false`. `true` allows a quota below the drive's current size. |
 
 A drive that is over its new quota keeps its objects, but uploads and writes that
 grow it are refused until it is back under the quota; see
-`PUT /objectsave`.
+`PUT /objectsave`. Setting the quota it
+already has returns `200`.
 
 ### Request
 
@@ -194,11 +236,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<resizeDrive>`
 
+*Resize an identity's home drive*
+
 ```xml
 <resizeDrive>
   <quota>{bytes}</quota>
   <username>{username}</username>
   <override>false</override>
+</resizeDrive>
+```
+
+*Resize a drive by id, below its current size*
+
+```xml
+<resizeDrive>
+  <driveid>30064771412</driveid>
+  <quota>178257920</quota>
+  <override>true</override>
 </resizeDrive>
 ```
 
@@ -208,14 +262,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Drive resized |
 | `400` | Bad Request — "Missing username or drive ID." (neither `<username>` nor `<driveid>`), "Missing drive ID." (no `<quota>`), "New quota is lower then current drive useage" (without `<override>true</override>`) or "Not owner or admin of tenant". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Not Found — "Drive not found": the drive does not exist, or `<driveid>` names a drive outside the caller's tenant. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<resizeDriveResponse>`
 
 ```xml
 <resizeDriveResponse>OK</resizeDriveResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -237,7 +303,12 @@ curl -X PATCH "https://api.cloudbackend.com/v1/drive" \
 
 **Get drive info**
 
-Gets detailed information about a specific drive including quota, size, and lock status.
+Returns one drive (same fields as `GET /drive`; see
+Drive). The caller needs read access to the drive's root container:
+its own drives and the drives of groups it can read. A tenant owner or administrator
+who wants a member's drives uses `GET /drive?userid=…` instead.
+
+The response has no `Content-Type` header; parse it as XML.
 
 ### Request
 
@@ -249,16 +320,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `driveid` | query | no | integer · default `0` | Drive to describe. |
+| `driveid` | query | yes | integer | Drive to describe. Missing or `0` gives `404`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Drive information |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Invalid or incomplete XML in the request." (a `driveid` that is not a number) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Drive access denied." (no read access to the drive's root container) |
+| `404` | Not Found — "Drive not found" (unknown, missing or `0` `driveid`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getDriveInfoResponse>`
 
@@ -281,10 +354,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </getDriveInfoResponse>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/driveinfo" \
+curl -X GET "https://api.cloudbackend.com/v1/driveinfo?driveid={driveid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -294,16 +379,17 @@ curl -X GET "https://api.cloudbackend.com/v1/driveinfo" \
 
 **Set the drive maximum upload size**
 
-Sets the maximum per-file upload size for a named user's drive.
+Sets the maximum size of a single upload (`maxFileSize`, see Drive) on
+the home drive of the identity `<username>` in the caller's tenant. `<fileSize>` is
+in bytes.
 
-The target drive is identified by `<username>`, not by a drive id. `<fileSize>`
-is in bytes.
+The caller must be the owner or an administrator of the tenant (otherwise `400`
+"Not owner or admin of tenant"; this call does not use `403`).
 
-The caller must be the tenant owner or an administrator of the tenant; the signup
-source is resolved from the caller before the change is applied.
-
-By default the new limit may not be lower than the drive's current largest file.
-Set `<override>true</override>` to apply a lower limit anyway.
+Raising the limit (or setting the same value) needs no flag. Lowering it needs
+`<override>true</override>`; otherwise the call fails with `400` "New max file size
+is lower then current file size" (the check compares with the current limit, not
+with existing files). Existing larger objects are kept.
 
 ### Request
 
@@ -315,14 +401,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<updateDriveMaxFileSize>`
 
-```xml
-<updateDriveMaxFileSize>
-  <username>{username}</username>
-  <fileSize>{bytes}</fileSize>
-</updateDriveMaxFileSize>
-```
-
-*Raise the limit for a user*
+*Raise the limit for an identity*
 
 ```xml
 <updateDriveMaxFileSize>
@@ -331,7 +410,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </updateDriveMaxFileSize>
 ```
 
-*Lower the limit past the current largest file*
+*Lower the limit*
 
 ```xml
 <updateDriveMaxFileSize>
@@ -346,10 +425,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Maximum upload size updated |
-| `400` | Bad Request. Returned both when the caller lacks permission and when the new limit is rejected — this endpoint does not use 403. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing username." (no `<username>`), "Missing drive ID." (no `<fileSize>`), "New max file size is lower then current file size" (lowering without `<override>true</override>`) or "Not owner or admin of tenant". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "Drive not found" (unknown `<username>`) |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateDriveMaxFileSizeResponse>`
 
@@ -365,10 +444,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Not owner or admin of tenant
 ```
 
-*New limit is below the drive's current largest file*
+*New limit is below the current limit and no override*
 
 ```text
 New max file size is lower then current file size
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -379,7 +470,7 @@ curl -X PUT "https://api.cloudbackend.com/v1/driveuploadsize" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<updateDriveMaxFileSize>
   <username>{username}</username>
-  <fileSize>{bytes}</fileSize>
+  <fileSize>157286401</fileSize>
 </updateDriveMaxFileSize>'
 ```
 

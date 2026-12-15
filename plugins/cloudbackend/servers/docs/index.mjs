@@ -21,7 +21,7 @@ import { buildXios3Reference } from './xios3-reference.mjs';
 import { listText, pieceText, piecesOf, searchLibrary } from './library.mjs';
 
 const PORTAL = (process.env.CBE_DOCS_PORTAL || 'https://robinsbackend-robinsbackend-portal.cloudbackend.cloud').replace(/\/$/, '');
-const VERSION = '2026.12.8';
+const VERSION = '2026.12.15';
 const PREFIX = { xios: 'xios3', cloudbackend: 'cloudbackend' };
 
 // ---- the published data, fetched once per session --------------------------------------------------------------
@@ -87,11 +87,12 @@ async function docs({ query }) {
 const restOps = async () => (await topics()).filter((t) => t.corpus === 'cloudbackend' && t.type === 'rest-operation');
 const tagOf = (t) => t.path.split('/')[1];
 // Placeholders match whatever they are called ("/users/{uid}" or "/users/:uid" for "/users/{user_id}") and the
-// API's /v1 prefix is ignored, and so is the optional digit of /ws[0_9]/... (found as /ws/...; /ws2/... is an operation
-// of its own), as in the cloudbackend-docs server. tests/mcpb.test.mjs checks that no two operations collide this way.
+// API's /v1 prefix is ignored. "/ws, /ws0 ... /ws9 are aliases of /ws2" (specification 1.1), likewise /wsg and
+// /createportshare, so each is found as the 2 form, as in the cloudbackend-docs server. tests/mcpb.test.mjs checks
+// that no two operations collide this way.
 const restName = (s) => s.toLowerCase().replace(/\s+/g, ' ').trim()
   .replace(/\{[^}]*\}/g, '{}').replace(/\/:[\w-]+/g, '/{}').replace(/(^|\s)\/v1(?=\/)/, '$1')
-  .replace(/\[0_9\]/g, '');
+  .replace(/\/(wsg|ws|createportshare)\d?(?=\/|$)/g, (_, w) => `/${w}2`);
 async function rest({ names }) {
   const ops = await restOps(), out = [];
   for (const raw of String(names || '').split(',').map((s) => s.trim()).filter(Boolean)) {

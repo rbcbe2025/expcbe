@@ -112,6 +112,14 @@ Declared in the manifest's `<components>` and placed last in the root panel; bot
 - **`<screen name="screen"/>`** (`CA_Screen`): no visible part. `getValue()` is `phone`, `tablet` or
   `desktop`; the `Screen` event carries the new name as the property `screen` (`{#App#screen%screen}`);
   the body gets `data-screen="…"` for CSS.
+  `account="true"` (off by default; added 2026-12-13) adds the one visible part: while someone is signed in, a round
+  button with their initial in the bottom right corner (56 px up on a phone, over a tab bar); a tap opens "Signed in
+  as <name>" and **Sign out**, the runtime's own sign-out, so the app returns to its login screen. Use it when the app
+  has no Sign out of its own. `signedInText=` and `signOutText=` change the words; `accountLift="N"` lifts the button
+  N px more where the app's own control sits in that corner (a chat's Send). Measured 2026-12-13 on 42 apps' previews
+  at 1280 and 390 px: the top right corner covered the app's own main button in 28 of them, the bottom right a real
+  control in 2. The button, the card and the lift were looked at in four apps with a signed-in profile put in place;
+  Sign out itself on a tenant is not yet run.
 
 Measured 2026-10-09: `callMethod` passes its `param` children to the method in order; the runtime answers
 `setProperty("value", …)` by calling the component's `setValue`, so a component must not set that property

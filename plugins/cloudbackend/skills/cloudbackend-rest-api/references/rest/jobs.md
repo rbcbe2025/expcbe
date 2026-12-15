@@ -6,11 +6,10 @@
 
 **List jobs**
 
-Lists all asynchronous jobs belonging to the calling user.
-
-Each `<job>` carries its lifecycle state; see
-`GET /jobs/{job_id}` for the meaning of the
-individual fields.
+Lists the caller's jobs in all states, including finished jobs until they are
+cleaned up (see Jobs). No paging. The list entries have no `<result>`
+or `<error>` children; use `GET /jobs/{job_id}`
+for those and for the meaning of the fields. Without jobs the response is `<jobs/>`.
 
 ### Request
 
@@ -23,38 +22,50 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The caller's jobs |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<jobs>`
 
 ```xml
 <jobs>
   <job>
-    <id>SWY0X55ZBK93</id>
-    <kind>another job</kind>
-    <status>pending</status>
-    <source>image processing</source>
-    <progress>0</progress>
-    <created>2026-08-03 09:00:58</created>
-    <updated>2026-08-03 09:00:58</updated>
-    <expires>2026-08-04 09:00:58</expires>
-    <completed>NULL</completed>
-    <owner_id>18446744073709551605</owner_id>
+    <id>7M2QK9XD4BT1</id>
+    <kind>copyFolder</kind>
+    <status>complete</status>
+    <source>8589936010</source>
+    <progress>100</progress>
+    <created>2026-12-08 09:00:58</created>
+    <updated>2026-12-08 09:01:00</updated>
+    <expires>2026-12-09 09:00:58</expires>
+    <completed>2026-12-08 09:01:00</completed>
+    <owner_id>12884901977</owner_id>
   </job>
   <job>
-    <id>ZTK9EW8D80PG</id>
-    <kind>some job</kind>
-    <status>pending</status>
-    <source>testing</source>
-    <progress>0</progress>
-    <created>2026-08-03 09:00:58</created>
-    <updated>2026-08-03 09:00:58</updated>
-    <expires>2026-08-04 09:00:58</expires>
+    <id>4AP4VDDPQSB1</id>
+    <kind>copyFolder</kind>
+    <status>processing</status>
+    <source>8589936020</source>
+    <progress>40</progress>
+    <created>2026-12-08 09:05:12</created>
+    <updated>2026-12-08 09:05:20</updated>
+    <expires>2026-12-09 09:05:12</expires>
     <completed>NULL</completed>
-    <owner_id>18446744073709551605</owner_id>
+    <owner_id>12884901977</owner_id>
   </job>
 </jobs>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -70,28 +81,28 @@ curl -X GET "https://api.cloudbackend.com/v1/jobs" \
 
 **Get job details**
 
-Returns the current state of one asynchronous job.
+Returns the current state of one of the caller's jobs (see Jobs).
 
 #### Fields
 
 | Element | Description |
 |---|---|
-| `id` | Job identifier |
-| `kind` | What kind of job this is |
-| `status` | Lifecycle state — observed values are `pending`, `complete` and `failed` |
-| `source` | What submitted the job |
+| `id` | Job id |
+| `kind` | `copyFolder` for container copies |
+| `status` | `pending`, `processing`, `aborting`, `complete` or `failed` (see Jobs) |
+| `source` | For `copyFolder`, the id of the source container |
 | `progress` | Completion percentage, 0–100 |
 | `created` / `updated` | Timestamps, `YYYY-MM-DD HH:MM:SS` |
-| `expires` | When the job record is discarded |
-| `completed` | Completion timestamp, or the literal string `NULL` while the job is unfinished |
-| `owner_id` | Owning user |
+| `expires` | When the job record can be discarded (24 hours after `created`) |
+| `completed` | Completion time; the literal string `NULL` while the job is unfinished, and also for a failed job |
+| `owner_id` | The identity that started the job |
 
-A finished job additionally carries `<result>` with a `result_url` to fetch the
-output from, and that result has its own `expires`. A failed job carries
-`<error>` with a `message` and the time it `occurred`.
-
-**`<result>` and `<error>` are not mutually exclusive** — a job may produce a
-result and still report a non-critical error.
+A complete job carries `<result>`: `result_url` is, for `copyFolder`, the absolute
+URL of the new container (`https://…/v1/folders/{parent_id}/{new_container_id}`);
+the result has its own `expires`, 24 hours after it was made. A failed job carries
+`<error>` with `id`, `job_id`, `message` (up to 512 characters) and the time it
+`occurred`; an aborted job has the message `Aborted`. A job has either `<result>`
+or `<error>`.
 
 ### Request
 
@@ -103,95 +114,98 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `job_id` | path | yes | string | Job identifier, as returned by `GET /jobs`. |
+| `job_id` | path | yes | string · pattern `^[0-9A-HJKMNP-TV-Z]{12}$` | Job id, a 12-character id (digits and upper-case letters, without I, L, O and U). |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | The job's current state |
-| `401` | Unauthorized |
-| `404` | No job with that id, or it has expired |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "job not found": no job with that id started by the caller (also another identity's job, or one already cleaned up). "Unknown API endpoint" if the id is not a 12-character job id. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<job>`
 
-```xml
-<job>
-  <id>{job_id}</id>
-  <kind>{kind}</kind>
-  <status>pending</status>
-  <source>{source}</source>
-  <progress>0</progress>
-  <created>{datetime}</created>
-  <updated>{datetime}</updated>
-  <expires>{datetime}</expires>
-  <completed>NULL</completed>
-  <owner_id>{user_id}</owner_id>
-</job>
-```
-
-*Completed job, with a result*
+*Completed copy, with a result*
 
 ```xml
 <job>
-  <id>ZMAWS27AKBW4</id>
-  <kind>some job</kind>
+  <id>7M2QK9XD4BT1</id>
+  <kind>copyFolder</kind>
   <status>complete</status>
-  <source>testing</source>
+  <source>8589936010</source>
   <progress>100</progress>
-  <created>2026-08-03 09:07:13</created>
-  <updated>2026-08-03 09:07:13</updated>
-  <expires>2026-08-04 09:07:13</expires>
-  <completed>2026-08-03 09:07:13</completed>
-  <owner_id>18446744073709551605</owner_id>
+  <created>2026-12-08 09:00:58</created>
+  <updated>2026-12-08 09:01:00</updated>
+  <expires>2026-12-09 09:00:58</expires>
+  <completed>2026-12-08 09:01:00</completed>
+  <owner_id>12884901977</owner_id>
   <result>
-    <job_id>ZMAWS27AKBW4</job_id>
-    <result_url>/result/url</result_url>
-    <expires>2026-08-03 09:07:14</expires>
-    <created>2026-08-03 09:07:13</created>
+    <job_id>7M2QK9XD4BT1</job_id>
+    <result_url>https://api.cloudbackend.com/v1/folders/8589935539/8589936012</result_url>
+    <expires>2026-12-09 09:01:00</expires>
+    <created>2026-12-08 09:01:00</created>
   </result>
 </job>
 ```
 
-*Failed job, with an error*
+*Failed copy, with an error*
 
 ```xml
 <job>
   <id>4AP4VDDPQSB1</id>
-  <kind>some job</kind>
+  <kind>copyFolder</kind>
   <status>failed</status>
-  <source>testing</source>
+  <source>8589936020</source>
   <progress>0</progress>
-  <created>2026-08-03 09:00:58</created>
-  <updated>2026-08-03 09:00:58</updated>
-  <expires>2026-08-04 09:00:58</expires>
+  <created>2026-12-08 09:05:12</created>
+  <updated>2026-12-08 09:05:13</updated>
+  <expires>2026-12-09 09:05:12</expires>
   <completed>NULL</completed>
-  <owner_id>18446744073709551605</owner_id>
+  <owner_id>12884901977</owner_id>
   <error>
-    <id>it's me</id>
+    <id>Q8N3T6WZ0RMA</id>
     <job_id>4AP4VDDPQSB1</job_id>
-    <message>ran out of steam</message>
-    <occurred>2026-08-03 09:00:58</occurred>
+    <message>Destination drive does not have enough storage space for this: it needs 600.00 bytes and 400.00 bytes is free.</message>
+    <occurred>2026-12-08 09:05:13</occurred>
   </error>
 </job>
 ```
 
-*Job still running*
+*Copy still running*
 
 ```xml
 <job>
-  <id>SWY0X55ZBK93</id>
-  <kind>another job</kind>
-  <status>pending</status>
-  <source>image processing</source>
-  <progress>0</progress>
-  <created>2026-08-03 09:00:58</created>
-  <updated>2026-08-03 09:00:58</updated>
-  <expires>2026-08-04 09:00:58</expires>
+  <id>4AP4VDDPQSB1</id>
+  <kind>copyFolder</kind>
+  <status>processing</status>
+  <source>8589936020</source>
+  <progress>40</progress>
+  <created>2026-12-08 09:05:12</created>
+  <updated>2026-12-08 09:05:20</updated>
+  <expires>2026-12-09 09:05:12</expires>
   <completed>NULL</completed>
-  <owner_id>18446744073709551605</owner_id>
+  <owner_id>12884901977</owner_id>
 </job>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+job not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -207,13 +221,15 @@ curl -X GET "https://api.cloudbackend.com/v1/jobs/{job_id}" \
 
 **Abort a job**
 
-Signals a job to abort by setting its status to `aborting`. Only the job's owner can abort it.
-No request body; the response is 200 with no body.
+Signals a job to abort by setting its status to `aborting`. Only the identity that
+started the job can abort it, and only while it is `pending` or `processing`.
+No request body; the response is `200` with no body.
 
-This is cooperative, not pre-emptive: the running job is responsible for reading
-the abort signal and acting on it, so a job may keep running, or complete, after
-this call returns. Poll `GET /jobs/{job_id}` to
-see whether it actually stopped.
+This is cooperative, not pre-emptive: the job stops at its next checkpoint, so it
+may keep running for a moment after this call returns. A copy job then ends with
+`status` `failed` and the error message `Aborted`; containers and objects already
+copied are kept. Poll `GET /jobs/{job_id}` to
+see when it stopped.
 
 ### Request
 
@@ -232,14 +248,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Abort signalled. No response body. |
-| `401` | Unauthorized |
-| `404` | `job not found`: no job with that id owned by the caller. |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — "job not found": no job with that id started by the caller, or the job is no longer `pending` or `processing` (already finished or being aborted). "Unknown API endpoint" if the id is not a 12-character job id. |
+| `405` | Method Not Allowed — only `POST` is supported |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
 
 #### `404` · text/plain
 
 ```text
 job not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example

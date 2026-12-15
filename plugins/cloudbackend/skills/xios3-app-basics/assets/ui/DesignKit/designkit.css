@@ -35,3 +35,23 @@ body[data-screen="phone"] .xios-status{left:12px;right:12px;bottom:12px;transfor
 .dk-detail{display:grid;gap:8px;padding:4px 2px}
 .dk-pill{display:inline-block;padding:3px 10px;border-radius:999px;font:var(--xios-weight-bold,700) 11px/1.3 var(--xios-font-sans,system-ui,sans-serif);
   background:var(--xios-color-primary,#4f46e5);color:var(--xios-color-on-primary,#fff)}
+
+/* ---- account button (CA_Screen account="true"): bottom right, over the app, theme variables only. On a phone it
+   sits 56 px up, over a tab bar (the version pill's lift); accountLift= adds more where an app's own control sits there ---- */
+.dk-account{position:fixed;right:var(--xios-space-2,8px);bottom:calc(var(--xios-space-2,8px) + var(--dk-account-lift,0px));z-index:900;
+  font-family:var(--xios-font-sans,system-ui,sans-serif)}
+body[data-screen="phone"] .dk-account{bottom:calc(var(--xios-space-2,8px) + 56px + var(--dk-account-lift,0px))}
+.dk-account-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;box-sizing:border-box;border-radius:999px;
+  border:1px solid var(--xios-color-outline-variant,var(--xios-color-outline));background:var(--xios-color-primary);color:var(--xios-color-on-primary);
+  font:var(--xios-weight-bold,700) 14px/1 var(--xios-font-sans,system-ui,sans-serif);cursor:pointer}
+.dk-account-btn:focus-visible,.dk-account-out:focus-visible{outline:2px solid var(--xios-color-primary);outline-offset:2px}
+.dk-account-card{position:absolute;bottom:44px;right:0;display:grid;gap:4px;min-width:200px;max-width:min(280px,calc(100vw - 16px));box-sizing:border-box;
+  padding:var(--xios-space-3,12px);border:1px solid var(--xios-color-outline-variant,var(--xios-color-outline));border-radius:var(--xios-radius-md,10px);
+  background:var(--xios-color-surface);color:var(--xios-color-on-surface);box-shadow:0 8px 24px color-mix(in srgb,var(--xios-color-on-surface) 18%,transparent)}
+.dk-account-card[hidden]{display:none}
+.dk-account-caption,.dk-account-handle{font-size:var(--xios-text-sm,12px);color:var(--xios-color-grey,var(--xios-color-on-surface));overflow-wrap:anywhere}
+.dk-account-name{font-size:var(--xios-text-md,13px);font-weight:var(--xios-weight-bold,700);overflow-wrap:anywhere}
+.dk-account-out{margin-top:8px;min-height:36px;border-radius:var(--xios-radius-sm,8px);border:1px solid var(--xios-color-outline-variant,var(--xios-color-outline));
+  background:var(--xios-color-surface);color:var(--xios-color-on-surface);font:inherit;font-weight:var(--xios-weight-medium,500);cursor:pointer}
+.dk-account-out:hover{background:color-mix(in srgb,var(--xios-color-primary) 8%,var(--xios-color-surface))}
+@media print{.dk-account{display:none}}

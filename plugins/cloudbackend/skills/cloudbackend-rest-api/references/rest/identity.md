@@ -1,20 +1,23 @@
 # REST API — Identity
 
-73 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
+72 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
 
 ## GET /avatar/{user_id} <a id="getv1avatar"></a>
 
 **Get user avatar**
 
-Returns the 128×128 avatar image (PNG) of an identity. This call does not require
+Returns the 128×128 avatar image of an identity. This call does not require
 authentication.
 
-The avatar is looked up from the `avatar` entry in the identity's profile, which
-points to the container holding the avatar images; the object
-`avatar_x128.png` in that container is returned. For other sizes use
+The avatar images are the objects `avatar_x16.png`, `avatar_x24.png`,
+`avatar_x32.png`, `avatar_x48.png` and `avatar_x128.png` in the container
+`public/{root group id}` of the identity's system drive; the `<ni:avatar>` entry of
+the identity's profile points to that container. This call returns
+`avatar_x128.png`, with the stored object's `Content-Type` and its object id as
+`ETag`. For other sizes use
 `GET /avatar/{user_id}/{size}`.
 
-Returns 404 if no avatar is set.
+Returns `404` if no avatar is set, or if the `avatar_x128.png` object is missing.
 
 No request body.
 
@@ -35,13 +38,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Avatar image |
-| `404` | Not Found — the identity has no avatar |
-| `500` | Internal Server Error |
+| `404` | Not Found — the identity has no avatar. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `404` · text/plain
 
 ```text
-Not Found
+Avatar not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -53,11 +62,141 @@ curl -X GET "https://api.cloudbackend.com/v1/avatar/{user_id}" \
 
 ---
 
+## GET /locale <a id="getv1locale"></a>
+
+**Get locale**
+
+Returns the language of the logged-in identity, e.g. `en_US`. This is the
+identity's config key `/user;locale` if set (see
+`PUT /users/{user_id}/config/{config_path};{config_key}`),
+otherwise the account locale set with `PUT /locale`
+if it is a 5-character code, otherwise `en_US`. CloudBackend uses it for the language
+of e-mails, invoices and notifications sent to the identity.
+
+Any logged-in identity may call it. No request body. The response has no
+`Content-Type` header; parse it as XML.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/locale`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The identity's locale |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<getLocaleResponse>`
+
+```xml
+<getLocaleResponse><locale>en_US</locale></getLocaleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/locale" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## PUT /locale <a id="putv1locale"></a>
+
+**Set locale**
+
+Sets the account locale of the logged-in identity. The value is not checked; use a
+5-character code such as `sv_SE` (other lengths are ignored by
+`GET /locale`, which then returns `en_US`). A
+missing `<locale>` clears it.
+
+If the identity has the config key `/user;locale` (set at sign-up when a country was
+given, or with `PUT /users/{user_id}/config/user;locale`), that key takes precedence
+and this call has no visible effect; change the config key instead.
+
+Any logged-in identity may call it. This is not the same as
+`/locales`, which holds the tenant's translated
+strings.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/locale`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Body
+
+`application/xml` (required), root element `<setLocale>`
+
+```xml
+<setLocale>
+  <locale>sv_SE</locale>
+</setLocale>
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Locale updated |
+| `400` | Bad Request — "Invalid or incomplete XML in the request." (the body is not XML) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<setLocaleResponse>`
+
+```xml
+<setLocaleResponse>OK</setLocaleResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/locale" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<setLocale>
+  <locale>sv_SE</locale>
+</setLocale>'
+```
+
+---
+
 ## GET /users/{user_id}/eula <a id="getv1userseula"></a>
 
 **Get EULA acceptance**
 
-Returns the EULA version and acceptance date for a user.
+Returns the EULA version the logged-in user has accepted and when (Atom time). Without
+an accepted version the answer is an empty `<eula/>` (never `404`). The `user_id` in
+the path is not used; the call always acts on the logged-in user.
 
 ### Request
 
@@ -69,24 +208,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | EULA info |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<eula>`
 
+*A version was accepted*
+
 ```xml
-<eula>
-  <version>{version}</version>
-  <acceptedAt>{datetime}</acceptedAt>
-</eula>
+<eula><version>1200</version><acceptedAt>2023-08-30T11:04:51Z</acceptedAt></eula>
+```
+
+*Nothing accepted yet*
+
+```xml
+<eula/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -102,7 +257,14 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/eula" \
 
 **Accept EULA**
 
-Accepts a specific version of the EULA for a user.
+Records that the logged-in user accepts the EULA version given in the body,
+`<version>1200</version>`. The root element must be `<version>` with an integer;
+otherwise version `0` is stored. Negative numbers are accepted. To give the version in
+the URL instead, use
+`PUT /users/{user_id}/eula/{version}`.
+
+Needs `Content-Type: application/xml` or `text/xml`. The `user_id` in the path is not
+used; the call always acts on the logged-in user.
 
 ### Request
 
@@ -114,7 +276,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 
 #### Body
 
@@ -129,9 +291,34 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | EULA accepted |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Malformed XML at line 1, column 1: Document is empty
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -144,57 +331,20 @@ curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/eula" \
 
 ---
 
-## PUT /users/{user_id}/config/user;locale <a id="putv1userconfiglocale"></a>
-
-**Set user locale config**
-
-Sets the locale configuration for a user.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/users/{user_id}/config/user;locale`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
-
-#### Body
-
-`text/plain` (required)
-
-```text
-sv_SE
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Locale updated |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/config/user;locale" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: text/plain; charset=utf-8" \
-  -d 'sv_SE'
-```
-
----
-
 ## GET /mygroups <a id="getv1mygroups"></a>
 
 **Get user groups**
 
-Returns the list of groups the authenticated user belongs to.
+Returns the tree of groups the caller is a member of, nested under the tenant's root
+group. Each group gives:
+
+- `memberId`: the caller's member id in the group, and `alias`: the caller's alias
+  there;
+- `driveId` and `folderId`: the group's drive and its top container;
+- `owner='true'` when the caller owns the group, `tenantgroup='true'` for tenant
+  groups;
+- where the caller is owner or administrator, the group's Owner and Administrator role
+  groups as `<group id role=…/>` children.
 
 ### Request
 
@@ -206,14 +356,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | List of groups |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | Tree of groups |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<groups>`
 
 ```xml
-<groups />
+<groups><group id='17179869184' name='cbe'><group id='17179869480' memberId='12884901979' driveId='30064771322' folderId='8589935543' name='testtenantcbe' alias='testTenantCBE' owner='true' tenantgroup='true'><group id='17179869481' role='Owner'/><group id='17179869482' role='Administrator'/></group><group id='17186674102' memberId='12884901978' driveId='30064771301' folderId='8589935518' name='cloudbackend' alias='testTenantCBE' tenantgroup='true'/></group></groups>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -229,12 +391,24 @@ curl -X GET "https://api.cloudbackend.com/v1/mygroups" \
 
 **Get user info**
 
-Returns detailed user information including profile, locale, and billing.
+Returns detailed user information: the user's profile entry (Atom, or `<db:user>`
+with `?datasrc=datamodel`), login statistics, locale and billing details.
 
 Only the user itself, or the owner or an administrator of the user's tenant, may
 read it (`403 Forbidden` for anyone else, also when the user does not exist). The
 response always includes the e-mail address (in the user entry and in
 `<billing>`).
+
+`<logins last>` is the time of the last login as `YYYY-MM-DD hh:mm:ss` (not an Atom
+time) and `number` the count of logins. `<locale>` is the account locale, or the
+config key `/user;locale` when set (see
+`PUT /users/{user_id}/config/{config_path};{config_key}`).
+`<ni:avatar>` appears in the entry when the user has an avatar (see
+`GET /avatar/{user_id}`).
+
+To delete a user, see
+`GET /users/{user_id}/delete`; there is no
+`DELETE /users/{user_id}` (it answers `405`).
 
 ### Request
 
@@ -254,58 +428,51 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | User info |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not the user, nor the owner or an administrator of the user's tenant. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller is not the user, nor the owner or an administrator of the user's tenant, or the user does not exist (`X-Error-Code` 0). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<userInfo>`
 
 ```xml
-<userInfo>
-  <user>
-    <atom:entry xmlns:atom="http://www.w3.org/2005/Atom">
-      <atom:title>{username}</atom:title>
-      <atom:published />
-      <atom:updated />
-      <atom:link rel="alternate" type="application/octet-stream" href="" length="0" />
-      <atom:id />
-      <dc:group xmlns:dc="http://xcerion.com/directory.xsd">{group_id}</dc:group>
-      <dc:user>{user_id}</dc:user>
-      <dc:unique>{user_id}</dc:unique>
-      <atom:author>
-        <atom:name>{display_name}</atom:name>
-      </atom:author>
-      <dc:gender />
-      <dc:country>{country}</dc:country>
-      <dc:email>{email}</dc:email>
-      <dc:client>{client}</dc:client>
-      <dc:display>{display_name}</dc:display>
-      <dc:social>{social}</dc:social>
-    </atom:entry>
-    <logins last="{last_login}" number="{login_count}" />
-  </user>
-  <locale>{locale}</locale>
-  <billing>
-    <vat />
-    <name />
-    <reference />
-    <reference2 />
-    <email>{billing_email}</email>
-    <phone />
-    <address />
-    <city />
-    <zipCode />
-    <country>{country}</country>
-    <countryFull>{country_full}</countryFull>
-  </billing>
-</userInfo>
+<userInfo><user><atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
+<atom:title>testTenantCBE</atom:title>
+<atom:published>2023-08-30T11:04:51Z</atom:published>
+<atom:updated>1970-01-01T00:00:00Z</atom:updated>
+<atom:link rel='alternate' type='application/octet-stream' href='urn:x-i-o-s:users/17179869184/12884901977/1' length='0'/>
+<atom:id>mid:12884901977@xios.xcerion.com</atom:id>
+<dc:group>17179869184</dc:group>
+<dc:user>12884901977</dc:user>
+<dc:unique>12884901977</dc:unique>
+<atom:author>
+<atom:name>test tenant</atom:name>
+</atom:author>
+<dc:gender></dc:gender>
+<dc:country></dc:country>
+<ni:profile></ni:profile>
+<dc:email>{email}</dc:email>
+<dc:client>Mobile Web FileExplorer</dc:client>
+<dc:display>test</dc:display>
+<dc:social>mycloudme</dc:social>
+</atom:entry><logins last="2026-12-07 16:09:56" number="45"/></user><locale>en_US</locale><billing><vat></vat><name></name><reference></reference><reference2></reference2><email>{email}</email><phone></phone><address></address><city></city><zipCode></zipCode><country>US</country><countryFull>United States</countryFull></billing></userInfo>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
 
 ```text
 Forbidden
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -317,57 +484,16 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}" \
 
 ---
 
-## DELETE /users/{user_id} <a id="deletev1users"></a>
-
-**Delete a user (async)**
-
-**Not implemented on this path.** The resource behind `/users/{user_id}` only
-implements GET and POST, so a DELETE here is answered with `405 Method Not Allowed`.
-
-To delete a user, use `DELETE /users/{user_id}/delete?code=...` (after requesting a
-confirmation code with `GET /users/{user_id}/delete`). The query parameters below are
-the ones that endpoint takes.
-
-> **Not implemented.** The specification lists this operation, but the server does not carry it out; the description above says what a request gets instead.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/users/{user_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. |
-| `code` | query | yes | string | Confirmation code sent by e-mail by `GET /users/{user_id}/delete`. |
-| `forget` | query | no | integer · one of `0`, `1` | `1` (default) also forgets the user (removes it from indexes); `0` keeps it. |
-| `deleteContent` | query | no | integer · one of `0`, `1` | `1` also deletes the user's stored content; `0` (default) does not. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `401` | Unauthorized |
-| `405` | Method Not Allowed (DELETE is not implemented on this path) |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}?code={code}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
 ## POST /users/{user_id} <a id="postv1users"></a>
 
 **Change password**
 
 Changes the user's password. The body is form encoded with the current and the new
-password. The current password is verified before the change; a wrong current
-password gives `403` ("Invalid password").
+password. Only the user itself may call it (`403 Access denied` otherwise; this is
+checked before the current password). The current password is then verified; a wrong
+one gives `403 Invalid password` and counts toward the failed-attempt limit, so
+repeated wrong passwords lead to `429` (see Authentication).
+The new password must meet the tenant's password policy (`400` otherwise).
 
 A password change ends **all** of the user's sessions, including the one that made
 the call, and the user's object sessions. Log in again with the new password.
@@ -396,10 +522,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Password changed |
-| `400` | Bad Request (missing or empty `currentPassword` or `password`, unknown user) |
-| `401` | Unauthorized |
-| `403` | Forbidden (invalid current password) |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing or empty currentPassword argument`, `Missing or empty password argument`, `User not found`, `Signup source not found`, or a password-policy message such as `Password can't be less than sixteen characters`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Access denied` (the caller is not `{user_id}`) or `Invalid password` (wrong current password). |
+| `429` | Too Many Requests — too many wrong current passwords. Wait for the number of seconds in `Retry-After`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Missing or empty password argument
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Invalid password
+```
+
+#### `429` · text/plain
+
+```text
+Too many failed attempts, try again later
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -415,7 +572,17 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}" \
 
 **Query user database**
 
-Queries the user database for a group using OpenSearch-style queries.
+Looks up one member of a group in the group's user database: runs the query
+`user:{memberid}` on group `groupid`. For a full query use
+`POST /queryuser`.
+
+Only the owner or an administrator of the group, or a caller with the users-read right
+on it, may call it. The tenant's root group (the `<dc:group>` of
+`GET /users/{user_id}`) cannot be listed (`403`). Private users (`flag:hidden`) are
+shown only to owners and administrators, and `dc:email` is always removed.
+
+Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise).
 
 **Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it.
 
@@ -429,26 +596,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `groupid` | query | no | integer · default `0` | Group to query. |
-| `memberid` | query | no | integer · default `0` | Member to look up. |
+| `groupid` | query | yes | integer | Group to look in. Missing or `0` gives `404 Group not found`. |
+| `memberid` | query | no | integer · default `0` | Member id of the user in that group (the `id` of the member's entry in the group, as in `<db:user id>`; it differs from the user id). Missing or `0` returns no entries, and so does a user id. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Query results |
-| `401` | Unauthorized |
-| `403` | Forbidden |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller may not list the group's users, or `groupid` is the root group. |
+| `404` | Not Found — `groupid` is missing, `0` or unknown (`X-Error-Code` 7024). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryUserDBResponse>`
+
+*Member found*
 
 ```xml
 <queryUserDBResponse>
   <db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:atom="http://www.w3.org/2005/Atom" xlink:actuate="onRequest" xlink:href="home://">
     <db:paging start="0" size="100" total="1"/>
-    <db:user name="testTenantCBE" id="{user_id}" cid="{group_id}" published="{datetime}" updated="{datetime}">
+    <db:user name="testTenantCBE" id="{member_id}" cid="{group_id}" published="{datetime}" updated="{datetime}">
       <author>test tenant</author>
       <userid>{user_id}</userid>
       <flag>hidden</flag>
@@ -457,7 +627,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </queryUserDBResponse>
 ```
 
-*No results*
+*No match (also for `memberid` 0 or a user id)*
 
 ```xml
 <queryUserDBResponse>
@@ -467,19 +637,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </queryUserDBResponse>
 ```
 
-*Results found*
+#### `401` · text/plain
 
-```xml
-<queryUserDBResponse xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink">
-  <db:result xlink:actuate="onRequest" xlink:href="home://">
-    <db:paging start="0" size="100" total="1" />
-    <db:user name="{username}" id="{user_id}" cid="{group_id}" published="{datetime}" updated="{datetime}">
-      <author>{author_name}</author>
-      <userid>{user_id}</userid>
-      <flag>hidden</flag>
-    </db:user>
-  </db:result>
-</queryUserDBResponse>
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `403` · text/plain
@@ -488,10 +649,28 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 User information listing access denied.
 ```
 
+#### `404` · text/plain
+
+```text
+Group not found
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/userdb" \
+curl -X GET "https://api.cloudbackend.com/v1/userdb?groupid={groupid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -501,12 +680,26 @@ curl -X GET "https://api.cloudbackend.com/v1/userdb" \
 
 **Update user entry**
 
-Updates the Atom entry metadata for a user in a group. `<user id>` is the member
-id in the group. A caller may only update their own entry (`403`, "User
-information entry access denied.").
+Updates the Atom entry metadata for a user in a group. A caller may only update their
+own entry (`403`, "User information entry access denied.").
+
+- `<user id>` is the member id in `<group>`, or the caller's user id; instead of an
+  id, the alias may be given as text, `<user>alias</user>`.
+- With the caller's user id the call updates the user's root (profile) entry; then
+  `<group>` must be left out or be the root group, otherwise
+  `400 User ID/group ID mismatch.`
+- `<atom:title>` is required. It must equal the current name, except in an ordinary
+  group, where a different title renames the member's alias there. On the profile
+  entry a different title gives `400 XIOS username cannot be changed.`; in a tenant
+  group `403 Can't change alias in main tenant group`.
+- `<atom:author>/<atom:name>` is split at the first space into first and last name.
+- An avatar is not set here; it shows up as `<ni:avatar>` once the user has one (see
+  `GET /avatar/{user_id}`).
 
 Do not send `<dc:userid>` in the entry. The server always sets it to the real
 user id behind the member id, and drops any `<dc:userid>` in the request.
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -541,10 +734,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | User entry updated |
-| `401` | Unauthorized |
-| `403` | Forbidden |
+| `400` | Bad Request — `Missing atom:entry element.`, `Missing atom:title element.`, `User ID/group ID mismatch.`, `XIOS username cannot be changed.`, or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — not the caller's own entry, or an alias change in a tenant group (`Can't change alias in main tenant group`). |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<updateUserEntryResponse>`
 
@@ -571,6 +766,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </updateUserEntryResponse>
 ```
 
+#### `400` · text/plain
+
+```text
+Missing atom:title element.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 ```text
@@ -581,6 +788,18 @@ User information entry access denied.
 
 ```text
 Group not found
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -599,6 +818,15 @@ curl -X PUT "https://api.cloudbackend.com/v1/userdb" \
 **Get user entry**
 
 Returns a user's entry in a group.
+
+- `<user id>` is the **user id** (not the member id used by `GET /userdb`), or give
+  the alias as text, `<user>alias</user>`. Missing gives
+  `400 Failed to get member user id or member alias.`
+- `<group id>` is optional; the default is the tenant's root group (the user's profile
+  entry). For any other group the caller must be a member of it, otherwise
+  `403 User information listing access denied.`
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 **Response format.** Always the data-model format: a `<db:user>` element with `db:`
 children. Nothing needs to be passed to get it. `<db:email>` is only included in the
@@ -626,9 +854,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | User entry |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — no user given, or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller is not a member of `<group>`. |
+| `404` | Not Found — no such user in the group (`X-Error-Code` 7023; also when a member id is given instead of the user id). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getUserEntryResponse>`
 
@@ -657,6 +888,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </getUserEntryResponse>
 ```
 
+#### `400` · text/plain
+
+```text
+Failed to get member user id or member alias.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+User information listing access denied.
+```
+
+#### `404` · text/plain
+
+```text
+No such user.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
@@ -683,7 +950,12 @@ Only the user itself may call it. The tenant must have a `deleteUser` e-mail
 template, unless `useDefault` is set and a default template exists.
 
 The response body is plain text: `Ok` when the e-mail event was triggered, `Failed`
-otherwise.
+otherwise. The e-mail contains a link with `?action=forgetuser&username={username}&code={code}`,
+meant for `DELETE /deleteuser`, which
+needs no login.
+
+A tenant owner can request and confirm the deletion, but the deletion itself then
+fails after the `204` (a tenant owner cannot be deleted).
 
 ### Request
 
@@ -703,14 +975,32 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | `Ok` or `Failed` |
-| `400` | Bad Request (not the logged-in user, or the tenant can't delete users) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Invalid user id` (`{user_id}` is not the logged-in user) or `This tenant can't delete users`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 Ok
+```
+
+#### `400` · text/plain
+
+```text
+Invalid user id
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -730,7 +1020,8 @@ Second step of deleting your own user: verifies the confirmation code from
 `GET /users/{user_id}/delete` (valid for 48 hours, single use) and deletes the user
 asynchronously. The response is returned before the deletion has finished.
 
-Only the user itself may call it.
+Only the user itself may call it. A tenant owner cannot be deleted: the call answers
+`204`, but the deletion then fails.
 
 ### Request
 
@@ -752,9 +1043,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Deletion started (asynchronous) |
-| `400` | Bad Request (not the logged-in user, or invalid/expired code) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Invalid user id` (`{user_id}` is not the logged-in user) or `Invalid code` (wrong, used or expired code). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid code
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -802,12 +1111,25 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Deletion queued (no content) |
 | `400` | Bad Request — unknown username (`Invalid user id`), or a wrong, used or expired code (`Invalid code`). |
-| `500` | Internal Server Error |
+| `429` | Too Many Requests — too many wrong codes or unknown usernames. Wait for the number of seconds in `Retry-After`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Invalid code
+```
+
+#### `429` · text/plain
+
+```text
+Too many failed attempts, try again later
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -823,23 +1145,34 @@ curl -X DELETE "https://api.cloudbackend.com/v1/deleteuser?username={username}&c
 
 **Search for users**
 
-Searches for users matching a query and returns an Atom feed with OpenSearch
-paging.
+Searches the users of the tenant whose name or display name starts with `q`, and
+returns an Atom feed with OpenSearch paging. Each entry is the user's profile entry
+without the e-mail address, with the user id in `<dc:userid>`.
 
-Use `/usersearch/{username}` to look up a single user by exact name.
+No login is needed. The tenant is taken from the request (the `Tenant` header, see
+Authentication); an unknown tenant gives `403 Invalid tenant`.
+User search must be enabled for the tenant (tenant option `usersearch.enable`; always
+on for the CloudMe tenant), otherwise `403 UserSearch is not enabled`. Private users
+are never returned.
+
+Without `q` the call returns the 20 most recently updated users (`offset` and
+`count` are then ignored).
+
+Use `/usersearch/{username}` to look up a
+single user by exact name.
 
 ### Request
 
 `GET https://api.cloudbackend.com/v1/usersearch`
 
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+Needs no session token: the description above says how this operation is authorized.
 
 #### Parameters
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `q` | query | no | string | Search query. Supports a trailing `*` wildcard, e.g. `cbe*`. |
-| `g` | query | no | string · default `cloudme` | Tenant group id to search. Defaults to `cloudme`. |
+| `q` | query | no | string | Start of the user name or display name. A `*` is appended if missing, so `cbe` and `cbe*` are the same. A lone `*` gives `500 Search string with wildcard too short`. |
+| `g` | query | no | integer | Id of the tenant's group. Defaults to the tenant's group; any other group gives `403 Group inconsistency`. |
 | `offset` | query | no | integer · default `0` | Start index. Defaults to 0. |
 | `count` | query | no | integer · default `100` | Maximum number of results. Defaults to 100. |
 
@@ -848,19 +1181,13 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Matching users as an Atom feed |
-| `401` | Unauthorized |
-| `403` | User search not enabled |
-| `500` | Internal Server Error |
+| `403` | Forbidden — `UserSearch is not enabled`, `Invalid tenant` or `Group inconsistency` (`g` is not the tenant's group). |
+| `500` | Internal Server Error — for example `Search string with wildcard too short` (`q` is only `*`). |
 
 #### `200` · application/xml · `<feed>`
 
 ```xml
-<atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/">
-  <os:totalResults>{total}</os:totalResults>
-  <os:startIndex>0</os:startIndex>
-  <os:itemsPerPage>{count}</os:itemsPerPage>
-  <!-- zero or more atom:entry elements, one per user -->
-</atom:feed>
+<atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd"><os:totalResults>9</os:totalResults><os:startIndex>0</os:startIndex><os:itemsPerPage>2</os:itemsPerPage><atom:entry><atom:title>test</atom:title><atom:published>2013-12-04T13:15:21Z</atom:published><atom:updated>2014-02-04T17:29:54Z</atom:updated><atom:link rel="alternate" type="application/octet-stream" href="https://api.cloudbackend.com/v1/users/17186689668/12884901893/1" length="0" stream_1_length="0"/><atom:id>mid:300000005@xios.xcerion.com</atom:id><dc:group>17186689668</dc:group><dc:user>12884901893</dc:user><atom:author><atom:name>John Doe</atom:name></atom:author><dc:userid>12884901889</dc:userid></atom:entry></atom:feed>
 ```
 
 #### `403` · text/plain
@@ -869,11 +1196,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 UserSearch is not enabled
 ```
 
+#### `500` · text/plain
+
+```text
+Search string with wildcard too short
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/usersearch" \
-  -H "Authorization: WRAP access_token=<session_token>"
+curl -X GET "https://api.cloudbackend.com/v1/usersearch"
 ```
 
 ---
@@ -882,31 +1214,39 @@ curl -X GET "https://api.cloudbackend.com/v1/usersearch" \
 
 **Search for a user by name**
 
-Looks up a single user by exact username.
+Looks up a single user of the tenant by exact username or e-mail address, and
+returns the user's profile entry without the e-mail address.
 
-Use `/usersearch` with a `q` parameter to search for users matching a pattern.
+No login is needed. The tenant is taken from the request (the `Tenant` header, see
+Authentication); an unknown tenant gives `403 Invalid tenant`.
+User search must be enabled for the tenant (tenant option `usersearch.enable`; always
+on for the CloudMe tenant), otherwise `403 UserSearch is not enabled`. Private users
+are never returned. The `g` parameter works as in
+`GET /usersearch`.
+
+Private users and users of other tenants give `404`, as unknown names do.
 
 ### Request
 
 `GET https://api.cloudbackend.com/v1/usersearch/{username}`
 
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+Needs no session token: the description above says how this operation is authorized.
 
 #### Parameters
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `username` | path | yes | string | Exact username to look up. |
+| `username` | path | yes | string | Exact username or e-mail address to look up. |
+| `g` | query | no | integer | Id of the tenant's group. Defaults to the tenant's group; any other group gives `403 Group inconsistency`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | The matching user |
-| `401` | Unauthorized |
-| `403` | User search not enabled |
-| `404` | No user with that name |
-| `500` | Internal Server Error |
+| `403` | Forbidden — `UserSearch is not enabled`, `Invalid tenant` or `Group inconsistency`. |
+| `404` | Not Found — no such user, or the user is private or belongs to another tenant. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
@@ -944,26 +1284,33 @@ UserSearch is not enabled
 User not found
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/usersearch/{username}" \
-  -H "Authorization: WRAP access_token=<session_token>"
+curl -X GET "https://api.cloudbackend.com/v1/usersearch/{username}"
 ```
 
 ---
 
 ## GET /activate <a id="getv1activate"></a>
 
-**Create a tenant (send activation email)**
+**Request a tenant-activation e-mail**
 
 Starts tenant creation for the logged-in identity by sending it an activation email.
 
 The server creates (or reuses) a verification code that grants the right to create a
-tenant, opens a new session for the caller, and triggers the `getUserActivation`
+tenant (10 upper-case hex characters; an existing code with the same right is reused),
+opens a new session for the caller, and triggers the `getUserActivation`
 system event of the caller's own tenant. That event sends the email; it receives the
-`tenant` prefix and the new session id as parameters. The user should then check the
-email for the activation link.
+`tenant` prefix and the new session token (as `session`) as parameters, so the link in
+the email signs the user in. The user should then check the email for the activation
+link.
 
 The body is plain text: `Ok` when the event was triggered, `Failed` when the caller's
 tenant could not be found or the system event could not be triggered (still with
@@ -992,13 +1339,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | `Ok` if the activation email was triggered, otherwise `Failed` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `500` | Internal Server Error — e.g. `Failed to create user session` |
 
 #### `200` · text/plain
 
 ```text
 Ok
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -1025,7 +1378,7 @@ The key is looked up in two places:
   product (account type) are applied and the account is set to grouped invoicing.
 
 An unknown key is silently ignored — the call still returns 204. Invitations sent by
-a user rather than a group are not supported (501).
+a user rather than a group are not supported (422).
 
 ### Request
 
@@ -1049,10 +1402,42 @@ Authenticates the caller — no session token yet. Send HTTP basic credentials.
 | --- | --- |
 | `204` | Request processed (also returned when the key matched nothing) |
 | `400` | Bad Request — the body is not well-formed XML |
-| `401` | Unauthorized |
-| `415` | Unsupported Media Type — `Content-Type` must be `application/xml` or `text/xml` |
-| `500` | Internal Server Error |
-| `501` | Not Implemented — `Only supports invites by group right now.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `422` | Unprocessable Content — the invitation was not sent by a group |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `422` · text/plain
+
+```text
+Only invitations to a group can be activated
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1069,9 +1454,16 @@ curl -X POST "https://api.cloudbackend.com/v1/activate" \
 
 ## GET /avatar/{user_id}/{size} <a id="getv1avatarsized"></a>
 
-**Get user avatar**
+**Get user avatar in a given size**
 
-Gets the avatar Supported sizes: 16, 24, 32, 48, 128
+Returns the avatar of an identity in the given size: the object `avatar_x{size}.png`
+(see `GET /avatar/{user_id}` for where the
+images are stored). This call does not require authentication.
+
+Supported sizes are 16, 24, 32, 48 and 128 pixels. Any other size is not an error: the
+URL is then handled as `GET /avatar/{user_id}` and returns the 128-pixel image.
+
+No request body.
 
 ### Request
 
@@ -1083,18 +1475,28 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
-| `size` | path | yes | string |  |
+| `user_id` | path | yes | integer | Id of the identity whose avatar to fetch. |
+| `size` | path | yes | integer · one of `16`, `24`, `32`, `48`, `128` | Width and height of the image in pixels. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Avatar image (`Content-Type` of the stored object, normally `image/png`) |
+| `404` | Not Found — the identity has no avatar, or no image of this size. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `404` · text/plain
+
+```text
+Avatar not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1110,16 +1512,19 @@ curl -X GET "https://api.cloudbackend.com/v1/avatar/{user_id}/{size}" \
 **Change group owner**
 
 Transfers ownership of a group to another identity. Only the current owner of the
-group may call it; anyone else gets `403 Forbidden`.
+group may call it; for a project, also the tenant's owner and administrators. Anyone
+else gets `403`.
 
 The request body is a `<change>` element:
 
 - `groupId` (required) — the group whose ownership is transferred.
 - `newOwnerId` (required) — the identity that becomes the new owner. It must already
-  be a member of the group, otherwise the transfer fails with `403 Forbidden`.
+  be a member of the group, otherwise the transfer fails with `403`.
 - `recursive` (optional, `true`/`false`, default `false`) — when `true`, ownership is
-  also transferred in every subgroup (at any depth) that the caller owns; subgroups
-  owned by someone else are left unchanged.
+  also transferred in every subgroup (at any depth) that the caller owns directly;
+  subgroups owned by someone else are left unchanged.
+
+Needs `Content-Type: application/xml` or `text/xml`.
 
 The new owner is added to the group's Owner and Administrator roles and the previous
 owner is removed from the Owner role. The response lists the id of every group whose
@@ -1144,15 +1549,46 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Groups whose ownership was transferred |
-| `400` | Bad Request — `groupId` or `newOwnerId` is missing. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller is not the group owner, or the new owner is not a member of the group. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Need groupId of the group to change ownership of` or `Need the newOwnerId of the new owner to transfer ownership to`. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `Only group owners can transfer its ownership` or `Cannot transfer ownership to non-members`. |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<groups>`
 
 ```xml
 <groups><group>{group_id}</group><group>{subgroup_id}</group></groups>
+```
+
+#### `400` · text/plain
+
+```text
+Need groupId of the group to change ownership of
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Only group owners can transfer its ownership
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1162,65 +1598,6 @@ curl -X PUT "https://api.cloudbackend.com/v1/changegroupowner" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<change groupId="{group_id}" newOwnerId="{user_id}" recursive="false" />'
-```
-
----
-
-## POST /logout <a id="postv1logout"></a>
-
-**Log out (invalidate session)**
-
-Ends the session whose token is used to make this call. The call must be
-authenticated with a session token
-(`Authorization: WRAP access_token=<session>`); that token is deleted and can no
-longer be used.
-
-Returns the bare text `success`. If the call was authenticated in another way
-(Basic or Digest), it returns `404 Requires token login`; if the session no
-longer exists, `404 Session not found`.
-
-No request body.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/logout`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Session ended |
-| `401` | Unauthorized |
-| `404` | The call was not authenticated with a session token, or the session was not found |
-| `500` | Internal Server Error |
-
-#### `200` · text/plain
-
-```text
-success
-```
-
-#### `404` · text/plain
-
-*Authenticated with username and password instead of a token*
-
-```text
-Requires token login
-```
-
-*The session no longer exists*
-
-```text
-Session not found
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/logout" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -1240,6 +1617,10 @@ Body (`<registerPush>`):
   Any other platform returns `400`.
 - `<hotUpdate>` inside `<device>` — optional, `true` to also receive silent
   "hot update" pushes while the device is in active use. Defaults to `false`.
+
+The platform is checked before the caller, so an unknown platform gives `400` even
+for another identity's `{user_id}`. Needs `Content-Type: application/xml` or
+`text/xml`.
 
 Returns `204 No Content`.
 
@@ -1273,10 +1654,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Device registered |
 | `400` | Unknown platform or the device could not be registered |
-| `401` | Unauthorized |
-| `403` | `{user_id}` is not the caller |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
 | `422` | Missing `id` or `platform` attribute on `<device>` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
@@ -1284,10 +1666,34 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Could not register device for push
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Forbidden
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
 #### `422` · text/plain
 
 ```text
 Missing 'platform' attribute
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1305,135 +1711,6 @@ curl -X POST "https://api.cloudbackend.com/v1/push/{user_id}" \
 
 ---
 
-## GET /recover <a id="getv1recover"></a>
-
-**Request password recovery email**
-
-Sends a password recovery email containing a recovery code. No authorization is
-needed.
-
-Every request mails a new code and is counted. After too many requests for the
-same account (default 10 in 15 minutes), more requests get `429 Too Many Requests`
-with a `Retry-After` header until the block ends. Unknown users (`400`, "Unknown
-user") are counted per client address.
-
-Identify the account with either `user` or `email`. Follow up with
-`POST /recover` to set the new password.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/recover`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user` | query | no | string | Username of the account to recover. Use this or `email`. |
-| `email` | query | no | string | Email address of the account to recover. Use this or `user`. |
-| `useDefault` | query | no | boolean | Send the default recovery email template. |
-| `tenant` | query | no | string | Tenant the account belongs to. May also be supplied as the `Tenant` header. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Recovery email sent |
-| `400` | Bad Request — "Missing or empty user/email argument" or "Unknown user". |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `429` | Too Many Requests — "Too many failed attempts, try again later". The `Retry-After` header gives the seconds to wait. |
-| `500` | Internal Server Error |
-
-#### `200` · text/plain
-
-```text
-Ok
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/recover" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /recover <a id="postv1recover"></a>
-
-**Change password with recovery code**
-
-Sets a new password using the recovery code emailed by `GET /recover`. The code
-is valid for 24 hours; once it expires, request a new one.
-
-A successful change ends all of the user's sessions and sends
-`<updateUserSecurity action="passwordChanged">` to the user's drive listeners,
-as with `POST /users/{user_id}`.
-
-Wrong, missing and expired codes are counted per account, and unknown users per
-client address. After too many failures (default 10 per account or 20 per address
-in 15 minutes), the call answers `429 Too Many Requests` with a `Retry-After`
-header, even when the code is right, until the block ends.
-
-Identify the account with either `username` or `email` on the `<recover>`
-element.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/recover`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `tenant` | query | no | string | Tenant the account belongs to. |
-
-#### Body
-
-`application/xml` (required), root element `<recover>`
-
-```xml
-<recover code="{recovery_code}" username="{username}" password="{new_password}" />
-```
-
-*Identify the account by username*
-
-```xml
-<recover code="{recovery_code}" username="{username}" password="{new_password}" />
-```
-
-*Identify the account by email*
-
-```xml
-<recover code="{recovery_code}" email="{email}" password="{new_password}" />
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Password changed. Empty body. |
-| `400` | Bad Request — missing `code`, `password`, `username`/`email` or `tenant`, "Unknown tenant", "Unknown user", "Confirmation code not found", "Confirmation code does not match" or "Confirmation code expired". |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `429` | Too Many Requests — "Too many failed attempts, try again later". The `Retry-After` header gives the seconds to wait. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/recover" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<recover code="{recovery_code}" username="{username}" password="{new_password}" />'
-```
-
----
-
 ## POST /sendVerificationCode <a id="postv1sendVerificationCode"></a>
 
 **Send verification code email**
@@ -1444,9 +1721,23 @@ example to confirm the identity's e-mail address. The code is then confirmed wit
 
 The server raises the `sendVerificationCode` system event for the identity's
 tenant (event data `<user userId='{user_id}'/>`); the e-mail itself is sent by the
-tenant's event handling, so its content and sender are configured per tenant.
+tenant's event handling, so its content and sender are configured per tenant. An
+identity that is not yet verified gets CloudBackend's default verification e-mail
+when neither the project nor the tenant has an e-mail rule for
+`sendVerificationCode`; a verified identity gets mail only from such a rule.
 
-No request body. Returns 204 with no body on success.
+**Request body** (optional). `<project id='{group_id}'/>` sends the project's
+verification e-mail instead of the tenant's, as when the identity was created. If
+the identity is not a member of (or has not requested to join) the project, the
+tenant's mail is used. The form `<project>ID</project>` is not accepted. When a body
+is sent, its `Content-Type` must be `application/xml` or `text/xml`.
+
+**Limits** (defaults, configurable): one request per 60 seconds and 10 per day per
+identity, and 5 verification e-mails per day to the same address (compared in lower
+case, without a `+tag`, and for Gmail without dots). Over a limit the call returns
+`429` with a `Retry-After` header.
+
+Returns 204 with no body on success.
 
 ### Request
 
@@ -1454,20 +1745,99 @@ No request body. Returns 204 with no body on success.
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
+#### Body
+
+`application/xml` (optional), root element `<project>`
+
+```xml
+<project id='17179869500'/>
+```
+
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `204` | Verification event raised |
-| `401` | Unauthorized |
+| `400` | Bad Request — the project in the body is not valid or belongs to another tenant |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Identity not found |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — a body was sent with another `Content-Type` than `application/xml` or `text/xml` |
+| `429` | Too Many Requests — too many verification requests for the identity, or too many verification e-mails to its address |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+*The project id was sent as text*
+
+```text
+Invalid project, use <project id='ID'/>
+```
+
+*The project id is not a number*
+
+```text
+Invalid project
+```
+
+*The project belongs to another tenant*
+
+```text
+Not a project of this tenant
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+User not found.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `429` · text/plain
+
+*More than one request per minute or 10 per day for the identity*
+
+```text
+Too many verification code requests, try again later
+```
+
+*More than 5 verification e-mails per day to the address*
+
+```text
+Too many verification mails to this address, try again later
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/sendVerificationCode" \
-  -H "Authorization: WRAP access_token=<session_token>"
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<project id='\''17179869500'\''/>'
 ```
 
 ---
@@ -1490,7 +1860,9 @@ The user itself, and an owner or administrator of the user's tenant, may call it
 - `PONE` one-time payment
 - `PSUB` payment-processor (PayPal) subscription
 - `PCIP` payment-processor cancellation in progress
-- `PCAN` payment-processor subscription cancelled
+- `PCAN` payment-processor subscription cancelled; also a gifted plan (see
+  `POST /users/{user_id}/gifts`), whose
+  `<subscriptionId>` is `gift-{purchaseId}`
 - `PF_1` payment-processor payment failed once
 - `PFAI` payment-processor payment failed
 - `PACA` payment-processor auto-cancel
@@ -1506,8 +1878,9 @@ The optional elements `<cost>`, `<lifespan>`, `<expires>`, `<lockTime>`, `<freeS
 (tenant products, not account types), and is only present when there is one. Each
 `<subscription>` has the `product` id, the tenant's `groupId`, `description`, `price`
 in cents and its `currency`, the purchase's total `vat` in cents, `quantity`,
-`paymentMethod` (`invoice`, `paypal` or `stripe`), `period` in months, and `start`
-and `nextCharge` as Unix times in seconds. `project` is the project the product is
+`paymentMethod` (`invoice`, `paypal`, `stripe`, or `gift` for a
+gift, then with `price` `0` and `nextCharge`
+its end), `period` in months, and `start` and `nextCharge` as Unix times in seconds. `project` is the project the product is
 linked to, only present when it is linked to one.
 
 ### Request
@@ -1527,10 +1900,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The account |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — neither the user itself nor an owner or administrator of the user's tenant |
 | `404` | Not Found (no account, or no FREE account type in the tenant) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<account>`
 
@@ -1579,10 +1952,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </account>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
 #### `403` · text/plain
 
 ```text
 Forbidden
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1624,7 +2009,8 @@ unpaid 14 days after its due date (the same rules as
 Cancels the PayPal subscription or invoice. Only the user itself may cancel. Returns
 `204 No Content` on success.
 
-Only the user itself may call this endpoint.
+Only the user itself may call this endpoint. Needs `Content-Type: application/xml`
+or `text/xml`.
 
 ### Request
 
@@ -1662,11 +2048,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Payment is required; visit the URL to pay and activate the new account type |
 | `204` | Account type changed, or subscription cancelled |
-| `400` | Bad Request (missing/invalid `type` or `vat`, invalid account type, too much data for the new type, cancellation in progress, failed to cancel, unknown root element) |
+| `400` | Bad Request — for example `Missing account type or VAT flag`, `Invalid account type or VAT flag`, too much data for the new type, a cancellation in progress, `Failed to cancel subscription`, `Invalid action for POST-request` (unknown root element) or `Could not process request`. |
 | `401` | Unauthorized (also returned for AppDirect users) |
 | `403` | Forbidden (not the user's own account, or a change that needs payment while the tenant can't sell — its owner doesn't pay for CloudBackend, or it has an overdue commission invoice) |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<auth>`
 
@@ -1674,10 +2061,28 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <auth url='https://www.paypal.com/cgi-bin/webscr?cmd=_xclick-subscriptions&amp;...'/>
 ```
 
+#### `400` · text/plain
+
+```text
+Missing account type or VAT flag
+```
+
 #### `403` · text/plain
 
 ```text
 Purchases are not available for this tenant
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1719,11 +2124,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Prepaid plans and associations |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the logged-in user (`X-Error-Code` 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<associations>`
+
+*No plans or associations*
+
+```xml
+<associations><prepaidPlans></prepaidPlans></associations>
+```
+
+*A prepaid plan and an associated account*
 
 ```xml
 <associations>
@@ -1752,6 +2165,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <created>2026-01-02T10:00:00Z</created>
   </association>
 </associations>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1807,10 +2238,28 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Association created |
 | `400` | Bad Request (account already associated, or account is a premium account) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the logged-in user (`X-Error-Code` 7001). |
 | `404` | Not Found (no account, unknown invitation key, or invalid invite type) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1857,10 +2306,28 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Association removed |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the logged-in user (`X-Error-Code` 7001). |
 | `404` | Not Found (no such association) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1873,7 +2340,7 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/accounts/{associ
 
 ## GET /users/{user_id}/activate <a id="getv1usersactivate"></a>
 
-**Request activation e-mail**
+**Request a tenant-activation e-mail**
 
 Starts activation of the logged-in user: creates (or reuses) an activation code and a
 user session, and triggers the tenant's `getUserActivation` e-mail event for the user.
@@ -1902,13 +2369,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | `Ok` or `Failed` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `500` | Internal Server Error (failed to create user session) |
 
 #### `200` · text/plain
 
 ```text
 Ok
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -1957,9 +2430,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Processed (an unknown key is silently ignored) |
 | `400` | Bad Request (body is not valid XML) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-| `501` | Not Implemented (the invitation is not a group invitation) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `422` | Unprocessable Content — the invitation was not sent by a group |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `422` · text/plain
+
+```text
+Only invitations to a group can be activated
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -1976,7 +2467,7 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/activate" \
 
 ## GET /users/{user_id}/activateUser <a id="getv1usersactivateUser"></a>
 
-**Request activation e-mail**
+**Request a tenant-activation e-mail**
 
 Alias of `GET /users/{user_id}/activate`: creates an activation code and a user
 session for the logged-in user and triggers the `getUserActivation` e-mail event.
@@ -2001,13 +2492,19 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | `Ok` or `Failed` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `500` | Internal Server Error (failed to create user session) |
 
 #### `200` · text/plain
 
 ```text
 Ok
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 ### Example
@@ -2055,9 +2552,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Processed (an unknown key is silently ignored) |
 | `400` | Bad Request (body is not valid XML) |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-| `501` | Not Implemented (the invitation is not a group invitation) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `422` | Unprocessable Content — the invitation was not sent by a group |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `422` · text/plain
+
+```text
+Only invitations to a group can be activated
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2076,7 +2591,39 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/activateUser" \
 
 **Get full user config**
 
-Gets the entire configuration tree for a user.
+Returns the whole config tree of the user as XML, root element `<config>`. Each node is
+an element and each key an attribute; children and keys are sorted by name. An empty
+config is `<config/>` (this call never answers `404`).
+
+**How the config tree works.** Each identity has a private tree of settings for its
+apps. A *node* is addressed by a path of `/`-separated segments (`webdesktop/modules`);
+each segment starts with a letter or `_`, followed by letters, digits, `-` or `_` (or
+is all digits, see below). A node holds *keys*: a key name starts with a letter,
+followed by letters, digits or `-` (`xmlns` is not allowed). In URLs a key is written
+after its node path with `;`, as in `/users/{user_id}/config/user;locale`.
+
+- `GET /users/{user_id}/config/{config_path}`
+  and the other subtree operations read and write a node with everything below it.
+- `GET /users/{user_id}/config/{config_path};{config_key}`
+  and the other key operations read and write a single value as plain text.
+
+In an XML body, elements become nodes and attributes become keys. An element whose name
+starts with `_` becomes an anonymous list item, numbered `0000`, `0001`, … in the order
+given, and is returned as `<_>` (for example `<list><_ n='a'/><_ n='b'/></list>`). List
+items can be read only as part of their parent: a numeric segment in a URL answers
+`500`.
+
+Two keys are read by the server itself:
+
+| Key | Effect |
+|---|---|
+| `/user;locale` | Overrides the account locale (used by `GET /locale`, the `<locale>` of `GET /users/{user_id}`, and the language of e-mails). |
+| `/user;country` | The `<dc:country>` of the user entry, and the VAT decision of `POST /users/{user_id}/account`. |
+
+Only the user itself may read or change its config, also through the subtree and key
+operations; any other caller, including the tenant's owner and administrators, gets
+`403`. Calls with an XML body need `Content-Type: application/xml` or `text/xml`
+(`415` otherwise).
 
 ### Request
 
@@ -2088,25 +2635,49 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | User configuration |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The config tree |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<config>`
 
 ```xml
 <config>
-  <date format="YYYY-MM-DD"/>
-  <time adjust="true" format="24h" zone="+0100"/>
-  <user locale="en_US"/>
+  <date format='YYYY-MM-DD' />
+  <time adjust='true' format='24h' id='+0100_01' zone='+0100' />
+  <user locale='en_US' />
+  <webdesktop eulaAccepted='1.00'>
+    <modules>
+      <mail.imap active='false' />
+      <profile active='true' />
+    </modules>
+  </webdesktop>
 </config>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2122,7 +2693,15 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/config" \
 
 **Replace full user config**
 
-Replaces the entire user configuration tree.
+Replaces the whole config tree: all keys are deleted, then the body is stored. The
+name of the body's root element is ignored (`<config>` or any other); its attributes
+become keys at the root and its child elements nodes. Text content is ignored.
+Repeated elements with the same name are merged, an attribute with an empty value is
+not stored, and elements starting with `_` become list items (see
+`GET /users/{user_id}/config`). A body
+with an empty root element (`<config/>`) clears the config.
+
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
 
 ### Request
 
@@ -2134,7 +2713,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
 
 #### Body
 
@@ -2153,9 +2732,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Configuration replaced |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML (`Malformed XML at line L, column C: …`), or an invalid key name (`Invalid config key '1bad'`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Malformed XML at line 1, column 1: Document is empty
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2176,7 +2787,8 @@ curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/config" \
 
 **Delete user config**
 
-Deletes the entire user configuration.
+Deletes all config keys of the user. Answers `204` also when the config is already
+empty. Only the user itself may call it.
 
 ### Request
 
@@ -2188,16 +2800,34 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `204` | Configuration deleted |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2215,7 +2845,8 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/config" \
 Merges the XML body into the user's whole configuration tree: keys present in the
 body are added or overwritten, other existing keys are kept (unlike `PUT`, which
 replaces the whole tree). An attribute with an empty value removes that key, and an
-empty element (no attributes, no children) removes that subtree.
+empty element (no attributes, no children) removes that subtree. Elements whose name
+starts with `_` are appended as new numbered list items.
 
 The name of the body's root element is ignored — the root stands for the top of the
 config tree; its attributes become keys there and its child elements become
@@ -2223,7 +2854,11 @@ sub-paths. Text content is ignored. `POST` does the same, for clients that canno
 send `PATCH`. To merge below a sub-path, use
 `PATCH /users/{user_id}/config/{config_path}`.
 
-Only the user itself may call it.
+Example: with the stored config `<config><q v='1' k='0'><list a='b'/></q></config>`, the
+body `<config><q v='' k2='2'><list/></q></config>` removes key `v` and node `list`,
+adds `k2` and keeps `k`.
+
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
 
 ### Request
 
@@ -2253,10 +2888,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Values merged |
-| `400` | Bad Request (invalid XML or invalid key name) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML or an invalid key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key 'xmlns'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2276,13 +2942,14 @@ curl -X PATCH "https://api.cloudbackend.com/v1/users/{user_id}/config" \
 
 **Merge into user config (POST form)**
 
-Same as `PATCH /users/{user_id}/config`, for clients (such as browsers) that do not
-send the `Authorization` header with `PATCH`: merges the XML body into the user's
-configuration tree, adding or overwriting keys and keeping the others. An attribute
-with an empty value removes that key; an empty element removes that subtree. The
-body's root element name is ignored.
+Same as `PATCH /users/{user_id}/config`,
+for clients (such as browsers) that do not send the `Authorization` header with
+`PATCH`: merges the XML body into the user's configuration tree, adding or overwriting
+keys and keeping the others. An attribute with an empty value removes that key; an
+empty element removes that subtree; elements starting with `_` are appended as list
+items. The body's root element name is ignored.
 
-Only the user itself may call it.
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
 
 ### Request
 
@@ -2312,10 +2979,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | Values merged |
-| `400` | Bad Request (invalid XML or invalid key name) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
+| `400` | Bad Request — malformed XML or an invalid key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key 'xmlns'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2327,6 +3025,820 @@ curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/config" \
   <time format="12h" />
   <date format="" />
 </config>'
+```
+
+---
+
+## DELETE /users/{user_id}/config/{config_path} <a id="deletev1usersconfigpath"></a>
+
+**Delete config values**
+
+Deletes all config values at and below `config_path` (the whole subtree). Answers
+`204` also when nothing is stored there. To clear the whole config use
+`DELETE /users/{user_id}/config`.
+
+Only the user itself may call it.
+
+### Request
+
+`DELETE https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Node path below the root, one or more `/`-separated segments, e.g. `webdesktop/modules` (a trailing `/` is allowed). Each segment starts with a letter or `_`, followed by letters, digits, `-` or `_`. A `/` may also be sent as `%2F`. For the root use `/users/{user_id}/config`. |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Values deleted |
+| `400` | Bad Request — invalid path segment. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config path near ''
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## GET /users/{user_id}/config/{config_path} <a id="getv1usersconfigpath"></a>
+
+**Get config values**
+
+Returns the config subtree at `config_path` as XML. Each node becomes an element and
+each key an attribute; the root element is named after the last path segment.
+
+Example: `GET /users/{user_id}/config/a/` returns the `<a>` subtree. A path with no
+stored values gives `404`; the root
+(`GET /users/{user_id}/config`) returns an
+empty `<config/>` instead. That operation also explains paths, keys and list items.
+
+Only the user itself may call it.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Node path below the root, one or more `/`-separated segments, e.g. `webdesktop/modules` (a trailing `/` is allowed). Each segment starts with a letter or `_`, followed by letters, digits, `-` or `_`. A `/` may also be sent as `%2F`. For the root use `/users/{user_id}/config`. |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The config subtree |
+| `400` | Bad Request — invalid path segment. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `404` | Not Found — no values at or below the path. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml
+
+```xml
+<a x1='123' x2='abc'>
+  <b y1='x'>
+    <c z1='y' />
+  </b>
+  <b2>
+    <c2 ab='12' />
+  </b2>
+</a>
+```
+
+#### `400` · text/plain
+
+```text
+Invalid config path near ''
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `404` · text/plain
+
+```text
+Config path not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## PATCH /users/{user_id}/config/{config_path} <a id="patchv1usersconfig"></a>
+
+**Patch config values**
+
+Merges the XML body into the config subtree at `config_path`: keys present in the
+body are added or overwritten, other existing keys are kept. An attribute with an
+empty value removes that key, an empty element (no attributes, no children)
+removes that subtree, and elements starting with `_` are appended as list items.
+
+The name of the body's root element is ignored — the root stands for the node at
+`config_path`; its attributes become keys there and its child elements become
+sub-paths. Text content is ignored. `POST` does the same (for clients that cannot
+send PATCH).
+
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
+
+### Request
+
+`PATCH https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Node path below the root, one or more `/`-separated segments, e.g. `webdesktop/modules` (a trailing `/` is allowed). Each segment starts with a letter or `_`, followed by letters, digits, `-` or `_`. A `/` may also be sent as `%2F`. For the root use `/users/{user_id}/config`. |
+
+#### Body
+
+`application/xml` (required)
+
+```xml
+<b z1='x1'>
+  <c q1='y2'/>
+</b>
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Values merged |
+| `400` | Bad Request — malformed XML, an invalid path segment or an invalid key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key '1bad'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PATCH "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<b z1='\''x1'\''>
+  <c q1='\''y2'\''/>
+</b>'
+```
+
+---
+
+## POST /users/{user_id}/config/{config_path} <a id="postv1usersconfig"></a>
+
+**Modify config values**
+
+Same as `PATCH`: merges the XML body into the config subtree at `config_path`,
+adding or overwriting keys and keeping the others. An attribute with an empty value
+removes that key; an empty element removes that subtree. The body's root element
+name is ignored (it stands for the node at `config_path`).
+
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
+
+### Request
+
+`POST https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Node path below the root, one or more `/`-separated segments, e.g. `webdesktop/modules` (a trailing `/` is allowed). Each segment starts with a letter or `_`, followed by letters, digits, `-` or `_`. A `/` may also be sent as `%2F`. For the root use `/users/{user_id}/config`. |
+
+#### Body
+
+`application/xml` (required)
+
+```xml
+<b z1='x1'>
+  <c q1='y2'/>
+</b>
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Values merged |
+| `400` | Bad Request — malformed XML, an invalid path segment or an invalid key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key '1bad'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<b z1='\''x1'\''>
+  <c q1='\''y2'\''/>
+</b>'
+```
+
+---
+
+## PUT /users/{user_id}/config/{config_path} <a id="putv1usersconfigpath"></a>
+
+**Set config values**
+
+Replaces the config subtree at `config_path` with the XML body: all existing values
+at and below the path are removed first, then the body is stored. The body's root
+element name is ignored — it stands for the node at `config_path`; its attributes
+become keys there and its child elements become sub-paths. Text content is ignored.
+An empty root element (`<q/>`) therefore deletes the subtree.
+
+Example: `PUT /users/{user_id}/config/a` with `<a x1='123'><b y1='x'/></a>`
+stores `/a;x1` and `/a/b;y1`.
+
+Needs `Content-Type: application/xml` or `text/xml`. Only the user itself may call it.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Node path below the root, one or more `/`-separated segments, e.g. `webdesktop/modules` (a trailing `/` is allowed). Each segment starts with a letter or `_`, followed by letters, digits, `-` or `_`. A `/` may also be sent as `%2F`. For the root use `/users/{user_id}/config`. |
+
+#### Body
+
+`application/xml` (required)
+
+```xml
+<a x1='123' x2='abc'>
+  <b y1='x'>
+    <c z1='y'/>
+  </b>
+  <b2>
+    <c2 ab='12'/>
+  </b2>
+</a>
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Subtree replaced |
+| `400` | Bad Request — malformed XML, an invalid path segment or an invalid key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config path near ''
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path}" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<a x1='\''123'\'' x2='\''abc'\''>
+  <b y1='\''x'\''>
+    <c z1='\''y'\''/>
+  </b>
+  <b2>
+    <c2 ab='\''12'\''/>
+  </b2>
+</a>'
+```
+
+---
+
+## DELETE /users/{user_id}/config/{config_path};{config_key} <a id="deletev1usersconfigkey"></a>
+
+**Delete config key**
+
+Deletes a single config key: the node path, `;` and the key name. For example
+`DELETE /users/{user_id}/config/a/b;c` deletes key `c` of node `/a/b`. A key at the
+root is `/users/{user_id}/config/;{config_key}`. Answers `204` also when the key does
+not exist.
+
+Only the user itself may call it.
+
+### Request
+
+`DELETE https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Path of the node holding the key, `/`-separated segments such as `user` or `a/b` (a trailing `/` is allowed; a `/` may also be sent as `%2F`). |
+| `config_key` | path | yes | string · pattern `^[a-zA-Z][-a-zA-Z0-9]*$` | Key name: a letter, then letters, digits or `-`; not `xmlns`. |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Key deleted (or did not exist) |
+| `400` | Bad Request — invalid path segment or key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key 'xmlns'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## GET /users/{user_id}/config/{config_path};{config_key} <a id="getv1usersconfigkey"></a>
+
+**Get config key value**
+
+Returns the value of a single config key as `text/plain; charset=UTF-8`. The key is
+addressed with the node path, `;` and the key name: `GET /users/{user_id}/config/a/b;c`
+returns key `c` of node `/a/b`, and `GET /users/{user_id}/config/user;locale` returns
+the user's locale setting (`sv_SE`). A key at the root is
+`/users/{user_id}/config/;{config_key}`.
+
+A key that is not set, or is set to the empty string, gives `404` with an empty body.
+
+Well-known keys: `/user;locale` (overrides the account locale) and `/user;country`;
+see `GET /users/{user_id}/config`.
+
+Only the user itself may call it.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Path of the node holding the key, `/`-separated segments such as `user` or `a/b` (a trailing `/` is allowed; a `/` may also be sent as `%2F`). |
+| `config_key` | path | yes | string · pattern `^[a-zA-Z][-a-zA-Z0-9]*$` | Key name: a letter, then letters, digits or `-`; not `xmlns`. |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | The value |
+| `400` | Bad Request — invalid path segment or key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `404` | Not Found — the key is not set or is empty. Empty body. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · text/plain
+
+*GET /users/{user_id}/config/user;locale*
+
+```text
+sv_SE
+```
+
+#### `400` · text/plain
+
+```text
+Invalid config key '1bad'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## PUT /users/{user_id}/config/{config_path};{config_key} <a id="putv1usersconfigkey"></a>
+
+**Set config key value**
+
+Sets the value of a single config key, creating it (and its node) if needed. The key
+is addressed with the node path, `;` and the key name, e.g.
+`PUT /users/{user_id}/config/a/b;c`. A key at the root is
+`/users/{user_id}/config/;{config_key}`.
+
+The request body is the raw value. `Content-Type` must be `text/plain`, optionally
+with `; charset=utf-8` (any other type or charset gives `415`). An empty body stores
+an empty value, which `GET` then reports as `404`.
+
+**Setting the locale.** `PUT /users/{user_id}/config/user;locale` with the body
+`sv_SE` overrides the user's account locale: it is used by `GET /locale`, the
+`<locale>` of `GET /users/{user_id}`, and the language of e-mails. The value is not
+checked. `/user;country` sets the user's country (`<dc:country>` of the user entry,
+and the VAT decision of `POST /users/{user_id}/account`).
+
+Only the user itself may call it.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
+| `config_path` | path | yes | string | Path of the node holding the key, `/`-separated segments such as `user` or `a/b` (a trailing `/` is allowed; a `/` may also be sent as `%2F`). |
+| `config_key` | path | yes | string · pattern `^[a-zA-Z][-a-zA-Z0-9]*$` | Key name: a letter, then letters, digits or `-`; not `xmlns`. |
+
+#### Body
+
+`text/plain` (required)
+
+*PUT /users/{user_id}/config/user;locale*
+
+```text
+sv_SE
+```
+
+*PUT /users/{user_id}/config/a/b;c*
+
+```text
+1-2-3
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Value stored |
+| `400` | Bad Request — invalid path segment or key name. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — `{user_id}` is not the caller (`X-Error-Code` 7001). |
+| `415` | Unsupported Media Type — `Content-Type` is not `text/plain` (UTF-8). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `400` · text/plain
+
+```text
+Invalid config key 'xmlns'
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Access denied.
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/plain and UTF-8, not application/json
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/config/{config_path};{config_key}" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: text/plain; charset=utf-8" \
+  -d 'sv_SE'
+```
+
+---
+
+## GET /users/{user_id}/emailconfigs <a id="getv1usersemailconfigs"></a>
+
+**List email configurations**
+
+Returns all active e-mail groups of the tenant with the logged-in user's choice for
+each (`receive` true/false). The `user_id` in the path is not used; the call always
+acts on the logged-in user.
+
+### Request
+
+`GET https://api.cloudbackend.com/v1/users/{user_id}/emailconfigs`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `200` | E-mail groups |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `200` · application/xml · `<emailconfig>`
+
+```xml
+<emailconfig><email_group id='98' name='feedback' label='Feedback' receive='false'>Help us get better by giving us your feedback.</email_group><email_group id='115' name='payment' label='Payment' receive='true'>Receipts and invoices</email_group></emailconfig>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/emailconfigs" \
+  -H "Authorization: WRAP access_token=<session_token>"
+```
+
+---
+
+## PUT /users/{user_id}/emailconfigs <a id="putv1usersemailconfigs"></a>
+
+**Modify email configuration**
+
+Sets whether the logged-in user receives e-mail from one or more e-mail groups. Each
+`<email_group>` gives the group `id` and `receive`; any value other than `false`
+means receive. Groups not listed are left unchanged; unknown `id`s are ignored without
+an error. The `user_id` in the path is not used; the call always acts on the logged-in
+user.
+
+### Request
+
+`PUT https://api.cloudbackend.com/v1/users/{user_id}/emailconfigs`
+
+Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
+
+#### Body
+
+`application/xml` (required), root element `<emailconfig>`
+
+```xml
+<emailconfig>
+  <email_group id="{email_group_id}" receive="false"/>
+</emailconfig>
+```
+
+### Responses
+
+| Status | Meaning |
+| --- | --- |
+| `204` | Configuration updated |
+| `400` | Bad Request (invalid XML) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
+### Example
+
+```bash
+curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/emailconfigs" \
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "Content-Type: application/xml; charset=utf-8" \
+  -d '<emailconfig>
+  <email_group id="{email_group_id}" receive="false"/>
+</emailconfig>'
 ```
 
 ---
@@ -2355,9 +3867,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The encryption key |
-| `401` | Unauthorized |
-| `404` | Not Found (no key stored) |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — no key stored. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<encryption>`
 
@@ -2367,6 +3879,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <iv>{iv}</iv>
   <ha1>{ha1}</ha1>
 </encryption>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Encryption key not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2412,9 +3942,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Key created |
 | `400` | Bad Request (missing key or iv) |
-| `401` | Unauthorized |
-| `409` | Conflict (a key already exists) |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `409` | Conflict — a key already exists. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `409` · text/plain
+
+```text
+Conflict
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2461,9 +4009,27 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Key updated |
 | `400` | Bad Request (missing key or iv) |
-| `401` | Unauthorized |
-| `404` | Not Found (no key stored yet; use POST) |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — no key stored yet; use `POST`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Encryption key not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2502,8 +4068,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Accepted EULA version |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<eula>`
 
@@ -2512,6 +4078,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <version>1200</version>
   <acceptedAt>2026-01-21T08:10:22Z</acceptedAt>
 </eula>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2550,8 +4128,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | EULA version recorded |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2566,14 +4156,13 @@ curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/eula/{version}" \
 
 **List media libraries**
 
-Lists the media libraries of `{user_id}`. A media library groups containers of one
-media type (music, movies, photos, …) so their content can be indexed and browsed
-by category.
+Lists the media libraries of the logged-in user; `{user_id}` is not used. A media
+library groups containers of one media type (music, movies, photos, …) so their
+content can be indexed and browsed by category.
 
 The response is a sequence of `<userLibrary>` elements **without a common root
 element**. `<type>` is one of `Music`, `Movies`, `Videos`, `Photos`, `Youtube`,
-`Series`, `Documents`, `Albums`. When the identity has no libraries (or does not
-exist) `404` is returned.
+`Series`, `Documents`, `Albums`. When the user has no libraries `404` is returned.
 
 ### Request
 
@@ -2585,16 +4174,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity whose libraries are listed. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | The identity's libraries |
-| `401` | Unauthorized |
-| `404` | Not Found — `Can't find user or user has no libraries.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — the user has no libraries (`X-Error-Code` 7023). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<userLibrary>`
 
@@ -2602,6 +4191,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <userLibrary><libraryId>6</libraryId><userId>12884901890</userId><name>Movies</name><type>Movies</type><created>2014-05-06T10:16:25Z</created><updated>2014-05-06T10:16:25Z</updated></userLibrary>
 <userLibrary><libraryId>5</libraryId><userId>12884901890</userId><name>Music</name><type>Music</type><created>2014-05-06T10:16:25Z</created><updated>2014-05-06T10:16:25Z</updated></userLibrary>
 <userLibrary><libraryId>4</libraryId><userId>12884901890</userId><name>Photos</name><type>Photos</type><created>2014-05-06T10:16:25Z</created><updated>2014-05-06T10:16:25Z</updated></userLibrary>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Can't find user or user has no libraries.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2617,7 +4224,7 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/libraries" \
 
 **Create a media library**
 
-Creates a media library for `{user_id}` and returns it as `<userLibrary>`.
+Creates a media library for the logged-in user and returns it as `<userLibrary>`.
 
 The body is a `<library>` element with both attributes required:
 
@@ -2625,8 +4232,9 @@ The body is a `<library>` element with both attributes required:
 - `type` — the media type, case-insensitive: `music`, `movies`, `videos`,
   `photos`, `youtube`, `series`, `documents` or `albums`.
 
-A library with the same name and type for the same identity gives `409`. The code
-only checks that `{user_id}` exists, not that it is the caller.
+A library with the same name and type for the same user gives `409`. `{user_id}` is
+not used; the library is created for the logged-in user. Needs
+`Content-Type: application/xml` or `text/xml`.
 
 ### Request
 
@@ -2638,7 +4246,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity the library is created for. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 
 #### Body
 
@@ -2654,11 +4262,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | The created library |
 | `400` | Bad Request — malformed XML, `A library must have a name.` or `Incorrect type` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Not Found — `User does not exist` or `Missing 'library' node.` |
 | `409` | Conflict — `Duplicated entry.` |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
 | `422` | Unprocessable Entity — `Missing 'name' attribute.` or `Missing 'type' attribute.` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<userLibrary>`
 
@@ -2671,6 +4280,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <created>2024-03-04T08:22:10Z</created>
   <updated>2024-03-04T08:22:10Z</updated>
 </userLibrary>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2720,9 +4347,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Categories |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `Library access denied` (caller is not `{user_id}`) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<categories>`
 
@@ -2732,6 +4359,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <category libraryId="5" folderCategoryId="17" category="artist" count="42"/>
   <category libraryId="5" folderCategoryId="18" category="album" count="57"/>
 </categories>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2747,9 +4386,10 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/libraries/categorie
 
 **List media libraries**
 
-Same handler as `GET /users/{user_id}/libraries`: `{library_id}` is ignored and
-all libraries of `{user_id}` are returned as a sequence of `<userLibrary>`
-elements without a common root element. There is no single-library GET.
+Same handler as `GET /users/{user_id}/libraries`: `{user_id}` and `{library_id}`
+are ignored and all libraries of the logged-in user are returned as a sequence of
+`<userLibrary>` elements without a common root element. There is no single-library
+GET.
 
 ### Request
 
@@ -2761,7 +4401,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity whose libraries are listed. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 | `library_id` | path | yes | integer | Ignored by this method. |
 
 ### Responses
@@ -2769,14 +4409,32 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The identity's libraries |
-| `401` | Unauthorized |
-| `404` | Not Found — `Can't find user or user has no libraries.` |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — the user has no libraries (`X-Error-Code` 7023). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<userLibrary>`
 
 ```xml
 <userLibrary><libraryId>6</libraryId><userId>12884901890</userId><name>Movies</name><type>Movies</type><created>2014-05-06T10:16:25Z</created><updated>2014-05-06T10:16:25Z</updated></userLibrary>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Can't find user or user has no libraries.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2797,6 +4455,10 @@ request: when `name` is present the library is renamed (and `type` is ignored);
 otherwise `type` is changed. Valid types (case-insensitive): `music`, `movies`,
 `videos`, `photos`, `youtube`, `series`, `documents`, `albums`.
 
+Only the logged-in user's own libraries can be changed; another user's library gives
+`404 Can't find library.` `{user_id}` is not used. Needs
+`Content-Type: application/xml` or `text/xml`.
+
 ### Request
 
 `PUT https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library_id}`
@@ -2807,7 +4469,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity that owns the library. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 | `library_id` | path | yes | integer | Id of the library (`<libraryId>`). |
 
 #### Body
@@ -2832,10 +4494,29 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Library updated |
 | `400` | Bad Request — malformed XML, `Name must contain characters.` or `Incorrect type` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `404` | Not Found — `Missing 'library' node.` or `Can't find library.` |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
 | `422` | Unprocessable Entity — `Missing attributes.` (neither `name` nor `type`) |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2861,6 +4542,9 @@ down), `category`, `value`, `count` and `subCategoriesExist`. When
 `subCategoriesExist` is `true`, list the sub-values with
 `GET …/categories/{category_id}/values/{value_id}/values`.
 
+A `{category_id}` that is not one of the names below is not routed: the server
+answers `404 Unknown API endpoint`.
+
 ### Request
 
 `GET https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library_id}/categories/{category_id}/values`
@@ -2874,7 +4558,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `user_id` | path | yes | integer | The logged-in identity. |
 | `library_id` | path | yes | integer | Id of the library (`<libraryId>`). |
 | `category_id` | path | yes | string · one of `album`, `artist`, `year`, `genre`, `director`, `actor`, `country` | The category, given by name. `album`, `artist`, `year` and `genre` apply to music; `year`, `genre`, `director`, `actor` and `country` to movies. |
-| `offset` | query | no | integer · default `0` | Index of the first value to return. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
 | `count` | query | no | integer · default `100` | Maximum number of values to return. |
 
 ### Responses
@@ -2883,10 +4567,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Category values |
 | `400` | Bad Request — `Missing input parameters to process request` (category `unknown`) |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `Library access denied` |
-| `404` | Not Found — `Could not find library` |
-| `500` | Internal Server Error |
+| `404` | Not Found — `Could not find library`, or `Unknown API endpoint` for an unknown `{category_id}`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<categoryValues>`
 
@@ -2897,6 +4581,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <os:itemsPerPage>100</os:itemsPerPage>
   <categoryValue libraryValueId="311" category="artist" value="Miles Davis" count="12" subCategoriesExist="true"/>
 </categoryValues>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Could not find library
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2918,8 +4620,8 @@ artist. `{value_id}` is the `libraryValueId` of a `<categoryValue>` whose
 format as the parent listing.
 
 Only `{value_id}` selects the data; `{library_id}` must be non-zero and
-`{category_id}` a known category, but neither is used to filter. The code does
-not yet perform an access check on this call.
+`{category_id}` a known category (otherwise `404 Unknown API endpoint`), but
+neither is used to filter.
 
 ### Request
 
@@ -2935,7 +4637,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `library_id` | path | yes | integer | Id of the library (`<libraryId>`); must be non-zero. |
 | `category_id` | path | yes | string · one of `album`, `artist`, `year`, `genre`, `director`, `actor`, `country` | The parent category, given by name. |
 | `value_id` | path | yes | integer | The `libraryValueId` of the parent category value. |
-| `offset` | query | no | integer · default `0` | Index of the first value to return. |
+| `offset` | query | no | integer · default `0` | Index of the first entry to return (number of entries to skip). |
 | `count` | query | no | integer · default `100` | Maximum number of values to return. |
 
 ### Responses
@@ -2944,8 +4646,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Sub-category values |
 | `400` | Bad Request — `Missing input parameters to process request` |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — `Unknown API endpoint` for an unknown `{category_id}`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<categoryValues>`
 
@@ -2956,6 +4659,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <os:itemsPerPage>100</os:itemsPerPage>
   <categoryValue libraryValueId="412" category="album" value="Kind of Blue" count="5" subCategoriesExist="false"/>
 </categoryValues>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2971,9 +4686,10 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library_
 
 **List library index states**
 
-Lists the media-indexing state of every library container of `{user_id}`.
-`{library_id}` is ignored: states for all of the identity's libraries are
-returned.
+Lists the media-indexing state of every library container of the logged-in user.
+`{user_id}` and `{library_id}` are ignored: states for all of the user's libraries
+are returned. Without library containers the answer is an empty
+`<libraryIndexStates></libraryIndexStates>`.
 
 Each `<libraryIndexState>` gives the `folder` (container id), the `updated` time, the
 `progress` and the `status`, which is one of:
@@ -2995,7 +4711,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Identity whose index states are listed. |
+| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
 | `library_id` | path | yes | integer | Ignored by this method. |
 
 ### Responses
@@ -3003,8 +4719,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Index states |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<libraryIndexStates>`
 
@@ -3014,138 +4730,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 </libraryIndexStates>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/libraries/{library_id}/states" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /users/{user_id}/mfa <a id="getusersmfa"></a>
-
-**Get MFA status**
-
-Returns the user's multi-factor authentication type in the `type` attribute:
-`none` (MFA off) or `email` (a code is e-mailed at login). Only the user itself may
-call it.
-
-When MFA is on, requests authenticated with username/password are rejected with
-`401 mfa must be used`; authenticate with a user session instead (see
-`GET /users/{user_id}/session`, then pass `?session=...`).
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/mfa`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | MFA status |
-| `401` | Unauthorized (also `mfa must be used` when MFA is on and no session is used) |
-| `403` | Forbidden (not the logged-in user) |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<mfa>`
-
-```xml
-<mfa userId="{user_id}" type="none" />
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/mfa" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/mfa <a id="postusersmfa"></a>
-
-**Change MFA type**
-
-Changes the user's MFA type. No request body. The new type and the verification code
-are query parameters. Only the user itself may call it.
-
-Turning on `email` is a two-step flow:
-
-1. `POST ...?mfa=email` — a code is e-mailed to the user; the result has `code="1"`
-   and `<sentTo email='...'/>`.
-2. `POST ...?mfa=email&code=<code>` — the result has `code="0"` and MFA is changed.
-
-The response is `200` with `<mfaResult code message>`:
-`0` = MFA changed, `1` = need MFA code (code sent), `2` = invalid MFA code.
-
-When the change succeeds (`code="0"`), all of the user's sessions end, including
-the one that made the call. The user's drive listeners get
-`<updateUserSecurity action="mfaChanged">`. Log in again with the new MFA method.
-
-Wrong codes are counted per user. After too many (default 10 in 15 minutes),
-further codes are refused with `429 Too Many Requests` and a `Retry-After` header.
-The same limit applies to the MFA `<code>` in `POST /login`.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/mfa`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-| `mfa` | query | yes | string · one of `none`, `email` | New MFA type. `none` turns MFA off; `email` sends a code by e-mail at login. |
-| `code` | query | no | string | The MFA code received by e-mail, when confirming the change. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Result of the change |
-| `400` | Bad Request (missing `mfa` query parameter) |
-| `401` | Unauthorized |
-| `403` | Forbidden (not the logged-in user) |
-| `429` | Too Many Requests — too many wrong MFA codes. The `Retry-After` header gives the seconds to wait. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<mfaResult>`
-
-*MFA changed*
-
-```xml
-<mfaResult code="0" message="MFA changed" />
-```
-
-*Code sent by e-mail*
-
-```xml
-<mfaResult code="1" message="Need MFA code">
-  <sentTo email="{email}" />
-</mfaResult>
-```
-
-*Invalid code*
-
-```xml
-<mfaResult code="2" message="Invalid MFA code" />
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/mfa?mfa={mfa}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3179,9 +4779,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Mappings (zero or more) |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `{user_id}` is not the logged-in identity |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<xtenantUserMappings>`
 
@@ -3189,6 +4789,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <xtenantUserMappings>
   <xtenantUserMapping id='1' usingUserId='{user_id}' externalTenantId='{tenant_id}' externalUserId='{external_user_id}'/>
 </xtenantUserMappings>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3208,8 +4820,8 @@ Maps the caller to an identity in another tenant. The body is an
 `<xtenantUserMapping>` with the attributes `externalTenantId` and
 `externalUserId`; the external identity must exist and not be deleted.
 
-`{user_id}` must be the logged-in identity (`403` otherwise). The response has no
-body.
+`{user_id}` must be the logged-in identity (`403` otherwise). Needs
+`Content-Type: application/xml` or `text/xml`. The response has no body.
 
 ### Request
 
@@ -3237,14 +4849,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Mapping added |
 | `400` | Bad Request — `Missing @externalTenantId`, `Missing @externalUserId` or `Invalid @externalUserId` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `{user_id}` is not the logged-in identity |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the body is not sent as `application/xml` or `text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `400` · text/plain
 
 ```text
 Invalid @externalUserId
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3291,9 +4922,21 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Mappings removed |
 | `400` | Bad Request — `Missing externalUserId query param` or `Missing externalTenantId query param` |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — `{user_id}` is not the logged-in identity |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -3308,7 +4951,8 @@ curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/xtenantmappings"
 
 **Get user referral code**
 
-No authorization is needed. Gets or creates the user referral code. Returns
+Returns the referral code of the user for the tenant's referral campaign, creating it
+on first use. Needs no session token.
 
 ### Request
 
@@ -3320,22 +4964,39 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer |  |
+| `user_id` | path | yes | integer | Id of the user. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — no referral campaign for the user (for example an unknown user id). |
+| `404` | Not Found — no unique code could be created (rare); try again. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<referral>`
 
 ```xml
 <referral code='c46e856ed1293ca38ab30822693aa56c' userId='12884901958'/>
+```
+
+#### `400` · text/plain
+
+```text
+Invalid user id
+```
+
+#### `404` · text/plain
+
+```text
+Please try again
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3347,220 +5008,32 @@ curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/referralcode" \
 
 ---
 
-## GET /users/{user_id}/session <a id="getv1userssession"></a>
-
-**Create user session**
-
-Creates a user session for the logged-in user and returns its id. Use the session id
-instead of username/password on later requests, either as the query parameter
-`?session=<id>` (or `?access_token=<id>`) or in the header
-`Authorization: WRAP access_token="<id>"`. A session expires 7 days after it was last
-used; call this API again to get a new one.
-
-If the user has MFA turned on, the first call fails with `401 Missing mfa code` and a
-code is e-mailed; call again with `?code=<code>`.
-
-`user_id` must be the logged-in user.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/users/{user_id}/session`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Must be the logged-in user. |
-| `code` | query | no | string | MFA code received by e-mail. Needed only when the user has MFA turned on. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The new session |
-| `401` | Unauthorized (bad user id, `Missing mfa code`, or `Invalid mfa code`) |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<user-session>`
-
-```xml
-<user-session sessionId='af37cc80bef6b43f5ef92a8dda1da62c' userId='12884901958'/>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/users/{user_id}/session" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## DELETE /users/{user_id}/session <a id="deletev1userssession"></a>
-
-**Clear all user sessions**
-
-Deletes all user sessions of the logged-in user (logs out everywhere). The response
-body is the number of sessions removed, as plain text. The `user_id` in the path is
-not used. Same as `DELETE /sessions`.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/users/{user_id}/session`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Ignored; the logged-in user is used. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Number of sessions removed |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
-
-#### `200` · text/plain
-
-```text
-3
-```
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/session" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/session <a id="postv1userssession"></a>
-
-**Clear current session**
-
-Deletes the session used to make this request (log out). The request must be
-authenticated with `Authorization: WRAP access_token="<session id>"`.
-No request body. Returns `success` as plain text. Same as `POST /logout`.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/session`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the user. Ignored. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Session cleared |
-| `401` | Unauthorized |
-| `404` | Not Found (`Requires token login` when no WRAP token is sent, or `Session not found`) |
-| `500` | Internal Server Error |
-
-#### `200` · text/plain
-
-```text
-success
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/session" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /validatevat <a id="getv1validatevat"></a>
-
-**Validate VAT number**
-
-Validates a VAT number. No authentication is required.
-
-For EU countries the number is checked against the European Commission's VIES
-`checkVatService` and the fields of its reply are returned. For countries that are
-not marked as EU in the server's country table, no check is made: the response
-contains the given country code, `valid` is `true` and the other fields are empty.
-
-The result is returned as XML (`text/xml`, root `<validateVatResponse>`) by
-default, or as JSON (root `checkVatResponse`) with `?format=json`. All values,
-including `valid`, are strings. `address` is the address as VIES returns it, with
-its line breaks (`\n` in JSON).
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/validatevat`
-
-Needs no session token: the description above says how this operation is authorized.
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `vatnumber` | query | yes | string | VAT number to check, without the country prefix. |
-| `countrycode` | query | yes | string | Two-letter country code of the VAT number (for example `SE`). |
-| `format` | query | no | string · one of `xml`, `json` · default `xml` | Response format, case-insensitive. `xml` (default) or `json`; anything else returns 400. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Validation result |
-| `400` | `vatnumber` or `countrycode` missing, unsupported `format`, or the EU VIES service could not be reached or its reply could not be parsed |
-| `500` | Internal Server Error |
-
-#### `200` · application/json
-
-```json
-{"checkVatResponse": {"countryCode": "SE","vatNumber": "556677889901","requestDate": "2026-10-16+02:00","valid": "true","name": "EXAMPLE AB","address": "STORGATAN 1\n111 22 STOCKHOLM"}}
-```
-
-#### `200` · text/xml · `<validateVatResponse>`
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?><validateVatResponse><countryCode>SE</countryCode><vatNumber>556677889901</vatNumber><requestDate>2026-10-16+02:00</requestDate><valid>true</valid><name>EXAMPLE AB</name><address>STORGATAN 1
-111 22 STOCKHOLM</address></validateVatResponse>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/validatevat?vatnumber={vatnumber}&countrycode={countrycode}"
-```
-
----
-
 ## POST /verifyUser <a id="postv1verifyUser"></a>
 
 **Verify user identity**
 
 Confirms an identity with a verification (activation) code, such as the one sent
 by `POST /sendVerificationCode`.
-No authentication is required; the code itself identifies the identity.
+No authentication is required; the code itself identifies the identity. Send the
+`Tenant` header of the identity's tenant (or use another way of naming the tenant,
+see Authentication): the code is looked up in that tenant.
 
 The request body is a `<verification>` element whose `code` attribute holds the
-code. A valid code is consumed, the identity is marked verified and a
-user-verified notification is sent. Returns 204 with no body on success.
+code, with the `Content-Type` `application/xml` or `text/xml`. A valid code is
+consumed, the identity is marked verified and a user-verified notification is sent.
+Returns 204 with no body on success.
 
 ### Request
 
 `POST https://api.cloudbackend.com/v1/verifyUser`
 
 Needs no session token: the description above says how this operation is authorized.
+
+#### Parameters
+
+| Name | In | Required | Type | Notes |
+| --- | --- | --- | --- | --- |
+| `Tenant` | header | no | string | Name of the identity's tenant, unless the host name selects it. |
 
 #### Body
 
@@ -3576,13 +5049,41 @@ Needs no session token: the description above says how this operation is authori
 | --- | --- |
 | `204` | Identity verified |
 | `400` | Body is not well-formed XML |
-| `404` | Code is not valid (unknown, already used, or missing) |
-| `500` | Internal Server Error |
+| `404` | Code is not valid (unknown, already used, from another tenant, or the `code` attribute is missing) |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `404` · text/plain
+
+```text
+Code is not valid.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/verifyUser" \
+  -H "Tenant: {tenant}" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<verification code="A1B2C3D4E5" />'
 ```
@@ -3593,7 +5094,17 @@ curl -X POST "https://api.cloudbackend.com/v1/verifyUser" \
 
 **Get notification config**
 
-Gets the notification configuration for the current user, including per-event settings for propagation, email, and lifestream.
+Returns the logged-in user's notification settings: one `<event>` per event type
+(`friendRequest`, `friendAccept`, `guestbookEntry`, `sharePackage`,
+`statusMessage`, `statusChanged`, `profileVisitor`, `profileUpdate`, `itemExpiry`,
+`webshareUpdate`, `campaignMessage`, `webshareInvite`, `emailMessage`,
+`associationInvite`). Each event has the booleans `propagateIn`, `propagateOut`,
+`emailIn`, `emailOut`, `emailPropagated`, `lifeStreamIn`, `lifeStreamOut` and
+`lifeStreamPropagated`, and a `visibility` (`public`, `friends`, `private` or
+`invited`).
+
+No request body. Although this is a `GET`, the request needs
+`Content-Type: text/xml` or `application/xml` (`415` otherwise).
 
 ### Request
 
@@ -3601,52 +5112,61 @@ Gets the notification configuration for the current user, including per-event se
 
 Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
 
-#### Body
-
-`application/xml` (required), root element `<fetchNotificationConfig>`
-
-```xml
-<fetchNotificationConfig/>
-```
-
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Notification configuration |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `200` | Notification configuration (the defaults of a new user) |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<fetchNotificationConfigResponse>`
 
 ```xml
 <fetchNotificationConfigResponse>
   <notificationConfig>
-    <event type="friendRequest" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="friendAccept" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="guestbookEntry" propagateIn="true" propagateOut="true" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public"/>
-    <event type="sharePackage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public"/>
-    <event type="statusMessage" propagateIn="false" propagateOut="true" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public"/>
-    <event type="statusChanged" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="profileVisitor" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="profileUpdate" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="itemExpiry" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="webshareUpdate" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="campaignMessage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="webshareInvite" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="emailMessage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
-    <event type="associationInvite" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public"/>
+    <event type="friendRequest" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="friendAccept" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="guestbookEntry" propagateIn="true" propagateOut="true" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public" />
+    <event type="sharePackage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public" />
+    <event type="statusMessage" propagateIn="false" propagateOut="true" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="true" lifeStreamPropagated="true" visibility="public" />
+    <event type="statusChanged" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="profileVisitor" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="profileUpdate" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="itemExpiry" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="webshareUpdate" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="campaignMessage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="webshareInvite" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="emailMessage" propagateIn="false" propagateOut="false" emailIn="true" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
+    <event type="associationInvite" propagateIn="false" propagateOut="false" emailIn="false" emailOut="false" emailPropagated="false" lifeStreamIn="true" lifeStreamOut="false" lifeStreamPropagated="true" visibility="public" />
   </notificationConfig>
 </fetchNotificationConfigResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/notification" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<fetchNotificationConfig/>'
+  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -3655,7 +5175,13 @@ curl -X GET "https://api.cloudbackend.com/v1/notification" \
 
 **Update notification config**
 
-Updates the notification configuration for the current user.
+Changes the logged-in user's notification settings. Give one `<event type>` per
+event type to change, with the attributes to change (names and values as in
+`GET /notification`). Only the
+attributes present are changed; other attributes and events not listed keep their
+settings.
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 ### Request
 
@@ -3669,7 +5195,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <modifyNotificationConfig>
-  <event type="friendRequest" propagateIn="true" propagateOut="true" emailIn="true" emailOut="true" lifeStreamIn="true" lifeStreamOut="true" visibility="public"/>
+  <event type="friendRequest" propagateIn="true" propagateOut="true" emailIn="true" emailOut="true" emailPropagated="true" lifeStreamIn="true" lifeStreamOut="true" lifeStreamPropagated="false" visibility="public" />
+  <event type="guestbookEntry" propagateIn="false" propagateOut="false" emailIn="false" emailOut="true" emailPropagated="true" lifeStreamIn="false" lifeStreamOut="false" lifeStreamPropagated="false" visibility="private" />
 </modifyNotificationConfig>
 ```
 
@@ -3678,13 +5205,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Configuration updated |
-| `401` | Unauthorized |
-| `500` | Internal Server Error |
+| `400` | Bad Request — for example an unknown `visibility` value. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — also for an unknown event `type`. |
 
 #### `200` · application/xml · `<modifyNotificationConfigResponse>`
 
 ```xml
 <modifyNotificationConfigResponse>OK</modifyNotificationConfigResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Invalid or incomplete XML in the request.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
 ```
 
 ### Example
@@ -3693,9 +5240,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 curl -X PUT "https://api.cloudbackend.com/v1/notification" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<modifyNotificationConfig>
-  <event type="friendRequest" propagateIn="true" propagateOut="true" emailIn="true" emailOut="true" lifeStreamIn="true" lifeStreamOut="true" visibility="public"/>
-</modifyNotificationConfig>'
+  -d '<modifyNotificationConfig>…</modifyNotificationConfig>'
 ```
 
 ---
@@ -3757,6 +5302,11 @@ Without `<username>` the e-mail address is used as the username. `<first>` and
 Passwords must be printable ASCII, 16 to 128 characters (8 with MFA or on the
 cloudme tenant).
 
+**Authentication** is optional: sign-ups are anonymous (name the tenant as described in
+Authentication). Credentials, when sent, only matter for proof
+of work (see above). The request needs `Content-Type: text/xml` or
+`application/xml`.
+
 ### Request
 
 `POST https://api.cloudbackend.com/v1/user`
@@ -3772,19 +5322,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 #### Body
 
 `application/xml` (required), root element `<createUser>`
-
-```xml
-<createUser>
-  <username>{username}</username>
-  <password>{password}</password>
-  <first>{first_name}</first>
-  <last>{last_name}</last>
-  <email>{email}</email>
-  <source>{tenant}</source>
-  <token>{token}</token>
-  <eulaVersion>0</eulaVersion>
-</createUser>
-```
 
 *Sign up*
 
@@ -3825,9 +5362,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `400` | Bad Request — invalid sign-up data (for example a username that breaks the username rules above, an invalid e-mail address or a password that is too short), or a `<project>` that is not a number (`Invalid project`) or not a project of the tenant (`Not a project of this tenant`) |
 | `403` | Forbidden — the project doesn't take new members |
 | `409` | Conflict (duplicate username or email) |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
 | `422` | Unprocessable Entity — the `<website>` honeypot was filled in and the tenant has `honeypot.signup.mode` set to `enforce` |
 | `428` | Precondition Required — the tenant requires proof of work and the request has no valid, unused `PoW-Solution`. The body is the reason. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<createUserResponse>`
 
@@ -3870,6 +5408,12 @@ Not a project of this tenant
 You can not request membership in this project
 ```
 
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
 #### `422` · text/plain
 
 ```text
@@ -3888,6 +5432,12 @@ missing_solution
 
 ```text
 already_used
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3915,9 +5465,17 @@ curl -X POST "https://api.cloudbackend.com/v1/user" \
 
 **List last logins**
 
-Returns the most recent user logins and the most recent group logins. A single
-call runs both queries, so the response body contains a `listLastLoginsResponse`
-element followed by a `listLastGroupLoginsResponse` element.
+**Currently fails.** On the current server this call never succeeds: with valid
+parameters it answers `400 Missing group id parameter`, because the group-login part
+of the call needs a group that cannot be passed. Don't use it until this is fixed.
+
+Intended behaviour: returns the most recent user logins and the most recent group
+logins. A single call runs both queries, so the response body would contain a
+`listLastLoginsResponse` element followed by a `listLastGroupLoginsResponse`
+element.
+
+Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise).
 
 ### Request
 
@@ -3929,35 +5487,46 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `maxresponses` | query | no | integer | Maximum number of entries to return. Sent as the `<limit>` element; empty when omitted, which lets the service apply its own default. |
-| `sex` | query | no | string | Filter by gender. Sent as the `<gender>` element; empty when omitted. |
+| `maxresponses` | query | yes | integer | Maximum number of entries to return, at most 100. Missing gives `400 Missing limit parameter`. |
+| `sex` | query | no | string · one of `male`, `female` | Only users of this gender. Leave out for all. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Recent logins. Both query responses are emitted, one after the other, so the payload is not a single well-formed XML document with one root element. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request. With valid parameters always `Missing group id parameter` (see above). Otherwise `Missing limit parameter`, `The limit parameter must not be greater than 100`, or `The gender parameter must be 'male', 'female' or unspecified.` |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml
+#### `400` · text/plain
 
-```xml
-<listLastLoginsResponse>
-  <!-- zero or more users -->
-  <user id="{user_id}" name="{username}" lastlogin="{datetime}" />
-</listLastLoginsResponse>
-<listLastGroupLoginsResponse>
-  <!-- zero or more groups -->
-  <group id="{group_id}" name="{group_name}" lastlogin="{datetime}" />
-</listLastGroupLoginsResponse>
+```text
+Missing group id parameter
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/lastlogins" \
+curl -X GET "https://api.cloudbackend.com/v1/lastlogins?maxresponses={maxresponses}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3965,12 +5534,23 @@ curl -X GET "https://api.cloudbackend.com/v1/lastlogins" \
 
 ## GET /library <a id="getv1library"></a>
 
-**Query a library**
+**Query a media library**
 
-Queries the contents of a library.
+**Currently fails.** On the current server this call answers `500 Internal Server
+Error` (empty body) whenever the caller has no container in the requested media
+library, which includes every call without a valid `libraryid`. Until this is fixed,
+list a library's containers with
+`GET /users/{user_id}/libraries/{library_id}/containers`
+and query them with `POST /query`.
 
-Unlike most endpoints in this API the handler emits no wrapper element, so the
-response is the raw `queryLibrary` result.
+Intended behaviour: lists the objects in all of the caller's containers that belong
+to a media library (containers tagged with that library; the libraries are listed by
+`GET /users/{user_id}/libraries`). The
+response is an Atom feed with no wrapper element. There are no paging parameters.
+
+The caller needs `read` access to every container of the library (`403` otherwise).
+Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise).
 
 **Response format.** Atom only; this call has no data-model variant. For data-model results use `POST /query` with `<datasrc>dataModel</datasrc>`.
 
@@ -3984,30 +5564,54 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `libraryid` | query | no | integer · default `0` | Library to query. Defaults to 0. |
+| `libraryid` | query | yes | integer | Media library id (not a container id), from `GET /users/{user_id}/libraries`. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Library contents, returned without a response wrapper element. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | The library's objects as an Atom feed, without a response wrapper element. |
+| `400` | Bad Request — `libraryid` is not a number ("Invalid or incomplete XML in the request."). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Access denied." (`X-Error-Code: 7001`): no `read` access to one of the library's containers. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — returned today when the caller has no container in the library (see the description). |
 
 #### `200` · application/xml
 
 ```xml
-<db:result xmlns:db="https://cloudbackend.com/db.xsd">
-  <db:paging start="0" size="100" total="{total}" />
-  <!-- library entries -->
-</db:result>
+<atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd">
+  <os:totalResults>{total}</os:totalResults>
+  <os:startIndex>0</os:startIndex>
+  <os:itemsPerPage>100</os:itemsPerPage>
+  <!-- one atom:entry per object -->
+</atom:feed>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/library" \
+curl -X GET "https://api.cloudbackend.com/v1/library?libraryid={libraryid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -4017,7 +5621,23 @@ curl -X GET "https://api.cloudbackend.com/v1/library" \
 
 **Query the user database**
 
-Queries the user database for a group.
+Queries the user database of one or more groups: the members of those groups, with
+their member entries.
+
+The body `<queryUserDB>` takes:
+
+- one or more `<group id="…"/>` (required; none gives `400 Missing parent id(s).`);
+- optionally `<query>`, `<filter>`, `<offset>`, `<count>` (less than 1000),
+  `<order>`, `<ascending>`, `<numeric>`, `<locale>` and `<include_deleted>`, with the
+  same syntax as in `POST /query`.
+
+The caller must be the owner or an administrator of the groups, or have the
+users-read right on them (`403` otherwise). Private users (`flag:hidden`) are shown
+only when the caller is owner or administrator in all the groups queried, and
+e-mail addresses are never returned. To look up one member, see also
+`GET /userdb`.
+
+Needs `Content-Type: text/xml` or `application/xml`.
 
 **Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored.
 
@@ -4034,6 +5654,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```xml
 <queryUserDB>
   <group id="{group_id}" />
+  <query>*</query>
+  <count>50</count>
 </queryUserDB>
 ```
 
@@ -4042,9 +5664,12 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | User query results |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — `Missing parent id(s).`, `'count' must be less than 1000.`, or malformed XML. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — the caller may not list the users of a group. |
+| `404` | Not Found — unknown group. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<queryUserDBResponse>`
 
@@ -4052,13 +5677,49 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <queryUserDBResponse>
   <db:result xmlns:db="https://cloudbackend.com/db.xsd" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:actuate="onRequest" xlink:href="home://">
     <db:paging start="0" size="100" total="{total}" />
-    <db:user name="{username}" id="{user_id}" cid="{group_id}" published="{datetime}" updated="{datetime}">
+    <db:user name="{username}" id="{member_id}" cid="{group_id}" published="{datetime}" updated="{datetime}">
       <author>{display_name}</author>
-      <userid>{owner_user_id}</userid>
+      <userid>{user_id}</userid>
       <flag>hidden</flag>
     </db:user>
   </db:result>
 </queryUserDBResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing parent id(s).
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+User information listing access denied.
+```
+
+#### `404` · text/plain
+
+```text
+Group not found
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4069,115 +5730,9 @@ curl -X POST "https://api.cloudbackend.com/v1/queryuser" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<queryUserDB>
   <group id="{group_id}" />
+  <query>*</query>
+  <count>50</count>
 </queryUserDB>'
-```
-
----
-
-## GET /stats/users/client/{client_name} <a id="getv1statsusersclient"></a>
-
-**Get client user count**
-
-Gets the number of users a named client has.
-
-Replaces `/statisticclient/{clientName}/users` and `/statistics/{clientName}/users`,
-which were two spellings of the same route.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/stats/users/client/{client_name}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `client_name` | path | yes | string | Client to report on, e.g. `cloudme`. |
-| `after` | query | no | string | (optional) accounts created after (unix epoch time) |
-| `before` | query | no | string | (optional) accounts created before (unix epoch time) |
-| `deleted` | query | no | string | (optional) "only" for deleted users, "include" for deleted and non-deleted users |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<statistics>`
-
-```xml
-<statistics>
-  <users total="42" active="35" />
-</statistics>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/stats/users/client/{client_name}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /admin/users/total <a id="getv1adminuserstotal"></a>
-
-**Get end user statistics**
-
-Gets the number of end users created per tenant. Requires the caller to be the
-CloudBackend owner or an administrator (`403` "Access denied." otherwise).
-
-Give a time range with `after` and/or `before`. Without one, or with an invalid
-range, the response body is just `0`.
-
-Replaces `/statisticeus`.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/admin/users/total`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `groupby` | query | no | string | (optional) year, month, day, hour, total. Default month. |
-| `after` | query | no | string | (optional) created after date (unix epoch time) |
-| `before` | query | no | string | (optional) created before date (unix epoch time) |
-| `deleted` | query | no | string | (optional) "only" for deleted users, "include" for deleted and non-deleted users |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Successful response |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Access denied." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<endUserCount>`
-
-```xml
-<endUserCount>
-  <totalResults>2</totalResults>
-  <tenant name="cloudbackend" count="7" groupbyValue="1"/>
-  <tenant name="cloudme" count="20" groupbyValue="3"/>
-</endUserCount>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/admin/users/total" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -4248,12 +5803,18 @@ Needs no session token: the description above says how this operation is authori
 | --- | --- |
 | `200` | The challenge |
 | `422` | Unprocessable Entity — "Malformed challenge-request" or "Unknown scope" |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<challenge>`
 
 ```xml
 <challenge v="1" required="true"><alg>SHA-256</alg><salt>q3J9mF0bXa1KkQ2zT7cVhw</salt><difficulty>18</difficulty><expires>1795432800000</expires><scope>signup</scope><token>1.q3J9mF0bXa1KkQ2zT7cVhw.18.1795432800000.signup.{signature}</token></challenge>
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -4300,7 +5861,7 @@ Needs no session token: the description above says how this operation is authori
 | Status | Meaning |
 | --- | --- |
 | `200` | The result of the check |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<verification>`
 
@@ -4318,6 +5879,12 @@ Needs no session token: the description above says how this operation is authori
 
 ```xml
 <verification valid="false"><reason>insufficient_work</reason><leading-zero-bits>11</leading-zero-bits><required>18</required></verification>
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example

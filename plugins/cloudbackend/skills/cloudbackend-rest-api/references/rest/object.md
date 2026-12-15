@@ -1,12 +1,22 @@
 # REST API — Object
 
-51 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
+42 operations. Every request needs `Authorization: WRAP access_token=<session_token>` except the ones that authenticate. Bodies are `application/xml` unless the card says otherwise.
 
 ## GET /object <a id="getv1object"></a>
 
-**Load an object**
+**Load an object (currently not usable)**
 
-Loads (retrieves) an object from a container by name. Returns the object content.
+**Currently not usable.** The server answers every request to this call with `400`
+"Missing folder id.", whatever parameters are given. Use one of these instead:
+
+- `GET /objects/{container_id}/{object_id}/{stream_id}`
+  with stream `1` to read an object's content (any content type), or
+- `GET /objects/{container_id}/{object_id}`
+  to read an XML object as it is stored, or
+- `GET /metadata` for the object's metadata.
+
+The call was meant to load a small object by name (`containerid` and `objectname`) and
+return its content wrapped in `<loadObjectResponse>`.
 
 ### Request
 
@@ -18,34 +28,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the object. |
-| `objectname` | query | no | string | Name of the object to load. |
+| `containerid` | query | yes | integer | Container holding the object. |
+| `objectname` | query | yes | string | Name of the object to load. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Object content |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Not returned at present; see the description. |
+| `400` | Bad Request — returned for every request at present. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<loadObjectResponse>`
+#### `400` · text/plain
 
-```xml
-<loadObjectResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <db:content type="{mime_type}">
-      <!-- object content -->
-    </db:content>
-  </db:object>
-</loadObjectResponse>
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/object" \
+curl -X GET "https://api.cloudbackend.com/v1/object?containerid={containerid}&objectname={objectname}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -53,14 +69,59 @@ curl -X GET "https://api.cloudbackend.com/v1/object" \
 
 ## POST /object <a id="postv1object"></a>
 
-**Create an object or object**
+**Create an object**
 
-Creates a new object in a container. The request carries the object either as a
-data-model `<db:object>` (its `cid` and `name` attributes give the container and the
-object's name) or as an `<atom:entry>`.
+Creates a new object in a container and returns it as a data-model `<db:object>`. The
+body's root element name is free (`<createObject>` is customary). The request body is
+not translated from the public names: name the container with `<folder id="…"/>`, not
+`<container>`. The object is given in one of two forms.
+
+**Atom form.** `<folder id="{container_id}"/>` and an `<atom:entry>` with:
+
+- `<atom:title>` — the object's name (required).
+- `<atom:link rel="alternate" type="{mime}"/>` — the MIME type (optional).
+- `<atom:content type="{mime}">` — the content of the main stream (stream 1) (optional).
+- Custom keys as `<dc:{key}>value</dc:{key}>` (indexed and searchable) or
+  `<ni:{key}>value</ni:{key}>` (stored, not indexed).
+- `<atom:published>` / `<atom:updated>` — default to now.
+
+**Data-model form.** A `<db:object cid="{container_id}" name="{name}" mime="{mime}">`
+(`published` and `updated` attributes are optional) with one
+`<key name="{key}">value</key>` child per custom key (add `index="false"` for a key that
+is stored but not indexed) and an optional `<db:content type="{mime}">` with the content.
+No `<folder>` element is needed. A key's value is its text, or its first child element if
+it has no text. Key names must be valid XML names; other keys are silently skipped.
+
+**Options** (both forms):
+
+- `<overwrite>true</overwrite>` (or `1`): if an object with that name already exists it
+  is deleted and a **new object with a new id** is created. Default `false`: the call
+  fails with `409`.
+- `<extraction>true</extraction>` (only the literal `true`): runs metadata extraction on
+  the content. For XML content the root element and its namespace become the keys
+  `root` and `namespace`; keys defined by the tenant's data types and the keys of XIOS/3
+  applications (`name`, `icon`, `desc`, `version`, `developer`, `publisher`, `db`) are
+  added as well.
+- `<acl>…</acl>` (same format as
+  `GET /objects/{container_id}/{object_id};acl`):
+  the object's own ACL. Default: the container's ACL.
+
+**Content.** For XML MIME types the first child element of `<atom:content>` /
+`<db:content>` is stored (with a warning if there are none or several). For text and
+JSON types the text value is stored; child tags are stripped with a warning, so wrap
+such content in CDATA. Other MIME types cannot be sent in the body; upload them with
+`POST /upload/{container_id}`.
+
+Object names may not contain `/`, `:` or control characters. An empty name gets a
+generated name (the object id as 16 hexadecimal digits, e.g. `0000000100000530`).
+
+**Side effects.** An object created in the caller's outgoing container is sent as a
+message. Webhooks for "document created" and change notifications are triggered.
 
 **Response format.** The response is always the data-model `<db:object>`, whichever form
-the request used. `<datasrc>` is not needed; it is ignored.
+the request used. `<datasrc>` is not needed; it is ignored. It may start with a
+`<warning>` element, for example "Xml-like tags found in non-xml document data. Escape
+content with CDATA to avoid stripping tags."
 
 ### Request
 
@@ -70,63 +131,59 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required)
+`application/xml` (required), root element `<createObject>`
 
-```xml
-<createObject xmlns:atom="http://www.w3.org/2005/Atom">
-  <container id="{container_id}"/>
-  <overwrite>false</overwrite>
-  <atom:entry>
-    <atom:content type="application/json">
-      <root>
-        <tag1 attr="a"/>
-        <tag2>b</tag2>
-      </root>
-    </atom:content>
-    <atom:title>json</atom:title>
-  </atom:entry>
-</createObject>
-```
-
-*Create object with data model*
+*Create object with an Atom entry*
 
 ```xml
 <createObject>
-  <overwrite>1</overwrite>
-  <extraction>true</extraction>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}"
-    cid="{container_id}" published="{datetime}" updated="{datetime}" mime="text/xml">
-    <db:content type="text/xml">
-      <{root_element}>
-        <!-- object data -->
-      </{root_element}>
-    </db:content>
-  </db:object>
-</createObject>
-```
-
-*Create object with Atom entry*
-
-```xml
-<createObject>
-  <container id="{container_id}"/>
+  <folder id="8589935539" />
   <overwrite>true</overwrite>
-  <extraction>true</extraction>
-  <atom:entry>
-    <atom:title>{object_name}</atom:title>
+  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
+    <atom:title>restdoc</atom:title>
     <dc:s1>92</dc:s1>
   </atom:entry>
 </createObject>
 ```
 
-*Create object with inline data model*
+*Create object with Atom entry and JSON content*
+
+```xml
+<createObject>
+  <folder id="8589935539" />
+  <overwrite>false</overwrite>
+  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom">
+    <atom:title>settings.json</atom:title>
+    <atom:link rel="alternate" type="application/json" />
+    <atom:content type="application/json"><![CDATA[{"theme": "dark"}]]></atom:content>
+  </atom:entry>
+</createObject>
+```
+
+*Create object with data model and XML content*
 
 ```xml
 <createObject>
   <overwrite>true</overwrite>
   <extraction>true</extraction>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" cid="{container_id}" name="{name}" mime="{mime_type}">
-    <key name="{property}">{value}</key>
+  <db:object xmlns:db="https://cloudbackend.com/db.xsd" cid="8589935539" name="settings.xml" mime="text/xml">
+    <db:content type="text/xml">
+      <settings>
+        <theme>dark</theme>
+      </settings>
+    </db:content>
+  </db:object>
+</createObject>
+```
+
+*Create object with data model, keys only*
+
+```xml
+<createObject>
+  <overwrite>true</overwrite>
+  <db:object xmlns:db="https://cloudbackend.com/db.xsd" cid="8589935539" name="contact-1" mime="text/xml">
+    <key name="firstName">Ada</key>
+    <key name="note" index="false">not searchable</key>
   </db:object>
 </createObject>
 ```
@@ -136,31 +193,67 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object created successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `409` | Conflict |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing folder id.", "Missing atom:entry element.", "Missing name.", "Missing container." (data-model form without `cid`), or "Illegal character found in document name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Folder access denied." (no write access to the container), "Drive is write-locked.", "Drive is full: {used} is used of its {quota} storage quota." (`X-Error-Code: 7101`), or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`). |
+| `404` | Not Found — the container does not exist (`X-Error-Code: 7020`). |
+| `409` | Conflict — an object with that name exists and `overwrite` is not `true` (`X-Error-Code: 7031`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<createObjectResponse>`
 
 ```xml
 <createObjectResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <db:streams total="{bytes}" first="{bytes}" />
+  <db:object name="restdoc" id="4294995205" cid="8589935539" published="2026-11-27T13:39:22Z" updated="2026-11-27T13:39:22Z" mime="text/plain">
+    <db:streams total="0" first="0" />
+    <s1>92</s1>
   </db:object>
 </createObjectResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
 ```
 
 #### `404` · text/plain
 
 ```text
-Container not found.
+Folder not found.
 ```
 
 #### `409` · text/plain
 
 ```text
-Object already exists.
+Document already exists.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -169,17 +262,12 @@ Object already exists.
 curl -X POST "https://api.cloudbackend.com/v1/object" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<createObject xmlns:atom="http://www.w3.org/2005/Atom">
-  <container id="{container_id}"/>
-  <overwrite>false</overwrite>
-  <atom:entry>
-    <atom:content type="application/json">
-      <root>
-        <tag1 attr="a"/>
-        <tag2>b</tag2>
-      </root>
-    </atom:content>
-    <atom:title>json</atom:title>
+  -d '<createObject>
+  <folder id="8589935539" />
+  <overwrite>true</overwrite>
+  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
+    <atom:title>restdoc</atom:title>
+    <dc:s1>92</dc:s1>
   </atom:entry>
 </createObject>'
 ```
@@ -190,9 +278,18 @@ curl -X POST "https://api.cloudbackend.com/v1/object" \
 
 **Delete an object**
 
-Deletes an object from a container.
+Deletes an object from a container. Name the container with `<folder id="…"/>` and the
+object with `<document>{name}</document>` or `<document id="{object_id}"/>` (the request
+body is not translated to `container`/`object`).
 
-> **Measured against the server, 2026-12-09.** The specification's body is refused (HTTP 400, "Missing folder id."); the body below is the one the server reads. It deleted 461 files on 2026-12-06; a name that is not in the container answers `404 Document not found.` `<document id="{object_id}"/>` deletes by id instead. The answer's root element is `<deleteDocumentResponse>` (server source), not the `<deleteObjectResponse>` shown below.
+Deletion is a soft delete: the object moves to the deleted list, its size is no longer
+counted on the drive and it is removed from webshares. It can be restored with
+`POST /objects/{container_id}/{object_id}/restore`
+until the tenant's deleted data is purged
+(`DELETE /objects/purge`).
+
+With `<stream id="N"/>` (N greater than 1) only that stream is deleted, not the object.
+The caller needs delete access to the object.
 
 ### Request
 
@@ -202,21 +299,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required), root element `<deleteDocument>`
+`application/xml` (required), root element `<deleteObject>`
 
-```xml
-<deleteDocument>
-  <folder id="{container_id}" />
-  <document>{object_name}</document>
-</deleteDocument>
-```
-
-*As the specification gives it (refused: HTTP 400, "Missing folder id."):*
+*Delete an object by name*
 
 ```xml
 <deleteObject>
-  <container id="{container_id}" />
-  <object>{object_name}</object>
+  <folder id="8589935539" />
+  <document>restdoc</document>
+</deleteObject>
+```
+
+*Delete an object by id*
+
+```xml
+<deleteObject>
+  <folder id="8589935539" />
+  <document id="4294995205" />
+</deleteObject>
+```
+
+*Delete stream 2 of an object*
+
+```xml
+<deleteObject>
+  <folder id="8589935539" />
+  <document id="4294995205" />
+  <stream id="2" />
 </deleteObject>
 ```
 
@@ -225,16 +334,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object deleted successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing folder id.", "Failed to get document id or document name." or "Can not delete stream id 1." |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Delete access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — unknown object, or unknown container. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<deleteObjectResponse>`
 
 ```xml
-<deleteObjectResponse>
-OK
-</deleteObjectResponse>
+<deleteObjectResponse>OK</deleteObjectResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -243,10 +376,10 @@ OK
 curl -X DELETE "https://api.cloudbackend.com/v1/object" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<deleteDocument>
-  <folder id="{container_id}" />
-  <document>{object_name}</document>
-</deleteDocument>'
+  -d '<deleteObject>
+  <folder id="8589935539" />
+  <document>restdoc</document>
+</deleteObject>'
 ```
 
 ---
@@ -255,7 +388,13 @@ curl -X DELETE "https://api.cloudbackend.com/v1/object" \
 
 **Rename an object**
 
-Renames an object in a container.
+Renames an object in its container. The object keeps its id. Name the container with
+`<folder id="…"/>`, the object with `<document>{current name}</document>` or
+`<document id="…"/>`, and give the new name in `<newName>` (the request body is not
+translated to `container`/`object`). The caller needs write access to the object.
+
+With `<stream id="N"/>` (N greater than 1) that stream is renamed instead, and the
+response is `OK` inside `<renameObjectResponse>`.
 
 **Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored.
 
@@ -271,9 +410,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <renameObject>
-  <container id="{container_id}" />
-  <object>{old_object_name}</object>
-  <newName>{new_object_name}</newName>
+  <folder id="8589935539" />
+  <document>restxml</document>
+  <newName>restxml2</newName>
 </renameObject>
 ```
 
@@ -282,18 +421,48 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object renamed successfully |
-| `401` | Unauthorized |
+| `400` | Bad Request — "Missing folder id.", "Failed to get document id or document name.", "Failed to get new name.", "Can not rename stream id 1." or "Illegal character found in document name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Rename access denied." (no write access to the object). |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `409` | Conflict — an object with the new name already exists (`X-Error-Code: 7031`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<renameObjectResponse>`
 
 ```xml
 <renameObjectResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{new_name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <db:streams total="{count}" first="{count}" />
+  <db:object name="restxml2" id="4294995207" cid="8589935539" published="2026-11-27T13:39:22Z" updated="2026-11-27T13:39:22Z" mime="application/xml">
+    <db:streams total="1595" first="1595" />
+    <root>application</root>
+    <name>atestapp</name>
+    <version>1.0</version>
   </db:object>
 </renameObjectResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found.
+```
+
+#### `409` · text/plain
+
+```text
+Document already exists.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -303,9 +472,9 @@ curl -X PUT "https://api.cloudbackend.com/v1/object" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<renameObject>
-  <container id="{container_id}" />
-  <object>{old_object_name}</object>
-  <newName>{new_object_name}</newName>
+  <folder id="8589935539" />
+  <document>restxml</document>
+  <newName>restxml2</newName>
 </renameObject>'
 ```
 
@@ -315,7 +484,22 @@ curl -X PUT "https://api.cloudbackend.com/v1/object" \
 
 **Save or update an object**
 
-Saves new content to an existing object.
+Saves new content to a stream of an existing object. The request body is not translated
+to `container`/`object`; it contains:
+
+- `<folder id="{container_id}"/>` — the container.
+- `<document>{name}</document>` or `<document id="{object_id}"/>` — the object.
+- `<stream id="N" title="…" type="{mime}"/>` (optional) — the stream to save (default
+  `1`) and its MIME type (default `application/xml`). Saving stream 1 also sets the
+  object's MIME type to `type`.
+- `<extraction>true</extraction>` (optional) — re-run metadata extraction, as on
+  `POST /object`.
+- `<content>` — the new content. XML types: one root element. Text and JSON types: the
+  text, preferably in CDATA.
+
+**No versioning.** The stream is replaced unconditionally (last write wins). There is no
+ETag or `If-Match` check and no earlier version is kept. The object keeps its id; its
+`updated` time becomes now.
 
 **Storage quota.** When the object's drive is already over its storage quota, a save
 that makes the stream larger is refused with `403` "Drive is full: {used} is used of
@@ -323,7 +507,7 @@ its {quota} storage quota."; a save that keeps the stream's size or makes it sma
 succeeds, so content can be trimmed to get the drive back under its quota. A
 write-locked drive refuses every save ("Drive is write-locked.").
 
-**Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored.
+**Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored. The response may start with a `<warning>` element, for example "XML document empty.", "XML document at <atom:content> may only have one tag which is root. Ignoring other tags." or the CDATA warning described under `POST /object`.
 
 ### Request
 
@@ -333,80 +517,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required)
+`application/xml` (required), root element `<saveObject>`
+
+*Save XML content*
 
 ```xml
 <saveObject>
-  <container id="{container_id}"/>
-  <object>xml</object>
+  <folder id="8589935539" />
+  <document>restxml</document>
   <extraction>true</extraction>
-  <stream title="xml"/>
   <content>
     <application name="atestapp" icon="icon://rocket" instances="0">
-      <share>false</share>
-      <settings>
-        <home>home://</home>
-        <path>home://Applications</path>
-      </settings>
-      <about loader="false" version="1.0" revised="2024-04-10" created="2024-04-10" author="" publisher="Acme Inc.">
+      <about loader="false" version="1.0" publisher="Acme Inc.">
         <description>atestapp</description>
       </about>
-      <resources>
-        <item name="MyInlineDataModel"/>
-      </resources>
-      <view name="atestapp" title="atestapp" icon="icon://rocket">
-        <panel name="MainPanel" type="row">
-          <label>My Application Library</label>
-          <grid name="appsGrid" height="100%">
-            <row match="db:object">
-              <column name="subjectCol" match="@name" display="substring-before(.,'.xml')" label="Name" filter="true" width="140"/>
-              <column name="dateCol" match="@updated" display="." label="Date" filter="true" width="140"/>
-            </row>
-          </grid>
-        </panel>
-      </view>
-      <process name="atestapp" description="atestapp - Process">
-        <trigger view="atestapp" event="Loaded" step="init"/>
-        <step id="init">
-          <operation name="bind" value="home://Applications">
-            <component view="atestapp" name="appsGrid"/>
-          </operation>
-        </step>
-      </process>
     </application>
   </content>
 </saveObject>
 ```
 
-*Save object with content*
+*Save text content*
 
 ```xml
 <saveObject>
-  <container id="{container_id}" />
-  <object>{object_name}</object>
-  <extraction>true</extraction>
-  <stream title="{stream_name}" />
-  <content>
-    <{root_element}>
-      <!-- object content -->
-    </{root_element}>
-  </content>
-</saveObject>
-```
-
-*Save object with data model*
-
-```xml
-<saveObject>
-  <container id="{container_id}" />
-  <object>{object_name}</object>
-  <extraction>true</extraction>
-  <stream title="{stream_name}" />
-  <content>
-    <{root_element}>
-      <!-- object data -->
-    </{root_element}>
-  </content>
+  <folder id="8589935539" />
+  <document id="4294970036" />
+  <stream type="text/plain" />
+  <content><![CDATA[Hello, world]]></content>
 </saveObject>
 ```
 
@@ -415,19 +552,38 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object saved successfully |
-| `401` | Unauthorized |
+| `400` | Bad Request — "Missing folder id." or "Failed to get document id or document name." |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Document write access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." (the save makes the stream larger and the drive is already over its quota). The quota refusals carry `X-Error-Code: 7101`. |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `404` | Not Found — "Document not found." or "Folder not found." |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<saveObjectResponse>`
 
 ```xml
 <saveObjectResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <db:streams total="{bytes}" first="{bytes}" />
+  <db:object name="restxml" id="4294995207" cid="8589935539" published="2026-11-27T13:39:22Z" updated="2026-11-27T13:39:22Z" mime="application/xml">
+    <db:streams total="1595" first="1595" />
   </db:object>
 </saveObjectResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `403` · text/plain
+
+```text
+Drive is full: 550.00 bytes is used of its 500.00 bytes storage quota.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -436,7 +592,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 curl -X PUT "https://api.cloudbackend.com/v1/objectsave" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
-  -d '…'
+  -d '<saveObject>
+  <folder id="8589935539" />
+  <document>restxml</document>
+  <extraction>true</extraction>
+  <content>
+    <application name="atestapp" icon="icon://rocket" instances="0">
+      <about loader="false" version="1.0" publisher="Acme Inc.">
+        <description>atestapp</description>
+      </about>
+    </application>
+  </content>
+</saveObject>'
 ```
 
 ---
@@ -445,9 +612,20 @@ curl -X PUT "https://api.cloudbackend.com/v1/objectsave" \
 
 **Get object metadata**
 
-Gets metadata for an object using query parameters.
+Returns an object's metadata: its name, id, container, dates, MIME type, stream sizes
+and custom keys. Give `containerid` and either `objectid` or `objectname`.
 
-**Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it. The object is wrapped in an outer `<db:object>` element, as in the example.
+The request must carry `Content-Type: text/xml` or `application/xml` even though it has
+no body; otherwise the answer is `415`.
+
+The caller needs read access to the object or to its container.
+
+Custom keys appear as plain child elements (`<s1>92</s1>`). Keys such as `root`,
+`namespace`, `name`, `icon`, `desc`, `version` and `publisher` exist only after metadata
+extraction of XML or XIOS/3 application content (`<extraction>true</extraction>` on
+create or save).
+
+**Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it. The object is wrapped in an outer `<db:object>` element, as in the example. The 200 response carries no `Content-Type` header.
 
 ### Request
 
@@ -459,8 +637,8 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the object. |
-| `objectname` | query | no | string | Object name. Used when `objectid` is 0 or omitted. |
+| `containerid` | query | yes | integer | Container holding the object. Missing or `0` gives `400` "Bad folder id.". |
+| `objectname` | query | no | string | Object name. Used when `objectid` is 0 or omitted. One of `objectid` and `objectname` is required. |
 | `objectid` | query | no | integer · default `0` | Object id. Takes precedence over `objectname` when non-zero. |
 
 ### Responses
@@ -468,32 +646,53 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object metadata |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Bad folder id." (`containerid` missing or `0`) or "Failed to get document id or document name." (neither `objectid` nor `objectname`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document/folder read access denied." |
+| `404` | Not Found — unknown object id or container ("Document not found", `X-Error-Code: 7021`) or unknown name ("Document not found."). |
+| `415` | Unsupported Media Type — the request has no XML `Content-Type`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<loadMetadataResponse>`
 
 ```xml
 <loadMetadataResponse>
   <db:object xmlns:db="https://cloudbackend.com/db.xsd">
-    <db:object name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-      <db:streams total="{bytes}" first="{bytes}" />
-      <root>{root_element}</root>
-      <name>{display_name}</name>
-      <icon>{icon}</icon>
-      <desc>{description}</desc>
-      <version>{version}</version>
-      <publisher>{publisher}</publisher>
+    <db:object name="file4.txt" id="4294970036" cid="8589935539" published="2026-12-07T12:11:16Z" updated="2026-12-07T12:11:16Z" mime="text/plain">
+      <db:streams total="6" first="6" />
     </db:object>
   </db:object>
 </loadMetadataResponse>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found
+```
+
+#### `415` · text/plain
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/metadata" \
+curl -X GET "https://api.cloudbackend.com/v1/metadata?containerid={containerid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -503,12 +702,29 @@ curl -X GET "https://api.cloudbackend.com/v1/metadata" \
 
 **Save object metadata**
 
-Updates metadata for an object. Metadata does not count towards the drive's size, so
-a metadata save succeeds even when the drive is over its storage quota; only a
-write-locked drive refuses it (`403`, "Drive is write-locked.").
+Replaces an object's metadata. **The body replaces all custom keys**: keys that are not
+in the request are removed; nothing is merged. Metadata does not count towards the
+drive's size, so a metadata save succeeds even when the drive is over its storage quota;
+only a write-locked drive refuses it (`403`, "Drive is write-locked."). The caller
+needs write access to the object.
 
-`<content>` holds the metadata either as an `<atom:entry>` (as in the example) or as a
-data-model `<db:object>` whose `cid` and `name` (or `id`) attributes name the object.
+`<content>` holds the metadata in one of two forms.
+
+**Atom form.** Name the object with `<folder id="…"/>` and `<document>{name}</document>`
+or `<document id="…"/>` (the request body is not translated to `container`/`object`),
+and put an `<atom:entry>` in `<content>`:
+
+- `<atom:title>` (required) — the object's name. A different title **renames the
+  object** (`409` if the name is taken).
+- `<atom:link rel="alternate" type="{mime}"/>` (required) — sets the MIME type.
+- `<atom:updated>` (optional) — sets the object's updated time.
+- `<dc:{key}>` / `<ni:{key}>` — the custom keys (indexed / not indexed).
+  `<dc:encrypted>true</dc:encrypted>` marks the object as encrypted.
+
+**Data-model form.** `<content><db:object cid="…" name="…" mime="…">` with
+`<key name="…">value</key>` children; no `<folder>`/`<document>` needed. `cid` and one
+of `name` or `id` are required. Always give `mime`: without it the object's MIME type
+becomes empty.
 
 **Response format.** Always the data-model format (`db:` namespace). Nothing needs to be passed to get it; a `<datasrc>` element in the body is ignored. Stored keys come back as plain elements (`<s1>92</s1>`).
 
@@ -522,19 +738,33 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 `application/xml` (required), root element `<saveMetadata>`
 
+*Atom form*
+
 ```xml
 <saveMetadata>
-  <container id="{container_id}" />
-  <object>{object_name}</object>
+  <folder id="8589935539" />
+  <document>restdoc</document>
   <content>
-    <atom:entry xmlns:atom="http://www.w3.org/2005/Atom">
-      <atom:title>{object_name}</atom:title>
-      <atom:published>{datetime}</atom:published>
-      <atom:updated>{datetime}</atom:updated>
-      <atom:link rel="alternate" type="{mime_type}" />
-      <dc:tag>{tags}</dc:tag>
+    <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
+      <atom:title>restdoc</atom:title>
+      <atom:updated>2007-08-30T06:46:57Z</atom:updated>
+      <atom:link rel="alternate" type="text/xml" />
+      <dc:tag>images icons clocks</dc:tag>
       <dc:s1>92</dc:s1>
     </atom:entry>
+  </content>
+</saveMetadata>
+```
+
+*Data-model form*
+
+```xml
+<saveMetadata>
+  <content>
+    <db:object xmlns:db="https://cloudbackend.com/db.xsd" cid="8589935539" name="restdoc" mime="text/xml">
+      <key name="tag">images icons clocks</key>
+      <key name="s1">92</key>
+    </db:object>
   </content>
 </saveMetadata>
 ```
@@ -544,21 +774,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Metadata saved successfully |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Document write access denied." or "Drive is write-locked." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing content element.", "Missing atom:title element.", "atom:link lacks type attribute.", "Not an Atom entry", "Missing folder id.", "Missing container id." or "Missing object id." (data-model form). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." (`X-Error-Code: 7001`) or "Drive is write-locked." |
+| `404` | Not Found — "Document not found." or "Folder not found." |
+| `409` | Conflict — `atom:title` renames the object to a name that is taken. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<saveMetadataResponse>`
 
 ```xml
 <saveMetadataResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <s1>92</s1>
-    <tag>{tags}</tag>
+  <db:object name="restdoc" id="4294995205" cid="8589935539" published="2007-08-30T06:46:57Z" updated="2007-08-30T06:46:57Z" mime="text/xml">
     <db:streams total="0" first="0" />
+    <tag>images icons clocks</tag>
+    <s1>92</s1>
   </db:object>
 </saveMetadataResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `409` · text/plain
+
+```text
+Document already exists.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -576,7 +826,15 @@ curl -X PUT "https://api.cloudbackend.com/v1/metadata" \
 
 **List objects in a container**
 
-Lists the objects (files) in a container. Returns an Atom feed with object entries including metadata like title, timestamps, size, and stream links.
+Lists the objects in a container as an Atom feed (`Content-Type: application/atom+xml`),
+one `<atom:entry>` per object with its name, dates, MIME type, size, stream link and
+custom keys. Child containers are not listed.
+
+Paging: `offset` is the index of the first object, `count` the maximum number of entries
+(default 100, at most 1000). `os:totalResults` is the number of objects in the
+container; `os:itemsPerPage` echoes `count`, not the number of entries returned.
+
+In this listing `stream_1_length` is always `0`; use `length` for the size.
 
 **Response format.** Atom only; this call has no data-model variant. For data-model results use `POST /query` with `<datasrc>dataModel</datasrc>`.
 
@@ -591,38 +849,48 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer |  |
-| `offset` | query | no | string | Index of first file to list |
-| `count` | query | no | string | Max number of files to list (max 1000) |
+| `offset` | query | no | integer · default `0` | Index of the first object to list. |
+| `count` | query | no | integer · default `100` | Maximum number of objects to list. Larger values give `400` "'count' must be less than 1000" (1000 itself is accepted). |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | List of objects in the container |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Invalid value for parameter 'count'" (not a number) or "'count' must be less than 1000". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — no read access to the container. |
+| `404` | Not Found — the container does not exist (`X-Error-Code: 7020`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<feed>`
+#### `200` · application/atom+xml · `<feed>`
 
-```xml
+```text
 <atom:feed xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
-<os:totalResults>3</os:totalResults>
+<os:totalResults>4</os:totalResults>
 <os:startIndex>0</os:startIndex>
-<os:itemsPerPage>100</os:itemsPerPage>
-<atom:entry>
-<atom:title>file1.txt</atom:title>
-<atom:published>2024-02-26T07:42:36Z</atom:published>
-<atom:updated>2024-02-26T07:42:36Z</atom:updated>
-<atom:link rel='alternate' type='application/octet-stream' length='5' stream_1_length='0' href='https://api.cloudbackend.com/v1/objects/8589935462/4294968604/1' />
-<atom:id>mid:10000051c@xios.xcerion.com</atom:id>
-<dc:container>8589935462</dc:container>
-<dc:object>4294968604</dc:object>
-<dc:md5>5d41402abc4b2a76b9719d911017c592</dc:md5>
-</atom:entry>
-<!-- ... more entries ... -->
+<os:itemsPerPage>3</os:itemsPerPage>
+<atom:entry><atom:title>file4.txt</atom:title><atom:published>2026-12-07T12:11:16Z</atom:published><atom:updated>2026-12-07T12:11:16Z</atom:updated><atom:link rel='alternate' type='text/plain' length='6' stream_1_length='0' href='https://api.cloudbackend.com/v1/documents/8589935539/4294970036/1'/><atom:id>mid:100000ab4@xios.xcerion.com</atom:id><dc:container>8589935539</dc:container><dc:object>4294970036</dc:object><dc:md5>fb431b803e9e0d1d10588d481cccdf97</dc:md5></atom:entry>
+<atom:entry><atom:title>upload-file-1.jpg</atom:title><atom:published>2026-12-07T12:11:24Z</atom:published><atom:updated>2026-12-07T12:11:24Z</atom:updated><atom:link rel='alternate' type='image/jpeg' length='104766' stream_1_length='0' href='https://api.cloudbackend.com/v1/documents/8589935539/4294970072/1'/><atom:id>mid:100000ad8@xios.xcerion.com</atom:id><dc:container>8589935539</dc:container><dc:object>4294970072</dc:object><dc:client_created>2023-05-04T11:53:06Z</dc:client_created><dc:client_modified>2023-05-04T11:53:06Z</dc:client_modified><dc:md5>d7b660d1a4bd34ef6a1abb2ee0a2b695</dc:md5><dc:thumbnail>32769</dc:thumbnail></atom:entry>
 </atom:feed>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Folder not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -647,6 +915,11 @@ container (see `/objects/{container_id}/:{name}`). The caller must be logged in.
 The caller needs read access to the object (`403`, "Document read access
 denied."). If the content cannot be read the answer is `404`. No request body.
 
+This call only works for objects whose stream 1 is well-formed XML. For any other
+content (for example a `text/plain` object) the answer is `400` "Malformed XML at line
+1, column 1: Start tag expected, '<' not found". The 200 response carries no
+`Content-Type` header.
+
 To download a stream with its own content type and download headers, use
 `GET /objects/{container_id}/{object_id}/{stream_id}` instead.
 
@@ -668,9 +941,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The stored content of stream 1 |
-| `401` | Unauthorized |
-| `404` | Not Found — the object or its content does not exist. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — stream 1 is not well-formed XML ("Malformed XML at line …"). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document read access denied." |
+| `404` | Not Found — unknown object, name or container, or the content does not exist (`X-Error-Code: 7021`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml
 
@@ -681,6 +956,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <item id="1">First</item>
   </items>
 </settings>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -765,10 +1058,37 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Content changed |
 | `400` | Bad Request — the new node could not be parsed. |
-| `401` | Unauthorized |
-| `404` | Not Found — the object or its content does not exist. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." or "Document read access denied." |
+| `404` | Not Found — the object or its content does not exist ("Document not found"). |
 | `415` | Unsupported Media Type — "Content-Type must be application/xml or text/xml". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -794,7 +1114,13 @@ allowed in a URL path (such as spaces).
 
 The `:name` form also works on the sub-resources of an object, for example
 `/objects/{container_id}/:{name}/1` (stream 1), `/:{name}/session`,
-`/:{name}/restore` and `/:{name}/;acl`. No request body.
+`/:{name}/restore` and `/:{name}/;acl` (note the `/` before `;acl`: in
+`/:{name};acl` the `;acl` is taken as part of the name). An empty name
+(`/objects/{container_id}/:`) gives `400` "Bad name in URL". No request body.
+
+As for the id form, stream 1 must be well-formed XML (otherwise `400` "Malformed
+XML at line …") and the caller needs read access (`403`, "Document read access
+denied.").
 
 ### Request
 
@@ -814,9 +1140,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The stored content of stream 1 |
-| `401` | Unauthorized |
-| `404` | Not Found — no object with that name, or its content does not exist. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Bad name in URL" (empty name) or stream 1 is not well-formed XML ("Malformed XML at line …"). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document read access denied." |
+| `404` | Not Found — no object with that name, or its content does not exist ("Document not found"). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml
 
@@ -824,6 +1152,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 <settings>
   <theme>dark</theme>
 </settings>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -872,10 +1212,37 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `204` | Content changed |
 | `400` | Bad Request — the new node could not be parsed. |
-| `401` | Unauthorized |
-| `404` | Not Found — no object with that name, or its content does not exist. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." or "Document read access denied." |
+| `404` | Not Found — no object with that name, or its content does not exist ("Document not found"). |
 | `415` | Unsupported Media Type — "Content-Type must be application/xml or text/xml". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -897,7 +1264,13 @@ curl -X PUT "https://api.cloudbackend.com/v1/objects/{container_id}/:{name}" \
 Copies an object to a container under a new name. The request body is not translated
 from the container/object names, so its elements are `srcFolder`, `srcDocument`,
 `dstFolder` and `dstDocument`. `<srcDocument>` takes either an `id` attribute or the
-object's name as text.
+object's name as text; `<dstDocument>` is the name of the copy.
+
+The copy is a new object (with a new id) holding the source's content, streams and
+custom keys. It gets the destination container's ACL. There is no overwrite: if the
+destination container already has an object with that name, the call fails with `409`.
+A copy into the caller's outgoing container is sent as a message. The caller needs
+read access to the source object and write access to the destination container.
 
 For a cross-tenant copy, log in to the source tenant, send the `xtenant` header naming
 the destination tenant and set `tenant` on `<srcFolder>` to the source tenant's name;
@@ -938,20 +1311,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object copied successfully |
-| `403` | Forbidden — "Document read access denied.", "Source drive is read-locked.", "Cannot copy document between encrypted and not encrypted folders", a cross-tenant copy without a matching `xtenant` header, "Folder access denied." (no write access to the destination), "Destination drive is write-locked.", "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." or "The recipient's drive does not have enough storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`). |
-| `404` | Not Found — "Source folder not found.", "Source document not found." or "Document not found." |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Failed to get source folder id", "Failed to get id or name of source document.", "Failed to get destination folder id", "Failed to get destination document name" or "Illegal character found in document name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document read access denied.", "Source drive is read-locked.", "Cannot copy document between encrypted and not encrypted folders", a cross-tenant copy without a matching `xtenant` header ("The source tenant must be the tenant you authenticated in, with an xtenant header naming the destination tenant"), "Folder access denied." (no write access to the destination), "Destination drive is write-locked.", "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." or "The recipient's drive does not have enough storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`). |
+| `404` | Not Found — "Source folder not found.", "Source document not found." (source by id), "Document not found." (source by name) or "Folder not found." (destination). |
+| `409` | Conflict — the destination container already has an object with that name (`X-Error-Code: 7031`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<copyObjectResponse>`
 
 ```xml
-<copyObjectResponse><db:object xmlns:db="https://cloudbackend.com/db.xsd" name="0000000100000530" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="application/x-mime+xml"><db:streams total="874" first="874"/><root>m:Message</root><namespace>urn:x-i-o-s:xmime</namespace><author>
+<copyObjectResponse>
+  <db:object name="restxml3" id="4294995208" cid="8589935539" published="2026-11-27T13:39:22Z" updated="2026-11-27T13:39:22Z" mime="application/xml">
+    <db:streams total="1595" first="1595" />
+    <root>application</root>
+    <name>atestapp</name>
+    <version>1.0</version>
+  </db:object>
+</copyObjectResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `409` · text/plain
+
+```text
+Document already exists.
 ```
 
 #### `500` · text/plain
 
 ```text
-Server Error
+Server Error #we
 ```
 
 ### Example
@@ -972,16 +1367,41 @@ curl -X POST "https://api.cloudbackend.com/v1/objectcopy" \
 
 ## POST /stream <a id="postv1stream"></a>
 
-**Get or copy streams**
+**Copy a stream**
 
-Retrieves stream information or copies a stream between objects.
+Copies the content of one stream into a stream of the same or another object. The
+destination object must already exist; the destination stream is created, or replaced
+when it exists (`dstStream` `1` replaces the destination's main content). The copy gets
+the source stream's content type, and the title given in `<newName>` or, without it,
+the source stream's title. A `<getStreams>` body is not supported here; list streams
+with `GET /stream`.
 
-**Storage quota (copyStream).** The destination drive must not be write-locked or
+| Element | Description |
+|---|---|
+| `<srcFolder id="…"/>` | Container of the source object. Required. |
+| `<srcDocument id="…"/>` or `<srcDocument>name</srcDocument>` | Source object. Required. |
+| `<srcStream id="…"/>` | Stream to copy. Required. |
+| `<dstFolder id="…"/>` | Container of the destination object. Required. |
+| `<dstDocument id="…"/>` or `<dstDocument>name</dstDocument>` | Destination object (must exist). Required. |
+| `<dstStream id="…"/>` | Stream to write, `1` or higher. Required. |
+| `<newName>` | Title of the destination stream. Optional; control characters are refused. |
+
+The body uses the `folder`/`document` element names (see the introduction); with
+`<srcContainer>`/`<srcObject>` the call answers `400` "Failed to get source folder id".
+The request needs `Content-Type: text/xml` or `application/xml`.
+
+The caller needs read access to the source object and write access to the destination
+object.
+
+**Storage quota.** The destination drive must not be write-locked or
 already over its storage quota ("Destination drive is write-locked.", "Destination
 drive is full: {used} is used of its {quota} storage quota."). When the copy grows
 the destination (the copied stream is larger than the stream it replaces), the
 growth must fit in the quota, otherwise `403` "Destination drive does not have enough
 storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`).
+
+The response is the bare Atom entry of the destination stream (no wrapper element, no
+`length` attribute). When an existing stream is replaced it keeps its `published` time.
 
 ### Request
 
@@ -991,38 +1411,17 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 #### Body
 
-`application/xml` (required)
+`application/xml` (required), root element `<copyStream>`
 
 ```xml
 <copyStream>
-  <srcFolder id="{container_id}"/>
-  <srcDocument id="{object_id}"/>
+  <srcFolder id="8589935539"/>
+  <srcDocument id="4294968610"/>
   <srcStream id="2"/>
-  <dstFolder id="{container_id}"/>
-  <dstDocument id="{object_id}"/>
+  <dstFolder id="8589935539"/>
+  <dstDocument id="4294968610"/>
   <dstStream id="3"/>
-</copyStream>
-```
-
-*Get object streams*
-
-```xml
-<getStreams>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-</getStreams>
-```
-
-*Copy a stream*
-
-```xml
-<copyStream>
-  <srcContainer id="{source_container_id}" />
-  <srcObject id="{source_object_id}" />
-  <srcStream id="{source_stream_id}" />
-  <dstContainer id="{dest_container_id}" />
-  <dstObject id="{dest_object_id}" />
-  <dstStream id="{dest_stream_id}" />
+  <newName>new stream 2 name</newName>
 </copyStream>
 ```
 
@@ -1030,53 +1429,51 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful |
-| `401` | Unauthorized |
-| `403` | Forbidden (copyStream) — "Source drive is read-locked.", "Access denied", "Destination drive is write-locked.", "Destination drive is full: {used} is used of its {quota} storage quota." or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Atom entry of the destination stream |
+| `400` | Bad Request — "Failed to get source folder id", "Failed to get id or name of source document.", "Failed to get source stream id." (also given when `dstStream` is missing), "Failed to get destination folder id", "Failed to get id or name of destination document.", "Bad … id." (an id of `0`) or "Control character found in name" (`newName`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Source drive is read-locked.", "Access denied" (`X-Error-Code: 7001`, no read access to the source or no write access to the destination), "Destination drive is write-locked.", "Destination drive is full: {used} is used of its {quota} storage quota." or "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." |
+| `404` | Not Found — "Source folder not found.", "Destination folder not found." (`X-Error-Code: 7020`), "Document not found." (unknown object name) or "Stream not found" (the source stream does not exist, `X-Error-Code: 7022`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
 ```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:os="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://xcerion.com/directory.xsd" xmlns:ni="http://xcerion.com/noindex.xsd">
+<atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
   <dc:stream>3</dc:stream>
   <atom:id>cid:100000522/3@xios.xcerion.com</atom:id>
-  <atom:link rel="alternate" type="" href="https://127.0.0.1/v1/documents/{container_id}/{object_id}/3"/>
+  <atom:link rel='alternate' type='' href='https://api.cloudbackend.com/v1/documents/8589935539/4294968610/3'/>
   <atom:title>new stream 2 name</atom:title>
-  <atom:published>{datetime}</atom:published>
-  <atom:updated>{datetime}</atom:updated>
+  <atom:published>2026-11-27T13:39:22Z</atom:published>
+  <atom:updated>2026-11-27T13:39:22Z</atom:updated>
 </atom:entry>
 ```
 
-*Stream list*
+#### `401` · text/plain
 
-```xml
-<getStreamsResponse>
-  <db:streams>
-    <db:stream>
-      <db:id>1</db:id>
-      <db:cid>cid:{message_id}</db:cid>
-      <db:link rel="alternate" type="{mime_type}" length="{bytes}" etag="&quot;{etag_id}&quot;" href="" />
-      <db:title />
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
-    </db:stream>
-  </db:streams>
-</getStreamsResponse>
+```text
+You need to provide credentials to access this resource
 ```
 
-*Copied stream*
+#### `415` · text/plain
 
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <dc:stream>{stream_id}</dc:stream>
-  <atom:id>mid:{message_id}</atom:id>
-  <atom:link rel="alternate" type="" href="" />
-  <atom:title>{stream_name}</atom:title>
-  <atom:published>{datetime}</atom:published>
-  <atom:updated>{datetime}</atom:updated>
-</atom:entry>
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1086,12 +1483,13 @@ curl -X POST "https://api.cloudbackend.com/v1/stream" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<copyStream>
-  <srcFolder id="{container_id}"/>
-  <srcDocument id="{object_id}"/>
+  <srcFolder id="8589935539"/>
+  <srcDocument id="4294968610"/>
   <srcStream id="2"/>
-  <dstFolder id="{container_id}"/>
-  <dstDocument id="{object_id}"/>
+  <dstFolder id="8589935539"/>
+  <dstDocument id="4294968610"/>
   <dstStream id="3"/>
+  <newName>new stream 2 name</newName>
 </copyStream>'
 ```
 
@@ -1101,7 +1499,21 @@ curl -X POST "https://api.cloudbackend.com/v1/stream" \
 
 **Rename a stream**
 
-Renames a stream in an object.
+Sets the title of a stream of an object. The main stream `1` cannot be renamed
+(`400` "Bad stream id."); rename the object instead. Only control characters are
+refused in the new name. Renaming updates the object's `updated` time.
+
+| Element | Description |
+|---|---|
+| `<folder id="…"/>` | Container of the object. Required. |
+| `<document id="…"/>` or `<document>name</document>` | The object. Required. |
+| `<stream id="…"/>` | Stream to rename, `2` or higher. Required. |
+| `<newName>` | New title. Required. |
+
+The body uses the `folder`/`document` element names (see the introduction); with
+`<container>`/`<object>` the call answers `400` "Missing folder id.". The request needs
+`Content-Type: text/xml` or `application/xml`. The caller needs write access to the
+object. The response is the bare text `OK`.
 
 ### Request
 
@@ -1115,10 +1527,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <renameStream>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <stream id="{stream_id}" />
-  <newName>{new_name}</newName>
+  <folder id="8589935539"/>
+  <document id="4294968610"/>
+  <stream id="3"/>
+  <newName>new stream 3 name</newName>
 </renameStream>
 ```
 
@@ -1126,15 +1538,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Stream renamed successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Stream renamed. The body is `OK` (no `Content-Type` header). |
+| `400` | Bad Request — "Missing folder id.", "Failed to get document id or document name.", "Missing stream id.", "Bad stream id." (stream `1` or `0`), "Failed to get new name." or "Control character found in name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Document not found." or "Stream not found" (`X-Error-Code: 7022`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 OK
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1144,10 +1585,10 @@ curl -X PUT "https://api.cloudbackend.com/v1/stream" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<renameStream>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <stream id="{stream_id}" />
-  <newName>{new_name}</newName>
+  <folder id="8589935539"/>
+  <document id="4294968610"/>
+  <stream id="3"/>
+  <newName>new stream 3 name</newName>
 </renameStream>'
 ```
 
@@ -1157,7 +1598,16 @@ curl -X PUT "https://api.cloudbackend.com/v1/stream" \
 
 **Delete a stream**
 
-Deletes a stream from an object.
+Deletes a stream from an object. The main stream `1` cannot be deleted (`400` "Bad
+stream id."); delete the object instead. Deleted streams are not kept: there is no
+restore. The stream's size is subtracted from the drive's used storage, and the
+object's `updated` time changes. Deleting works also on a write-locked drive.
+
+The body is `<deleteStream>` with `<folder id="…"/>`, `<document id="…"/>` (or
+`<document>name</document>`) and `<stream id="…"/>`; with `<container>`/`<object>`
+the call answers `400` "Missing folder id.". The request needs `Content-Type: text/xml`
+or `application/xml`. The caller needs write access to the object. The response is
+the bare text `OK`.
 
 ### Request
 
@@ -1171,9 +1621,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <deleteStream>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <stream id="{stream_id}" />
+  <folder id="8589935539"/>
+  <document id="4294968610"/>
+  <stream id="3"/>
 </deleteStream>
 ```
 
@@ -1181,15 +1631,44 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Stream deleted successfully |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Stream deleted. The body is `OK`. |
+| `400` | Bad Request — "Missing folder id.", "Missing stream id." or "Bad stream id." (stream `1` or `0`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Folder not found." or "Stream not found" (`X-Error-Code: 7022`). |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 OK
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1199,9 +1678,9 @@ curl -X DELETE "https://api.cloudbackend.com/v1/stream" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<deleteStream>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <stream id="{stream_id}" />
+  <folder id="8589935539"/>
+  <document id="4294968610"/>
+  <stream id="3"/>
 </deleteStream>'
 ```
 
@@ -1211,13 +1690,25 @@ curl -X DELETE "https://api.cloudbackend.com/v1/stream" \
 
 **List object streams**
 
-Lists all streams (versions/attachments) of an object.
+Lists all streams of an object: the main content, attachments, append streams and
+thumbnails. Stream ids are 1 to 65535 and are used as follows:
+
+| Stream ids | Use |
+|---|---|
+| `1` | Main content. It has the object's content type; metadata extraction (keys, thumbnails) runs only when it is written. |
+| `2`–`4096` | Free streams (attachments). `POST /objects/{container_id}/{object_id}/stream` picks the lowest unused id from 2. |
+| `4097`–`8192` | Append streams, created by `POST /upload/{group_id}/{container_id}/{md5}` and listed by `GET /appendstream`. |
+| `32769`–`32772` | Thumbnails written by metadata extraction. `32769` is the one named in `<dc:thumbnail>` of object listings. |
 
 Each stream's `<db:link>` carries an `etag` attribute: the stream's current ETag
 including its double quotes (`"200000577"`), the same value the stream's `GET`
 and upload responses send in the `ETag` header. Send it unchanged as `If-Match`
 to write the stream only if nobody changed it since (see
 `POST /objects/{container_id}/{object_id}/{stream_id}`).
+
+Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise). The caller needs read access to the object. The
+200 response carries no `Content-Type` header; `href` links point to `/v1/documents/…`.
 
 **Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it.
 
@@ -1231,57 +1722,76 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the object. Alias of `folderid`. |
-| `objectid` | query | no | integer · default `0` | Object whose streams are listed. Alias of `documentid`. |
-| `folderid` | query | no | integer · default `0` | Legacy alias of `containerid`. |
-| `documentid` | query | no | integer · default `0` | Legacy alias of `objectid`. |
+| `containerid` | query | yes | integer | Id of the container holding the object (numeric; no name form). Missing gives `400` "Bad folder id.". |
+| `objectid` | query | yes | integer | Id of the object whose streams are listed (numeric; no name form). Missing gives `400` "Bad document id.". |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | List of streams |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Bad folder id." or "Bad document id." (parameter missing or `0`), or "Invalid or incomplete XML in the request." (a non-numeric id). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document read access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Document not found" (`X-Error-Code: 7021`): the object or the container does not exist. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getStreamsResponse>`
 
 ```xml
 <getStreamsResponse>
-  <db:streams xmlns:atom="http://www.w3.org/2005/Atom" xmlns:db="https://cloudbackend.com/db.xsd">
+  <db:streams xmlns:atom='http://www.w3.org/2005/Atom' xmlns:db='https://cloudbackend.com/db.xsd'>
     <db:stream>
       <db:id>1</db:id>
-      <db:cid>cid:100000522/1@xios.xcerion.com</db:cid>
-      <db:link rel="alternate" type="text/plain; charset=ISO-8859-9" length="15" etag="&quot;200000577&quot;" href="https://api.cloudbackend.com/v1/..."/>
-      <db:title/>
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
+      <db:cid>cid:100000ad8/1@xios.xcerion.com</db:cid>
+      <db:link rel='alternate' type='image/jpeg' length='104766' etag='&quot;6199&quot;' href='https://api.cloudbackend.com/v1/documents/8589935539/4294970072/1'/>
+      <db:title></db:title>
+      <db:published>2026-12-07T12:11:24Z</db:published>
+      <db:updated>2026-12-07T12:11:24Z</db:updated>
     </db:stream>
     <db:stream>
-      <db:id>2</db:id>
-      <db:cid>cid:100000522/2@xios.xcerion.com</db:cid>
-      <db:link rel="alternate" type="" length="20" etag="&quot;200000581&quot;" href="https://api.cloudbackend.com/v1/..."/>
-      <db:title/>
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
-    </db:stream>
-    <db:stream>
-      <db:id>3</db:id>
-      <db:cid>cid:100000522/3@xios.xcerion.com</db:cid>
-      <db:link rel="alternate" type="" length="16" etag="&quot;200000590&quot;" href="https://api.cloudbackend.com/v1/..."/>
-      <db:title>new stream 2 name</db:title>
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
+      <db:id>32769</db:id>
+      <db:cid>cid:100000ad8/8001@xios.xcerion.com</db:cid>
+      <db:link rel='alternate' type='image/jpeg' length='6770' etag='&quot;6201&quot;' href='https://api.cloudbackend.com/v1/documents/8589935539/4294970072/32769'/>
+      <db:title>Thumbnail</db:title>
+      <db:published>2026-12-07T12:11:24Z</db:published>
+      <db:updated>2026-12-07T12:11:24Z</db:updated>
     </db:stream>
   </db:streams>
 </getStreamsResponse>
 ```
 
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/stream" \
+curl -X GET "https://api.cloudbackend.com/v1/stream?containerid={containerid}&objectid={objectid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -1291,7 +1801,16 @@ curl -X GET "https://api.cloudbackend.com/v1/stream" \
 
 **List append streams**
 
-Lists append-only streams of an object.
+Lists the append streams of an object: only the streams with ids 4097 to 8192, which
+are created by chunked uploads with `POST /upload/{group_id}/{container_id}/{md5}`
+(each chunk becomes the next append stream, with the title and type of stream 1). An
+object without append streams gives an empty `<db:streams>` element. To list all
+streams use `GET /stream`. Unlike there, the
+entries carry no `etag` attribute.
+
+The query parameters are `container` and `object` (not `containerid`/`objectid` as on
+`GET /stream`). Although this is a `GET`, the request needs `Content-Type: text/xml` or
+`application/xml` (`415` otherwise). The caller needs read access to the object.
 
 **Response format.** Always the data-model format (`db:` namespace); nothing needs to be passed to get it.
 
@@ -1305,19 +1824,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container` | query | no | integer · default `0` | Container holding the object. |
-| `object` | query | no | integer · default `0` | Object whose append streams are listed. |
+| `container` | query | yes | integer | Id of the container holding the object. Missing gives `400` "Bad folder id.". |
+| `object` | query | yes | integer | Id of the object whose append streams are listed. Missing gives `400` "Bad document id.". |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | List of append streams |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Bad folder id." or "Bad document id." (parameter missing or `0`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document read access denied." (`X-Error-Code: 7001`). |
+| `404` | Not Found — "Document not found" (`X-Error-Code: 7021`): the object or the container does not exist. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<getAppendStreamsResponse>`
+
+*Object with two append streams*
 
 ```xml
 <getAppendStreamsResponse>
@@ -1325,354 +1849,60 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
     <db:stream>
       <db:id>4097</db:id>
       <db:cid>cid:100000522/1001@xios.xcerion.com</db:cid>
-      <db:link rel="alternate" type="" length="19" href="https://api.cloudbackend.com/v1/..."/>
+      <db:link rel="alternate" type="" length="19" href="https://api.cloudbackend.com/v1/documents/8589935539/4294968610/4097"/>
       <db:title/>
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
+      <db:published>2026-11-27T13:39:22Z</db:published>
+      <db:updated>2026-11-27T13:39:22Z</db:updated>
     </db:stream>
     <db:stream>
       <db:id>4098</db:id>
       <db:cid>cid:100000522/1002@xios.xcerion.com</db:cid>
-      <db:link rel="alternate" type="" length="19" href="https://api.cloudbackend.com/v1/..."/>
+      <db:link rel="alternate" type="" length="19" href="https://api.cloudbackend.com/v1/documents/8589935539/4294968610/4098"/>
       <db:title/>
-      <db:published>{datetime}</db:published>
-      <db:updated>{datetime}</db:updated>
+      <db:published>2026-11-27T13:39:22Z</db:published>
+      <db:updated>2026-11-27T13:39:22Z</db:updated>
     </db:stream>
   </db:streams>
 </getAppendStreamsResponse>
 ```
 
+*Object without append streams*
+
+```xml
+<getAppendStreamsResponse><db:streams xmlns:atom='http://www.w3.org/2005/Atom' xmlns:db='https://cloudbackend.com/db.xsd'></db:streams></getAppendStreamsResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/appendstream" \
+curl -X GET "https://api.cloudbackend.com/v1/appendstream?container={container}&object={object}" \
   -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /keys/{user_id} <a id="getv1keys"></a>
-
-**List user keys**
-
-Returns the keyring of the logged-in identity: all of its keys that are not deleted.
-`{user_id}` must be the caller's own identity id, otherwise `403 Keyring access denied.`
-
-Each `<key>` carries its `uri`, `<userId>`, `<keyId>`, `<service>`, `<title>`,
-`<summary>`, `<data>` and `<updated>` (Atom time). The secret is never returned.
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/keys/{user_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the logged-in identity. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The keyring |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not the caller. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<keyring>`
-
-```xml
-<keyring uri="https://api.cloudbackend.com/v1/keys/{user_id}">
-  <key uri="https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}">
-    <userId>{user_id}</userId>
-    <keyId>{key_id}</keyId>
-    <service>coverage service</service>
-    <title>coverage key</title>
-    <summary>coverage summary</summary>
-    <data>coverage data</data>
-    <updated>2024-03-05T07:11:00Z</updated>
-  </key>
-</keyring>
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/keys/{user_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /keys/{user_id} <a id="postv1keys"></a>
-
-**Create a user key**
-
-Adds a key to the keyring of the logged-in identity. `{user_id}` must be the caller's own
-identity id, and the call must be made over HTTPS.
-
-The body is a `<key>` element: `<service>` is required and must be unique within the
-keyring; `<title>`, `<summary>`, `<data>` and `<secret>` are optional. The secret is
-stored but never returned.
-
-Returns the created key.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/keys/{user_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the logged-in identity. |
-
-#### Body
-
-`application/xml` (required), root element `<key>`
-
-```xml
-<key>
-  <service>coverage service</service>
-  <title>coverage key</title>
-  <summary>coverage summary</summary>
-  <data>coverage data</data>
-  <secret>coverage secret</secret>
-</key>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The created key |
-| `400` | Bad Request — `<service>` element missing, or the request was not made over HTTPS. |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not the caller. |
-| `409` | Conflict — the keyring already has a key for this service. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<key>`
-
-```xml
-<key uri="https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}">
-  <userId>{user_id}</userId>
-  <keyId>{key_id}</keyId>
-  <service>coverage service</service>
-  <title>coverage key</title>
-  <summary>coverage summary</summary>
-  <data>coverage data</data>
-  <updated>2024-03-05T07:11:00Z</updated>
-</key>
-```
-
-#### `400` · text/plain
-
-```text
-<service> element missing.
-```
-
-#### `409` · text/plain
-
-```text
-Duplicate service URIs not allowed.
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/keys/{user_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<key>
-  <service>coverage service</service>
-  <title>coverage key</title>
-  <summary>coverage summary</summary>
-  <data>coverage data</data>
-  <secret>coverage secret</secret>
-</key>'
-```
-
----
-
-## DELETE /keys/{user_id}/{key_id} <a id="deletev1keys"></a>
-
-**Delete a user key**
-
-Deletes one key from the keyring of the logged-in identity. `{user_id}` must be the
-caller's own identity id. No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the logged-in identity. |
-| `key_id` | path | yes | integer | Id of the key. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Key deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not the caller. |
-| `404` | Not Found — the key does not exist. |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## GET /keys/{user_id}/{key_id} <a id="getv1keyskey"></a>
-
-**Get a user key**
-
-Returns one key of the logged-in identity's keyring. `{user_id}` must be the caller's own
-identity id. The secret is never returned. A key that has been deleted is still
-returned, with an extra `<deleted>` element (Atom time).
-
-### Request
-
-`GET https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the logged-in identity. |
-| `key_id` | path | yes | integer | Id of the key. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | The key |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not the caller. |
-| `404` | Not Found — the key does not exist. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<key>`
-
-```xml
-<key uri="https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}">
-  <userId>{user_id}</userId>
-  <keyId>{key_id}</keyId>
-  <service>coverage service</service>
-  <title>coverage key</title>
-  <summary>coverage summary</summary>
-  <data>coverage data</data>
-  <updated>2024-03-05T07:11:00Z</updated>
-</key>
-```
-
-#### `404` · text/plain
-
-```text
-Key not found.
-```
-
-### Example
-
-```bash
-curl -X GET "https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## PUT /keys/{user_id}/{key_id} <a id="putv1keys"></a>
-
-**Modify a user key**
-
-Replaces the fields of a key in the logged-in identity's keyring. `{user_id}` must be the
-caller's own identity id, and the call must be made over HTTPS.
-
-The body is a `<key>` element: `<service>` is required (and must stay unique within the
-keyring); `<title>`, `<summary>`, `<data>` and `<secret>` are optional — a field left out
-is stored as empty.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | Id of the logged-in identity. |
-| `key_id` | path | yes | integer | Id of the key. |
-
-#### Body
-
-`application/xml` (required), root element `<key>`
-
-```xml
-<key>
-  <service>coverage service</service>
-  <title>updated title</title>
-  <summary>updated summary</summary>
-  <data>updated data</data>
-  <secret>updated secret</secret>
-</key>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Key updated |
-| `400` | Bad Request — `<service>` element missing, or the request was not made over HTTPS. |
-| `401` | Unauthorized |
-| `403` | Forbidden — `{user_id}` is not the caller. |
-| `409` | Conflict — another key in the keyring already uses this service. |
-| `500` | Internal Server Error |
-
-#### `400` · text/plain
-
-```text
-<service> element missing.
-```
-
-#### `409` · text/plain
-
-```text
-Duplicate service URIs not allowed.
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/keys/{user_id}/{key_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<key>
-  <service>coverage service</service>
-  <title>updated title</title>
-  <summary>updated summary</summary>
-  <data>updated data</data>
-  <secret>updated secret</secret>
-</key>'
 ```
 
 ---
@@ -1687,12 +1917,19 @@ the Atom entry of the new **stream**, not of the object: read `<dc:stream>` to g
 the id that was assigned.
 
 Send the file either as the raw request body with
-`Content-Type: application/octet-stream` (other non-multipart types give `415`),
-giving its real MIME type in `X-Content-Type` and its name in `X-File-Name`, or
+`Content-Type: application/octet-stream` (other non-multipart types give `415`), or
 as `multipart/form-data` with one file part (the first part that has a file
-name; none gives `400`, "No File Content"), whose `Content-Type` is recorded for
-the stream. A `Content-Length` header is required and must be within the drive's
-maximum file size.
+name; none gives `400`, "No File Content"). A raw body gives the new stream an
+empty content type and an empty title: `X-Content-Type` and `X-File-Name` are
+ignored here. A multipart body records the part's `Content-Type` for the stream;
+the title stays empty (the part's file name is not recorded). Set a title later
+with `PUT /stream`. A `Content-Length`
+header is required. Bodies under 151 MiB are always accepted; larger ones must be
+smaller than the drive's maximum file size (`413` otherwise).
+
+Ids are tried from 2 upwards up to 32768, so on an object whose streams 2 to 4096
+are all used the id can fall in the append-stream range (see
+`GET /stream`).
 
 The response carries the new stream's ETag (`"<id>"`) in the `ETag` header.
 `If-Match` / `If-None-Match` are checked as on
@@ -1715,8 +1952,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer | Container holding the object. |
 | `object_id` | path | yes | string | Object id, or `:name` to address the object by name. |
-| `X-Content-Type` | header | no | string | MIME type of the uploaded data. |
-| `X-File-Name` | header | no | string | File name of the uploaded data. |
 | `If-Match` | header | no | string | Write only if the stream's current ETag is this one, e.g. `"200000577"`. Exactly one entity tag; the weak form `W/"200000577"` counts as the same tag. `*` or a list of tags is refused (`400`). |
 | `If-None-Match` | header | no | string · one of `*` | Only `*` — write only if the stream does not exist yet. Any other value is refused (`400`). |
 
@@ -1728,32 +1963,46 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 This is stream any 1
 ```
 
+`multipart/form-data` (required)
+
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Atom entry of the new stream |
-| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", encryption headers that do not match the container, "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
-| `401` | Unauthorized |
+| `200` | Atom entry of the new stream. For a raw body `type` and the title are empty; for a multipart body `type` is the part's `Content-Type`. |
+| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", "Incorrect start of multipart data.", "Unexpected end of multipart data. saveToStream", encryption headers that do not match the container, "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied.", "Document write access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." (the drive is already over its quota). |
 | `404` | Not Found — the object does not exist. |
-| `411` | Length Required — "Missing Content-Length header." |
+| `411` | Length Required — the upload has no `Content-Length` header. |
 | `412` | Precondition Failed — "Stream modified". The `If-Match` tag is not the stream's current ETag (or the stream does not exist), or `If-None-Match` `*` found an existing stream. Nothing is written. |
-| `413` | Request Entity Too Large — the body exceeds the drive's maximum file size. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." The body is 151 MiB or larger and not smaller than the drive's maximum file size. |
 | `415` | Unsupported Media Type — a raw body whose `Content-Type` is not `application/octet-stream`. |
 | `500` | Internal Server Error — for example "No more stream ids left". |
 
 #### `200` · application/xml · `<entry>`
 
 ```xml
-<atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:dc='http://xcerion.com/directory.xsd'>
+<atom:entry xmlns:atom='http://www.w3.org/2005/Atom' xmlns:os='http://a9.com/-/spec/opensearch/1.1/' xmlns:dc='http://xcerion.com/directory.xsd' xmlns:ni='http://xcerion.com/noindex.xsd'>
   <dc:stream>2</dc:stream>
-  <atom:id>cid:{object_id_hex}/2@xios.xcerion.com</atom:id>
-  <atom:link rel='alternate' type='text/plain' length='25' href='https://api.cloudbackend.com/v1/documents/{container_id}/{object_id}/2'/>
-  <atom:title>{file_name}</atom:title>
-  <atom:published>2024-03-15T10:09:09Z</atom:published>
-  <atom:updated>2024-03-15T10:09:09Z</atom:updated>
+  <atom:id>cid:100000ab4/2@xios.xcerion.com</atom:id>
+  <atom:link rel='alternate' type='' length='25' href='https://api.cloudbackend.com/v1/documents/8589935539/4294970036/2'/>
+  <atom:title></atom:title>
+  <atom:published>2026-11-27T13:39:22Z</atom:published>
+  <atom:updated>2026-11-27T13:39:22Z</atom:updated>
 </atom:entry>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
 ```
 
 #### `412` · text/plain
@@ -1767,8 +2016,6 @@ Stream modified
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/stream" \
   -H "Authorization: WRAP access_token=<session_token>" \
-  -H "X-Content-Type: {x-content-type}" \
-  -H "X-File-Name: {x-file-name}" \
   -H "If-Match: {if-match}" \
   -H "If-None-Match: {if-none-match}" \
   -H "Content-Type: application/octet-stream; charset=utf-8" \
@@ -1781,14 +2028,44 @@ curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}
 
 **Get object stream**
 
-Gets the stream. Stream ID 1 is the default stream. If dl is used, Content-Disposition will be added to the HTTP headers.
+Returns the content of stream `{stream_id}` of an object (`1` is the main content;
+see `GET /stream` for the stream ids). The
+caller needs read access to the object, uses `favoriteId` for an object in a webshare
+the caller can access, or passes an object session as `session` (see below). `HEAD`
+works too and returns the headers only. No request body.
 
-The stream is sent with `ETag: "<id>"` — the ETag that conditional uploads
+**Response headers.** The body is the raw stream content.
+- `Content-Type` is the stream's stored type; `text/*` types without a charset get
+  `; charset=UTF-8`. A stream with an empty type is sent without `Content-Type`.
+- `Content-Disposition`: none for types a browser can safely show (`image/png`,
+  `image/jpeg`, `image/gif`, `image/webp`, `image/avif`, `image/bmp`, icons,
+  `audio/*`, `video/*`, `application/pdf`); `attachment` for every other type.
+  `cd=inline` is honoured only for those safe types.
+- Always `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox`
+  except for `application/pdf`.
+- `ETag: "<id>"`, `Last-Modified`, `Accept-Ranges: bytes` and
+  `Cache-Control: private, max-age=0`.
+
+**ETag and conditional requests.** The `ETag` is the one that conditional uploads
 (`POST` on this URL with `If-Match`) compare against; for a gzip-compressed
 response nginx sends it weakened as `W/"<id>"`, and both forms are accepted back.
 Browser scripts can read it (CORS `Access-Control-Expose-Headers`). A matching
-`If-None-Match` (or `*`) answers `304 Not Modified`; an `If-Match` that does not
-match answers `412 Precondition Failed`.
+`If-None-Match` (strong, weak or `*`), or an `If-Modified-Since` not older than
+`Last-Modified`, answers `304 Not Modified`; an `If-Match` that does not match
+answers `412 Precondition Failed`.
+
+**Ranges.** `Range: bytes=…` returns `206 Partial Content` with `Content-Range`
+(several ranges give `multipart/byteranges`); `If-Range` with a different ETag
+returns the whole stream with `200`. A range outside the stream answers `416` with
+`Content-Range: bytes */{size}`.
+
+**Object sessions.** A session from
+`GET /objects/{container_id}/{object_id}/session`
+is accepted only on the `/documents/{container_id}/{object_id}/{stream_id}` form of
+this URL, with numeric ids, for example
+`GET /documents/8589935539/4294970036/1?session={session_id}`. The `/objects/…` form
+and `:name` answer `401` with a session. It is valid for `GET` only, until 15 minutes
+after its last use and at most 1 hour.
 
 ### Request
 
@@ -1800,32 +2077,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
-| `object_id` | path | yes | string |  |
-| `stream_id` | path | yes | integer |  |
-| `favoriteId` | query | no | string | favorite id (optional) |
-| `dl` | query | no | string | Use this to download it. Name of file, use "&dl" to use stream title / document name |
-| `ct` | query | no | string | Content type. Use it to override 'Content-Type' header |
-| `cd` | query | no | string | Content disposition. Use it to override 'Content-Disposition' header |
-| `deleted` | query | no | string | allows downloading of deleted documents |
+| `container_id` | path | yes | integer | Container holding the object. |
+| `object_id` | path | yes | string | Object id, or `:name` to address the object by name. |
+| `stream_id` | path | yes | integer | Stream to return; `1` is the main content. `0` gives `404` "Stream not found"; ids above 65535 give `404` "Unknown API endpoint". |
+| `favoriteId` | query | no | integer | Id of a webshare (favorite) through which the caller reads the object; the container must be part of that webshare. A non-numeric value gives `404` "Wrong type on favoriteid! Integer expected.". |
+| `session` | query | no | string | Object session id from `GET /objects/{container_id}/{object_id}/session`, used instead of logging in. Accepted only on the `/documents/{container_id}/{object_id}/{stream_id}` form of the URL with numeric ids (see the description). |
+| `dl` | query | no | string | Download instead of view: `Content-Type` becomes `application/octet-stream` and `Content-Disposition` becomes `attachment; filename="…"; filename*=UTF-8''…`. Give the file name, or send `?dl` without a value to use the stream title or else the object name. The name is sent percent-encoded in both parameters. |
+| `ct` | query | no | string | Overrides `Content-Type`. Must be a media type `type/subtype` with optional `;` parameters, otherwise `400` "Invalid ct". `text/*` gets `; charset=UTF-8` unless a charset is given. |
+| `cd` | query | no | string | Overrides `Content-Disposition`. `inline` or `attachment`, optionally followed by `;` parameters (e.g. `attachment; filename="a.txt"`), otherwise `400` "Invalid cd". `inline` is only honoured for images, audio, video and PDF; other types are always sent as attachment. |
+| `deleted` | query | no | string · one of `true` | `true` also returns the stream of a deleted object. |
+| `fallbackimage` | query | no | string · default `true` | For the thumbnail streams `32769`–`32772` of an object whose type contains `image`, a missing thumbnail returns the main stream instead of `404`. Any value other than `true` turns this off. |
 | `If-None-Match` | header | no | string | ETag(s) from an earlier response; the weak form `W/"…"` is accepted. When one matches the stream's current ETag (or the value is `*`), the answer is `304 Not Modified` without a body. |
+| `If-Modified-Since` | header | no | string | HTTP date; when the stream was not modified after it, the answer is `304 Not Modified`. |
+| `If-Match` | header | no | string | ETag; when it does not match the stream's current ETag, the answer is `412`. |
+| `Range` | header | no | string | Byte ranges, e.g. `bytes=0-1023` or `bytes=-500`. |
+| `If-Range` | header | no | string | ETag or date; the `Range` is applied only when it still matches, otherwise the whole stream is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Successful response |
-| `304` | Not Modified — `If-None-Match` matches the stream's current ETag (or is `*`). No body. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `412` | Precondition Failed — an `If-Match` header that does not match the stream's current ETag. |
-| `500` | Internal Server Error |
+| `200` | The stream content, with the stream's own content type (or the one set by `ct`/`dl`). |
+| `206` | Partial Content — the requested byte range(s). Several ranges come as `multipart/byteranges`. |
+| `304` | Not Modified — `If-None-Match` matches the stream's current ETag (or is `*`), or the stream was not modified since `If-Modified-Since`. No body. |
+| `400` | Bad Request — "Invalid ct" or "Invalid cd". |
+| `401` | Unauthorized — also for an object session used on the `/objects/…` form of the URL, on `:name`, or for another object. |
+| `403` | Forbidden — "Document read access denied." (`X-Error-Code: 7001`), "Cannot access WebShare." or "Forbidden" (unknown `favoriteId`). |
+| `404` | Not Found — "Document not found" (unknown object or container, `X-Error-Code: 7021`), "Document stream not found." (the object has no such stream), "Stream not found" (stream `0`), "Folder not found in WebShare." or "Wrong type on favoriteid! Integer expected." |
+| `412` | Precondition Failed — an `If-Match` header that does not match the stream's current ETag. Body "Precondition Failed". |
+| `416` | Range Not Satisfiable — the range lies outside the stream. Sent by nginx with an HTML body and `Content-Range: bytes */{size}`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<testdata>`
+#### `500` · text/plain
 
-```xml
-<testdata>Some data here</testdata>
+```text
+Server Error #we
 ```
 
 ### Example
@@ -1833,7 +2119,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/{stream_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-None-Match: {if-none-match}"
+  -H "If-None-Match: {if-none-match}" \
+  -H "If-Modified-Since: {if-modified-since}" \
+  -H "If-Match: {if-match}" \
+  -H "Range: {range}" \
+  -H "If-Range: {if-range}"
 ```
 
 ---
@@ -1848,16 +2138,26 @@ content. The caller needs write access to the container (otherwise `403`,
 "Folder access denied.").
 
 **Body.** Either the raw content with `Content-Type: application/octet-stream`
-(other non-multipart types give `415`), with `X-Content-Type` and `X-File-Name`
-for the MIME type and file name to record, or `multipart/form-data` with one
+(other non-multipart types give `415`), or `multipart/form-data` with one
 file part (the first part that has a file name; none gives `400`, "No File
-Content"). A `Content-Length` header is required (`411`) and must be within the
-drive's maximum file size (`413`). A raw body creates the stream when the object
-does not have it yet. A multipart body to an existing stream keeps that stream's
+Content"). A `Content-Length` header is required (`411`); bodies under 151 MiB are
+always accepted, larger ones must be smaller than the drive's maximum file size
+(`413`). A raw body creates the stream when the object does not have it yet.
+`X-Content-Type` and `X-File-Name` are ignored for a raw body: an existing stream
+keeps its title and type, and a new stream gets an empty title and an empty type
+(stream `1` always keeps the object's type). Set a stream title with
+`PUT /stream`. A multipart body to an existing stream keeps that stream's
 title and content type; a multipart body creates a missing stream only together
 with `If-None-Match: *` (it then records the part's `Content-Type`). A multipart
 upload to an object addressed as `:name` that does not exist creates the object;
 `If-Match` then fails with `412` (without an `ETag` header).
+
+Writing stream `1` runs metadata extraction (keys, thumbnails) and updates the
+object's `updated` time; writing other streams only changes the object's size.
+`{stream_id}` `0` stores the body in the next free stream, but the response is
+still the object's entry, which does not say which id was used; use
+`POST /objects/{container_id}/{object_id}/stream`
+for that instead.
 
 The response is the Atom entry of the object, and the stream's new ETag is in
 the `ETag` header (not for a multipart upload that created the object).
@@ -1895,11 +2195,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `container_id` | path | yes | integer |  |
-| `object_id` | path | yes | integer |  |
-| `stream_id` | path | yes | integer |  |
-| `X-Content-Type` | header | no | string | Overrides the content type recorded for the stream. |
-| `X-File-Name` | header | no | string | Overrides the file name recorded for the stream. |
+| `container_id` | path | yes | integer | Container holding the object. |
+| `object_id` | path | yes | string | Object id, or `:name` to address the object by name. |
+| `stream_id` | path | yes | integer | Stream to write; `1` is the main content, `0` the next free stream. |
 | `If-Match` | header | no | string | Write only if the stream's current ETag is this one, e.g. `"200000577"`. Exactly one entity tag; the weak form `W/"200000577"` counts as the same tag. `*` or a list of tags is refused (`400`). |
 | `If-None-Match` | header | no | string · one of `*` | Only `*` — write only if the stream does not exist yet. Any other value is refused (`400`). |
 
@@ -1917,26 +2215,41 @@ Stream content
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Atom entry of the object; the stream's new ETag is in the `ETag` header. |
-| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
-| `401` | Unauthorized |
+| `200` | Atom entry of the object (`dc:container`/`dc:object` here, `dc:folder`/`dc:document` through `/documents/…`); the stream's new ETag is in the `ETag` header. |
+| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", "Incorrect start of multipart data.", "Unexpected end of multipart data. saveToStream", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied.", "Document write access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." The last is given only when the write makes the stream larger and the drive is already over its storage quota; a write that keeps the stream's size or makes it smaller succeeds over the quota. |
 | `404` | Not Found — the object does not exist (or, for a multipart body without `If-None-Match`, the stream does not exist). |
-| `411` | Length Required — "Missing Content-Length header." |
+| `411` | Length Required — the upload has no `Content-Length` header. |
 | `412` | Precondition Failed — "Stream modified". The `If-Match` tag is not the stream's current ETag (or the stream does not exist), or `If-None-Match` `*` found an existing stream. Nothing is written. |
-| `413` | Request Entity Too Large — the body exceeds the drive's maximum file size. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." The body is 151 MiB or larger and not smaller than the drive's maximum file size. |
 | `415` | Unsupported Media Type — a raw body whose `Content-Type` is not `application/octet-stream`. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
 ```xml
 <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>filename.txt</atom:title>
-  <atom:published></atom:published>
-  <atom:updated></atom:updated>
-  <dc:objectid>{object_id}</dc:objectid>
+  <atom:title>file1.txt</atom:title>
+  <atom:published>2026-11-27T13:39:22Z</atom:published>
+  <atom:updated>2026-11-27T13:39:22Z</atom:updated>
+  <atom:link rel="alternate" type="text/plain" href="https://api.cloudbackend.com/v1/documents/8589935539/4294970036/1" length="42" stream_1_length="25" />
+  <atom:id>mid:100000ab4@xios.xcerion.com</atom:id>
+  <dc:container>8589935539</dc:container>
+  <dc:object>4294970036</dc:object>
 </atom:entry>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
 ```
 
 #### `412` · text/plain
@@ -1945,13 +2258,17 @@ Stream content
 Stream modified
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/{stream_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
-  -H "X-Content-Type: {x-content-type}" \
-  -H "X-File-Name: {x-file-name}" \
   -H "If-Match: {if-match}" \
   -H "If-None-Match: {if-none-match}" \
   -H "Content-Type: application/octet-stream; charset=utf-8" \
@@ -1964,17 +2281,18 @@ curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}
 
 **Get object stream (not a session)**
 
-NOTE: this URL does not create a session. The server routes any path of the
-form `/objects/{container_id}/{object_id}/{stream_id}/…` to the stream download
-and ignores everything after the stream id, so this call behaves exactly like
-`GET /objects/{container_id}/{object_id}/{stream_id}` and returns the content of
-the stream.
+Not a separate call: listed only to prevent confusion. This URL does not create a
+session. It is
+`GET /objects/{container_id}/{object_id}/{stream_id}/{filename}`
+with the file name `session`: the server ignores everything after the stream id
+and returns the content of the stream.
 
-To create an object session, call `GET /objects/{container_id}/{object_id}/session`
+To create an object session, call
+`GET /objects/{container_id}/{object_id}/session`
 (without a stream id), which returns an `<object-session sessionId="…">` element.
-The session id can then be passed as `?session=` to
-`GET /objects/{container_id}/{object_id}/{stream_id}` to read the stream without
-a username and password.
+Pass the session id as `?session=` on the `/documents/` form of the stream URL, with
+numeric ids: `GET /documents/{container_id}/{object_id}/{stream_id}?session={session_id}`.
+The `/objects/…` form does not accept object sessions (`401`).
 
 ### Request
 
@@ -1995,10 +2313,22 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The stream content, with the stream's own content type. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2013,15 +2343,19 @@ curl -X GET "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/
 
 **Get object stream with a file name in the URL**
 
-Same as `GET /objects/{container_id}/{object_id}/{stream_id}`. Everything after the
-stream id is ignored by the server; it only lets a browser pick a good file name
-when the link is opened or saved, for example
+Same as `GET /objects/{container_id}/{object_id}/{stream_id}`,
+including its response headers, conditional requests and `Range` support. Everything
+after the stream id is ignored by the server; it only lets a browser pick a good file
+name when the link is opened or saved, for example
 `/objects/8589935462/8589936001/1/report.pdf`.
 
 The caller needs read access to the object, or uses `favoriteId` for an object in
-a webshare the caller can access. A session id from
+a webshare the caller can access. An object session from
 `GET /objects/{container_id}/{object_id}/session` can be passed as `?session=`
-instead of logging in. No request body.
+instead of logging in, but only on the `/documents/` form of the URL with numeric
+ids, e.g. `/documents/8589935462/8589936001/1/report.pdf?session={session_id}`; the
+`/objects/…` form answers `401`. The session is valid for `GET` only, until 15
+minutes after its last use and at most 1 hour. No request body.
 
 ### Request
 
@@ -2035,31 +2369,52 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer | Container holding the object. |
 | `object_id` | path | yes | string | Object id, or `:name` to address the object by name. |
-| `stream_id` | path | yes | integer | Stream to return; `1` is the main stream. |
+| `stream_id` | path | yes | integer | Stream to return; `1` is the main content. `0` gives `404` "Stream not found"; ids above 65535 give `404` "Unknown API endpoint". |
 | `filename` | path | yes | string | Any file name; ignored by the server. |
-| `dl` | query | no | string | Download instead of view. Sets `Content-Type` to `application/octet-stream` and adds an `attachment` `Content-Disposition` with this file name; an empty value (`?dl`) uses the stream title or the object name. |
-| `ct` | query | no | string | Overrides the `Content-Type` response header. |
-| `cd` | query | no | string | Overrides the `Content-Disposition` response header. |
+| `favoriteId` | query | no | integer | Id of a webshare (favorite) through which the caller reads the object; the container must be part of that webshare. A non-numeric value gives `404` "Wrong type on favoriteid! Integer expected.". |
+| `session` | query | no | string | Object session id from `GET /objects/{container_id}/{object_id}/session`, used instead of logging in. Accepted only on the `/documents/{container_id}/{object_id}/{stream_id}` form of the URL with numeric ids (see the description). |
+| `dl` | query | no | string | Download instead of view: `Content-Type` becomes `application/octet-stream` and `Content-Disposition` becomes `attachment; filename="…"; filename*=UTF-8''…`. Give the file name, or send `?dl` without a value to use the stream title or else the object name. The name is sent percent-encoded in both parameters. |
+| `ct` | query | no | string | Overrides `Content-Type`. Must be a media type `type/subtype` with optional `;` parameters, otherwise `400` "Invalid ct". `text/*` gets `; charset=UTF-8` unless a charset is given. |
+| `cd` | query | no | string | Overrides `Content-Disposition`. `inline` or `attachment`, optionally followed by `;` parameters (e.g. `attachment; filename="a.txt"`), otherwise `400` "Invalid cd". `inline` is only honoured for images, audio, video and PDF; other types are always sent as attachment. |
 | `deleted` | query | no | string · one of `true` | `true` also returns the stream of a deleted object. |
-| `fallbackimage` | query | no | string · one of `true`, `false` | `false` disables the fallback image that is otherwise returned for missing thumbnail streams. Default `true`. |
-| `favoriteId` | query | no | integer | Id of a webshare (favorite) through which the caller reads the object; the container must be part of that webshare. |
-| `session` | query | no | string | Object session id from `GET /objects/{container_id}/{object_id}/session`, used instead of logging in. |
+| `fallbackimage` | query | no | string · default `true` | For the thumbnail streams `32769`–`32772` of an object whose type contains `image`, a missing thumbnail returns the main stream instead of `404`. Any value other than `true` turns this off. |
+| `If-None-Match` | header | no | string | ETag(s) from an earlier response; the weak form `W/"…"` is accepted. When one matches the stream's current ETag (or the value is `*`), the answer is `304 Not Modified` without a body. |
+| `If-Modified-Since` | header | no | string | HTTP date; when the stream was not modified after it, the answer is `304 Not Modified`. |
+| `If-Match` | header | no | string | ETag; when it does not match the stream's current ETag, the answer is `412`. |
+| `Range` | header | no | string | Byte ranges, e.g. `bytes=0-1023` or `bytes=-500`. |
+| `If-Range` | header | no | string | ETag or date; the `Range` is applied only when it still matches, otherwise the whole stream is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
 | `200` | The stream content, with the stream's own content type (or the one set by `ct`/`dl`). |
-| `401` | Unauthorized |
-| `403` | Forbidden — no read access, or "Cannot access WebShare." |
-| `404` | Not Found — object or stream missing, "Folder not found in WebShare.", or "Wrong type on favoriteid! Integer expected." |
-| `500` | Internal Server Error |
+| `206` | Partial Content — the requested byte range(s). Several ranges come as `multipart/byteranges`. |
+| `304` | Not Modified — `If-None-Match` matches the stream's current ETag (or is `*`), or the stream was not modified since `If-Modified-Since`. No body. |
+| `400` | Bad Request — "Invalid ct" or "Invalid cd". |
+| `401` | Unauthorized — also for an object session used on the `/objects/…` form of the URL, on `:name`, or for another object. |
+| `403` | Forbidden — "Document read access denied." (`X-Error-Code: 7001`), "Cannot access WebShare." or "Forbidden" (unknown `favoriteId`). |
+| `404` | Not Found — "Document not found" (unknown object or container, `X-Error-Code: 7021`), "Document stream not found." (the object has no such stream), "Stream not found" (stream `0`), "Folder not found in WebShare." or "Wrong type on favoriteid! Integer expected." |
+| `412` | Precondition Failed — an `If-Match` header that does not match the stream's current ETag. Body "Precondition Failed". |
+| `416` | Range Not Satisfiable — the range lies outside the stream. Sent by nginx with an HTML body and `Content-Range: bytes */{size}`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/{stream_id}/{filename}" \
-  -H "Authorization: WRAP access_token=<session_token>"
+  -H "Authorization: WRAP access_token=<session_token>" \
+  -H "If-None-Match: {if-none-match}" \
+  -H "If-Modified-Since: {if-modified-since}" \
+  -H "If-Match: {if-match}" \
+  -H "Range: {range}" \
+  -H "If-Range: {if-range}"
 ```
 
 ---
@@ -2075,9 +2430,12 @@ object (stream `1` replaces the main content).
 Body formats, `If-Match` / `If-None-Match` and the `ETag` response header are
 as on `POST /objects/{container_id}/{object_id}/{stream_id}`:
 the raw body needs `Content-Type: application/octet-stream` (other non-multipart
-types give `415`) and a `Content-Length` header; `X-Content-Type` and
-`X-File-Name` give the MIME type and file name to record; `multipart/form-data`
-with one file part is accepted too. The caller needs write access to the
+types give `415`) and a `Content-Length` header; `multipart/form-data` with one
+file part is accepted too. The file name in the URL is not recorded, and
+`X-Content-Type` and `X-File-Name` are ignored: an existing stream keeps its title
+and type, a new stream gets an empty title and (for a raw body) an empty type.
+Bodies under 151 MiB are always accepted; larger ones must be smaller than the
+drive's maximum file size. The caller needs write access to the
 container (otherwise `403`, "Folder access denied."). Returns the Atom entry of
 the object, with the stream's new ETag (`"<id>"`) in the `ETag` header.
 `If-Match: "<etag>"` writes only over that stream version, `If-None-Match: *`
@@ -2098,8 +2456,6 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | `object_id` | path | yes | string | Object id, or `:name` to address the object by name. |
 | `stream_id` | path | yes | integer | Stream to write; `1` is the main stream. |
 | `filename` | path | yes | string | Any file name; ignored by the server. |
-| `X-Content-Type` | header | no | string | MIME type of the uploaded data. |
-| `X-File-Name` | header | no | string | File name of the uploaded data. |
 | `If-Match` | header | no | string | Write only if the stream's current ETag is this one, e.g. `"200000577"`. Exactly one entity tag; the weak form `W/"200000577"` counts as the same tag. `*` or a list of tags is refused (`400`). |
 | `If-None-Match` | header | no | string · one of `*` | Only `*` — write only if the stream does not exist yet. Any other value is refused (`400`). |
 
@@ -2111,30 +2467,47 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 Stream content
 ```
 
+`multipart/form-data` (required)
+
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Atom entry of the object |
-| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
-| `401` | Unauthorized |
+| `200` | Atom entry of the object (`dc:container`/`dc:object` here, `dc:folder`/`dc:document` through `/documents/…`) |
+| `400` | Bad Request — for example "Missing boundary in Content-Type.", "No File Content", "Incorrect start of multipart data.", "Unexpected end of multipart data. saveToStream", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied.", "Document write access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." Writing an existing stream is refused for the quota only when it makes the stream larger and the drive is already over its quota. |
 | `404` | Not Found — the object does not exist. |
-| `411` | Length Required — "Missing Content-Length header." |
+| `411` | Length Required — the upload has no `Content-Length` header. |
 | `412` | Precondition Failed — "Stream modified". The `If-Match` tag is not the stream's current ETag (or the stream does not exist), or `If-None-Match` `*` found an existing stream. Nothing is written. |
-| `413` | Request Entity Too Large — the body exceeds the drive's maximum file size. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." The body is 151 MiB or larger and not smaller than the drive's maximum file size. |
 | `415` | Unsupported Media Type — a raw body whose `Content-Type` is not `application/octet-stream`. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
 ```xml
 <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>report.txt</atom:title>
-  <atom:published>2024-03-15T10:09:09Z</atom:published>
-  <atom:updated>2024-03-15T10:09:09Z</atom:updated>
-  <dc:objectid>{object_id}</dc:objectid>
+  <atom:title>file1.txt</atom:title>
+  <atom:published>2026-11-27T13:39:22Z</atom:published>
+  <atom:updated>2026-11-27T13:39:22Z</atom:updated>
+  <atom:link rel="alternate" type="text/plain" href="https://api.cloudbackend.com/v1/documents/8589935539/4294970036/1" length="42" stream_1_length="25" />
+  <atom:id>mid:100000ab4@xios.xcerion.com</atom:id>
+  <dc:container>8589935539</dc:container>
+  <dc:object>4294970036</dc:object>
 </atom:entry>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
 ```
 
 #### `412` · text/plain
@@ -2143,13 +2516,17 @@ Stream content
 Stream modified
 ```
 
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
+
 ### Example
 
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/{stream_id}/{filename}" \
   -H "Authorization: WRAP access_token=<session_token>" \
-  -H "X-Content-Type: {x-content-type}" \
-  -H "X-File-Name: {x-file-name}" \
   -H "If-Match: {if-match}" \
   -H "If-None-Match: {if-none-match}" \
   -H "Content-Type: application/octet-stream; charset=utf-8" \
@@ -2164,12 +2541,21 @@ curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}
 
 Creates an object session: a session id that grants read access to this one
 object without a username and password. Pass it as `?session=` when reading a
-stream, for example
-`GET /objects/{container_id}/{object_id}/1?session={session_id}`.
+stream through the `/documents/` form of the stream URL, with numeric ids, for
+example `GET /documents/{container_id}/{object_id}/1?session={session_id}` (an
+optional file name may follow the stream id). The `/objects/…` form, `:name`,
+other objects, other methods than `GET` and other calls (such as `GET /stream`)
+answer `401` with an object session. The session stays valid until 15 minutes
+after its last use and at most 1 hour after it was created. A session created with
+`favoriteId` works only together with the same `favoriteId`.
 
 The caller needs read access to the object (otherwise `403`, "Document access
-denied."). An identity that must use multi-factor authentication gets `401`
-("mfa must be used").
+denied."). As on every call, an identity that must use multi-factor
+authentication gets `401` ("mfa must be used") when it uses basic authentication.
+
+The 200 response carries no `Content-Type` header. Element and attribute names
+follow the URL: through the `/documents/…` alias the element is
+`<document-session sessionId folderId documentId/>`.
 
 With `favoriteId` the session is created through a favorite (an inbound
 webshare) instead: the caller needs access to the webshare and the container
@@ -2199,10 +2585,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The new object session |
-| `401` | Unauthorized — also "mfa must be used" for identities that must use multi-factor authentication. |
-| `403` | Forbidden — "Document access denied.", or no access to the favorite. |
-| `404` | Not Found — the object does not exist, `favoriteId` is not a number, or the container is not in the favorite. |
-| `500` | Internal Server Error |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document access denied.", or "Forbidden" (no access to the favorite). |
+| `404` | Not Found — "Document not found" (unknown object id or name, `X-Error-Code: 7021`), "Wrong type on favoriteid! Integer expected." (`favoriteId` is not a number) or "Folder not found." (the container is not in the favorite). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<object-session>`
 
@@ -2216,6 +2602,18 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <object-session sessionId='{session_id}' favoriteId='{favorite_id}' containerId='{container_id}' objectId='{object_id}'/>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2238,9 +2636,15 @@ The body is a `<restoreObject>` element whose `newName` attribute is the name to
 restore the object as. Without it the call fails with `422` ("Missing 'newName'
 attribute").
 
-The caller needs write access to the container and to the object. Restoring
-fails with `409` when an object with that name already exists, and with `400`
-when the object is not in the deleted list.
+The caller needs write access to the container (checked first: `403` "Folder
+access denied.") and to the object. Restoring fails with `409` when an object with
+that name already exists, and with `400` when the object is not in the deleted
+list. Address the deleted object by its **id**: a `:name` lookup only finds objects
+that are not deleted, so it answers `404` "documentId not found".
+
+Restoring counts the object's size on the drive again and triggers the "document
+created" webhook. The response is an Atom entry; its element names follow the URL
+(`dc:container`/`dc:object` here, `dc:folder`/`dc:document` via `/documents/…`).
 
 ### Request
 
@@ -2253,7 +2657,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer | Container the object was deleted from. |
-| `object_id` | path | yes | string | Id of the deleted object, or `:name` to address it by name. |
+| `object_id` | path | yes | string | Id of the deleted object. (`:name` is accepted but cannot find a deleted object.) |
 
 #### Body
 
@@ -2269,12 +2673,13 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Atom entry of the restored object |
 | `400` | Bad Request — "Could not restore document, entry not in deleted list." |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied.", "Delete access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." |
-| `404` | Not Found — the object or its parent container does not exist. |
+| `404` | Not Found — "Document not found" (unknown or already purged id, `X-Error-Code: 7021`), "documentId not found" (`:name` not found) or "Parent folder missing". |
 | `409` | Conflict — "Document already exists." An object with `newName` already exists. |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
 | `422` | Unprocessable Entity — "Missing 'newName' attribute". |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
@@ -2283,11 +2688,37 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <atom:title>new-file1.txt</atom:title>
   <atom:published>{datetime}</atom:published>
   <atom:updated>{datetime}</atom:updated>
-  <atom:link rel="alternate" type="text/plain; charset=ISO-8859-9" href="https://api.cloudbackend.com/v1/documents/{container_id}/{object_id}/1" length="12" stream_1_length="12" />
+  <atom:link rel="alternate" type="text/plain" href="https://api.cloudbackend.com/v1/documents/{container_id}/{object_id}/1" length="12" stream_1_length="12" />
   <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
   <dc:container>{container_id}</dc:container>
   <dc:object>{object_id}</dc:object>
 </atom:entry>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2315,6 +2746,9 @@ The same tag is returned in the `ETag` response header. Send it in
 `If-None-Match` to get `304 Not Modified` (no body) when the ACL is unchanged,
 and in `If-Match` when changing the ACL with PUT.
 
+To address the object by name use `/objects/{container_id}/:{name}/;acl` (with a
+`/` before `;acl`).
+
 ### Request
 
 `GET https://api.cloudbackend.com/v1/objects/{container_id}/{object_id};acl`
@@ -2326,7 +2760,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer | Container holding the object. |
-| `object_id` | path | yes | integer | Object whose ACL is returned. |
+| `object_id` | path | yes | string | Object whose ACL is returned (id; for a name see the description). |
 | `If-None-Match` | header | no | string | ETag from an earlier GET; if it still matches, the server answers `304 Not Modified`. |
 
 ### Responses
@@ -2334,13 +2768,20 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | The ACL |
-| `304` | Not Modified — `If-None-Match` equals the current ETag. |
-| `400` | Bad Request |
-| `401` | Unauthorized |
-| `404` | Not Found — "Document not found". |
-| `500` | Internal Server Error |
+| `304` | Not Modified — `If-None-Match` equals the current ETag. The `ETag` header is still sent. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `404` | Not Found — unknown object or container (`X-Error-Code: 7021`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<acl>`
+
+*ACL of an object in the owner's home container*
+
+```xml
+<acl tag='tMgqBoWhtRy9RmvWzrxDqMxYpoA'><user id='12884901977' read='1' write='1' delete='1' changeACL='1'/></acl>
+```
+
+*General shape*
 
 ```xml
 <acl tag="0RS3rszoFPWIfhVBPHSjL0czPXQ">
@@ -2349,6 +2790,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <!-- zero or more -->
   <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
 </acl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2389,7 +2848,7 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer | Container holding the object. |
-| `object_id` | path | yes | integer | Object whose ACL is replaced. |
+| `object_id` | path | yes | string | Object whose ACL is replaced (id; by name use `/objects/{container_id}/:{name}/;acl`). |
 | `If-Match` | header | yes | string | Current ETag of the ACL, from the `tag` attribute or `ETag` header of GET. |
 
 #### Body
@@ -2408,12 +2867,39 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `204` | ACL replaced |
-| `400` | Bad Request — `If-Match` header missing ("Missing If-Match Header"), `tag` attribute differs from `If-Match`, or no entry with `changeACL="1"`. |
-| `401` | Unauthorized |
-| `403` | Forbidden — the caller may not change this ACL. |
+| `400` | Bad Request — "Missing If-Match Header"; "If-Match HTTP Hedear and tag attribute in ACL XML must match." (the `tag` attribute differs from `If-Match`; the typo is the server's); "Missing changeACL attribute(s) in ACL XML." (no entry with `changeACL="1"`); or "User not found." (unknown identity id). The checks run in this order: `If-Match` present, object exists (`404`), `If-Match` current (`412`), then the body. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Forbidden" (the caller may not change this ACL) or "Document is locked." |
 | `404` | Not Found — "Document not found". |
 | `412` | Precondition Failed — the ACL changed since the ETag in `If-Match` was read. |
-| `500` | Internal Server Error |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2438,12 +2924,21 @@ For an object whose content is stored encrypted on the client side: creates a
 decryption session and returns a temporary URL from which the decrypted content
 can be downloaded without logging in.
 
-Send the AES key and IV of the object, each RSA-encrypted with the server's public
-key and Base64-encoded, together with the index of the server key pair to use
-(`1` or `2`). Only `base64` is accepted as `encoding`. The caller needs read
-access to the object (otherwise `403`, "Document access denied.").
+Send a `<decrypt>` element with the AES-256 key and IV of the object's main stream
+(stream `1`), each RSA-encrypted with the public key of a server key pair and
+Base64-encoded, together with the index of that key pair (`1` or `2`). The key
+pairs are configured on the server for specific integrations; no API call returns
+their public keys, so this call is only usable by partners who were given one. Only
+`base64` is accepted as `encoding`.
 
-The returned URL has the form
+The elements are checked in this order: missing elements (`422`, in the order
+`encryptedKey`, `encryptedIv`, `encoding`, `privateKeyIndex`; another root element
+than `<decrypt>` gives `422` "Missing 'encryptedKey'"), then `encoding` and
+`privateKeyIndex` (`400`), then the caller's read access to the object (`403`,
+"Document access denied.").
+
+The returned URL needs no login and is valid for 15 minutes after this call
+(using it does not extend that). It has the form
 `…/v1/documents/{container_id}/{object_id}/tmpurl/{session}/{object_name}`; see
 `GET /objects/{container_id}/{object_id}/tmpurl/{session}/{filename}`. Delete the
 session afterwards with
@@ -2481,9 +2976,9 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Temporary URL of the decrypted object |
 | `400` | Bad Request — "Only base64 encoding supported" or "Invalid privateKeyIndex". |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Document access denied." |
-| `404` | Not Found — "Could not find document". |
+| `404` | Not Found — "Document not found" (unknown object id or name) or "Could not find document". |
 | `415` | Unsupported Media Type — "Content-Type must be application/xml or text/xml". |
 | `422` | Unprocessable Entity — "Missing 'encryptedKey'", "Missing 'encryptedIv'", "Missing 'encoding'" or "Missing 'privateKeyIndex'". |
 | `500` | Internal Server Error — for example "Could not generate unique session". |
@@ -2492,6 +2987,26 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <decryptionSessionUrl>https://api.cloudbackend.com/v1/documents/{container_id}/{object_id}/tmpurl/{session}/{object_name}</decryptionSessionUrl>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
 ```
 
 ### Example
@@ -2514,10 +3029,16 @@ curl -X POST "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}
 
 **Download decrypted object**
 
-Streams the decrypted content of an encrypted object, using a decryption session
-created with `POST /objects/{container_id}/{object_id}/tmpurl`. No login is
-needed: the session id in the URL is the credential. The session must belong to
-this container and object (otherwise `400`, "Session mismatch").
+Streams the decrypted content of an encrypted object (its main stream), using a
+decryption session created with
+`POST /objects/{container_id}/{object_id}/tmpurl`.
+No login is needed: the session id in the URL is the credential. The session must
+belong to this container and object (otherwise `400`, "Session mismatch") and is
+valid for 15 minutes after it was created; an expired or unknown session gives
+`400` "Invalid session".
+
+The content is decrypted on the fly and sent without `Content-Type`, `ETag` or
+`Range` support.
 
 The URL returned by the POST also carries the object name after the session id
 (`/tmpurl/{session}/{filename}`); both forms return the same content.
@@ -2542,9 +3063,9 @@ Needs no session token: the description above says how this operation is authori
 | Status | Meaning |
 | --- | --- |
 | `200` | The decrypted content |
-| `400` | Bad Request — "Invalid session" or "Session mismatch". |
-| `404` | Not Found — "Document not found". |
-| `500` | Internal Server Error — for example "Could not open encrypted file" or "Crypt error 1". |
+| `400` | Bad Request — "Invalid session" (unknown or expired session) or "Session mismatch" (the session is for another object). |
+| `404` | Not Found — "Document not found" (the object has no main stream). |
+| `500` | Internal Server Error — for example "Could not open encrypted file", "Crypt error 1" or "Missing configuration for BX_PRIVATE_KEY_DIRECTORY". |
 
 ### Example
 
@@ -2561,7 +3082,8 @@ curl -X GET "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/
 Same as `GET /objects/{container_id}/{object_id}/tmpurl/{session}`; the file name
 segment is ignored (it lets a browser pick a good file name). This is the form of
 the URL returned by `POST /objects/{container_id}/{object_id}/tmpurl`. No login is
-needed. No request body.
+needed; the session is valid for 15 minutes after it was created. The decrypted
+content is sent without `Content-Type`, `ETag` or `Range` support. No request body.
 
 ### Request
 
@@ -2583,9 +3105,15 @@ Needs no session token: the description above says how this operation is authori
 | Status | Meaning |
 | --- | --- |
 | `200` | The decrypted content |
-| `400` | Bad Request — "Invalid session" or "Session mismatch". |
-| `404` | Not Found — "Document not found". |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Invalid session" (unknown or expired session) or "Session mismatch" (the session is for another object). |
+| `404` | Not Found — "Document not found" (the object has no main stream). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2627,10 +3155,23 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Session deleted (empty body) |
-| `400` | Bad Request — "Invalid session" or "Session mismatch". |
-| `401` | Unauthorized |
+| `400` | Bad Request — "Invalid session" (unknown or already deleted session) or "Session mismatch". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Document access denied." |
-| `500` | Internal Server Error |
+| `404` | Not Found — "Document not found" (unknown object). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
+```
 
 ### Example
 
@@ -2641,250 +3182,21 @@ curl -X GET "https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/
 
 ---
 
-## DELETE /users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id} <a id="deletev1usersfavoritesobjects"></a>
-
-**Delete object in favorite**
-
-Deletes (moves to the trash) an object inside a webshare favorite. The caller
-must be `{user_id}`, and the favorite's webshare must grant `update` access;
-otherwise `403`. A deleted object can be brought back with `POST` on the same
-URL.
-
-No request body.
-
-### Request
-
-`DELETE https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Container holding the object. |
-| `object_id` | path | yes | integer | The object to delete. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `204` | Object deleted |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, or `This webshareFavorite is not set to update sharing` |
-| `404` | Not Found — favorite, container or object not found |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X DELETE "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}" \
-  -H "Authorization: WRAP access_token=<session_token>"
-```
-
----
-
-## POST /users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id} <a id="postv1usersfavoritesobjects"></a>
-
-**Restore object in favorite**
-
-Restores a deleted object, or writes one stream of an object, inside a webshare
-favorite. The caller must be `{user_id}`.
-
-- **Without `s`**: restores a deleted object (see `DELETE` on the same URL)
-  under the name given in `newName` (`<restoreObject newName="…"/>`), and returns
-  its Atom entry.
-- **With `?s={stream_id}`**: writes that stream of the object in place. The object
-  keeps its id and its other streams, and a stream id the object does not have
-  yet is created. The body is the raw stream content, sent with
-  `Content-Type: application/octet-stream` (any other type gives `415`) and a
-  `Content-Length` header (`411` without it, `413` when the drive's maximum file
-  size is exceeded). The favorite's webshare must have visibility `private` or
-  `invited`, and the higher of the webshare's and the favorite's access must be
-  `update` (`403`, "This webshareFavorite is not set to update sharing"). For a
-  password-protected webshare, the password stored with the favorite must still
-  be valid (`403`, "You need to provide a valid password to access this
-  webshare"). These checks, and that the container is part of the webshare and
-  holds the object (`404`), come before `s` is checked: `s` must be from 1 to
-  32768 (`400`, "'s' must be a stream id from 1 to 32768"). A write-locked or
-  full drive gives `403`. The response is the object's Atom entry with its
-  updated stream lengths, and the new ETag of the stream in the `ETag` header.
-  The same write is available by path, through
-  `POST /users/{user_id}/favorites/{favorite_id}/webshare/{webshare_path}`.
-
-**Conditional write.** Every stored stream version has an ETag: the id of its
-stored content in double quotes, e.g. `"200000577"`. It changes on every write,
-also when the new content has the same length. It is returned in the `ETag`
-header of a successful write, of a `GET` of the stream and of a lost conditional
-write (`412`), and in the `etag` attribute of the stream list
-(`GET /stream`).
-
-- `If-Match: "<etag>"` writes only when that is the stream's current ETag.
-  Exactly one entity tag; the weak form `W/"<etag>"` (nginx gzip weakens the ETag
-  of a compressed `GET` response) counts as the same tag. `*` or a list of tags
-  gives `400` ("If-Match must be one entity tag"). A stream that changed, or
-  does not exist, gives `412`.
-- `If-None-Match: *` writes only when the stream does not exist yet (create
-  only); an existing stream gives `412`. Any other value gives `400`
-  ("If-None-Match must be *").
-- Both headers together give `400` ("Use either If-Match or If-None-Match").
-  Without either, the write is unconditional.
-
-A lost conditional write stores nothing and answers `412 Precondition Failed`
-with the body `Stream modified` and the stream's current ETag in the `ETag`
-header (left out when the stream does not exist), so the client can re-read or
-retry without another `GET`.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Container holding the object. |
-| `object_id` | path | yes | integer | The deleted object to restore, or the object whose stream is written. |
-| `s` | query | no | integer | Stream id to write (1 is the main stream). When given, the body is the raw stream content instead of `<restoreObject>`. |
-| `If-Match` | header | no | string | Write only if the stream's current ETag is this one, e.g. `"200000577"`. Exactly one entity tag; the weak form `W/"200000577"` counts as the same tag. `*` or a list of tags is refused (`400`). |
-| `If-None-Match` | header | no | string · one of `*` | Only `*` — write only if the stream does not exist yet. Any other value is refused (`400`). |
-
-#### Body
-
-`application/octet-stream` (required)
-
-`application/xml` (required), root element `<restoreObject>`
-
-```xml
-<restoreObject newName="restored file1.txt"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Atom entry of the restored object, or with `s` of the object whose stream was written |
-| `400` | Bad Request — malformed XML, `Missing newName entry` or `Must have a name`; with `s`, "'s' must be a stream id from 1 to 32768", "If-Match must be one entity tag", "If-None-Match must be *" or "Use either If-Match or If-None-Match". |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`; with `s`, also `This webshareFavorite is not set to update sharing`, `You need to provide a valid password to access this webshare`, `Drive is write-locked.` or `Drive is full: {used} is used of its {quota} storage quota.` |
-| `404` | Not Found — object not found, "WebShare favorite not found", "The given folder is not part of this webshareFavorite", "Document not found" or "Folder not found." |
-| `411` | Length Required — with `s`, "Missing Content-Length header." |
-| `412` | With `s` only. Precondition Failed — "Stream modified". The `If-Match` tag is not the stream's current ETag (or the stream does not exist), or `If-None-Match` `*` found an existing stream. Nothing is written. |
-| `413` | Request Entity Too Large — with `s`, the content exceeds the drive's maximum file size. |
-| `415` | Unsupported Media Type — with `s`, the `Content-Type` is not `application/octet-stream`. |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<entry>`
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>restored file1.txt</atom:title>
-  <atom:published>2026-06-29T13:24:26Z</atom:published>
-  <atom:updated>2026-06-29T13:30:02Z</atom:updated>
-  <atom:link rel="alternate" type="text/plain; charset=ISO-8859-1" href="{object_url}" length="31" stream_1_length="31"/>
-  <atom:id>mid:200000576@xios.xcerion.com</atom:id>
-  <dc:container>8589935569</dc:container>
-  <dc:object>8589935990</dc:object>
-</atom:entry>
-```
-
-#### `412` · text/plain
-
-```text
-Stream modified
-```
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "If-Match: {if-match}" \
-  -H "If-None-Match: {if-none-match}" \
-  -H "Content-Type: application/octet-stream; charset=utf-8"
-```
-
----
-
-## PUT /users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id} <a id="putv1usersfavoritesobjects"></a>
-
-**Rename object in favorite**
-
-Renames an object inside a webshare favorite and returns its Atom entry. The
-caller must be `{user_id}`, and the favorite's webshare must grant `update`
-access.
-
-### Request
-
-`PUT https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `user_id` | path | yes | integer | The logged-in identity that follows the webshare. |
-| `favorite_id` | path | yes | integer | Id of the favorite. |
-| `container_id` | path | yes | integer | Container holding the object. |
-| `object_id` | path | yes | integer | The object to rename. |
-
-#### Body
-
-`application/xml` (required), root element `<renameObject>`
-
-```xml
-<renameObject newName="renamed file1.txt"/>
-```
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `200` | Atom entry of the renamed object |
-| `400` | Bad Request — malformed XML, `Missing newName entry` or `Must have a name` |
-| `401` | Unauthorized |
-| `403` | Forbidden — caller is not `{user_id}`, or `This webshareFavorite is not set to update sharing` |
-| `404` | Not Found — favorite, container or object not found |
-| `500` | Internal Server Error |
-
-#### `200` · application/xml · `<entry>`
-
-```xml
-<atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>renamed file1.txt</atom:title>
-  <atom:published>2026-06-29T13:24:26Z</atom:published>
-  <atom:updated>2026-06-29T13:28:40Z</atom:updated>
-  <atom:link rel="alternate" type="text/plain; charset=ISO-8859-1" href="{object_url}" length="31" stream_1_length="31"/>
-  <atom:id>mid:200000576@xios.xcerion.com</atom:id>
-  <dc:container>8589935569</dc:container>
-  <dc:object>8589935990</dc:object>
-</atom:entry>
-```
-
-### Example
-
-```bash
-curl -X PUT "https://api.cloudbackend.com/v1/users/{user_id}/favorites/{favorite_id}/{container_id}/objects/{object_id}" \
-  -H "Authorization: WRAP access_token=<session_token>" \
-  -H "Content-Type: application/xml; charset=utf-8" \
-  -d '<renameObject newName="renamed file1.txt"/>'
-```
-
----
-
 ## PUT /objectmove <a id="putv1objectmove2"></a>
 
 **Move an object**
 
-Moves an object from one container to another, optionally renaming it. Supports data
-model objects.
+Moves an object to another container, or renames it in place, in one call. The
+request body is not translated from the container/object names, so its elements are
+`srcFolder`, `srcDocument`, `dstFolder` and `dstDocument`. `<srcDocument>` takes either
+an `id` attribute or the object's name as text; `<dstDocument>` is the object's name
+after the move.
+
+The object keeps its id, content, streams and custom keys. It **takes the destination
+container's ACL** (its own ACL is replaced). The caller needs delete access to the
+object and write access to the destination container. Objects cannot be moved between
+tenants, nor between encrypted and non-encrypted containers. If the destination
+already has an object with the new name, the call fails with `409`.
 
 **Storage quota.** A move to a container on another drive is refused up front, with
 `403`, when the object's size would take the destination drive over its storage
@@ -2908,10 +3220,10 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <moveObject>
-  <srcFolder id="{source_container_id}" />
-  <srcDocument>{source_object_name}</srcDocument>
-  <dstFolder id="{destination_container_id}" />
-  <dstDocument>{destination_object_name}</dstDocument>
+  <srcFolder id="8589935539" />
+  <srcDocument>restxml3</srcDocument>
+  <dstFolder id="8589935539" />
+  <dstDocument>restmoved</dstDocument>
 </moveObject>
 ```
 
@@ -2920,19 +3232,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Object moved |
-| `401` | Unauthorized |
-| `403` | Forbidden — for example "Folder write access denied.", "Destination drive is write-locked.", "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." or "The recipient's drive does not have enough storage space for this: it needs {size} and {free} is free." |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Failed to get source folder id", "Failed to get id or name of source document.", "Failed to get destination folder id", "Failed to get destination document name" or "Illegal character found in document name" (`X-Error-Code: 7017`). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document delete access denied.", "Folder write access denied.", "Source drive is read-locked.", "Cannot move document between encrypted and not encrypted folders" (`X-Error-Code: 7120`), "Destination drive is write-locked.", "Destination drive does not have enough storage space for this: it needs {size} and {free} is free." or "The recipient's drive does not have enough storage space for this: it needs {size} and {free} is free." (`X-Error-Code: 7102`). |
+| `404` | Not Found — "Source folder not found.", "Source document not found.", "Destination folder not found." or "Document not found." |
+| `409` | Conflict — the destination already has an object with that name (`X-Error-Code: 7031`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<moveObjectResponse>`
 
 ```xml
 <moveObjectResponse>
-  <db:object xmlns:db="https://cloudbackend.com/db.xsd" name="{name}" id="{object_id}" cid="{container_id}" published="{datetime}" updated="{datetime}" mime="{mime_type}">
-    <db:streams total="{count}" first="{count}" />
+  <db:object name="restmoved" id="4294995208" cid="8589935539" published="2026-11-27T13:39:22Z" updated="2026-11-27T13:39:22Z" mime="application/xml">
+    <db:streams total="1595" first="1595" />
+    <root>application</root>
+    <name>atestapp</name>
+    <icon>icon://rocket</icon>
+    <desc>atestapp</desc>
+    <version>1.0</version>
+    <publisher>Acme Inc.</publisher>
   </db:object>
 </moveObjectResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `409` · text/plain
+
+```text
+Document already exists.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -2942,10 +3280,10 @@ curl -X PUT "https://api.cloudbackend.com/v1/objectmove" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<moveObject>
-  <srcFolder id="{source_container_id}" />
-  <srcDocument>{source_object_name}</srcDocument>
-  <dstFolder id="{destination_container_id}" />
-  <dstDocument>{destination_object_name}</dstDocument>
+  <srcFolder id="8589935539" />
+  <srcDocument>restxml3</srcDocument>
+  <dstFolder id="8589935539" />
+  <dstDocument>restmoved</dstDocument>
 </moveObject>'
 ```
 
@@ -2955,9 +3293,31 @@ curl -X PUT "https://api.cloudbackend.com/v1/objectmove" \
 
 **Upload a file**
 
-Uploads a file to a container, creating a new object. Similar to
-`POST /objects/{container_id}` but uses a different URL pattern. Returns the Atom
-entry of the new object.
+Uploads a file to a container, creating a new object, and returns the object's Atom
+entry. The request passes through the upload proxy in front of the API, which stores
+the file and hands it to the server. The file can be sent in two ways:
+
+- **Multipart:** `Content-Type: multipart/form-data` with one file part; the object's
+  name and MIME type are taken from the part.
+- **Raw, resumable:** the file's bytes as the body, with
+  `Content-Disposition: attachment; name="Filedata"; filename="{name}"`,
+  `Content-Type: {mime}`, `X-Content-Range: bytes {first}-{last}/{total}` and a
+  `Session-ID` of your choice that stays the same for all chunks of one file. A large
+  file can be sent in several chunks: each chunk except the last answers `201` with
+  the range received so far (for example `0-399999/1192728`); the last chunk answers
+  `200` with the Atom entry.
+
+Optional headers: `Created-Date` and `Modified-Date` (for example
+`2023-05-04 11:53:06`; stored as `dc:client_created` and `dc:client_modified`),
+`Created-Timezone`, `Modified-Timezone`, `Client-MD5`, and for client-side encrypted
+files `Is-Encrypted: 1` together with `Enc-Chunk` (the encryption chunk size).
+
+If the container already has an object with that name, it is replaced by a **new
+object with a new id**. The size must be within the drive's maximum file size.
+
+Unlike `POST /objects/{container_id}`, which
+takes the raw body with an `X-File-Name` header, this call goes through the upload
+proxy (multipart or resumable chunks) and records the client's file dates.
 
 To append to an existing stream rather than create, see
 `POST /upload/{group_id}/{container_id}/{md5}`.
@@ -2966,6 +3326,9 @@ To append to an existing stream rather than create, see
 ("Drive is write-locked.") or already over its storage quota ("Drive is full: {used}
 is used of its {quota} storage quota."), as on
 `POST /objects/{container_id}`.
+
+**Response format.** Atom only. Element names are never translated here: the entry
+says `dc:folder` and `dc:document`.
 
 ### Request
 
@@ -2978,35 +3341,90 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
 | `container_id` | path | yes | integer |  |
-| `X-Content-Type` | header | no | string | The MIME type of the uploaded file |
-| `X-File-Name` | header | no | string | The filename for the uploaded file |
+| `Content-Disposition` | header | no | string | Raw upload only: `attachment; name="Filedata"; filename="{name}"`. The filename becomes the object name. |
+| `X-Content-Range` | header | no | string | Raw upload only: the bytes in this request, as `bytes {first}-{last}/{total}`. |
+| `Session-ID` | header | no | string | Raw upload only. Identifies the upload; use the same value for every chunk of one file. |
+| `Created-Date` | header | no | string | The file's creation date on the client, e.g. `2023-05-04 11:53:06`. Stored as `dc:client_created`. |
+| `Modified-Date` | header | no | string | The file's modification date on the client. Stored as `dc:client_modified`. |
+| `Created-Timezone` | header | no | string | Time zone of `Created-Date`. |
+| `Modified-Timezone` | header | no | string | Time zone of `Modified-Date`. |
+| `Client-MD5` | header | no | string | MD5 digest of the file as computed by the client. |
+| `Is-Encrypted` | header | no | string · one of `1`, `true` | Marks the file as encrypted on the client. Requires `Enc-Chunk`. |
+| `Enc-Chunk` | header | no | integer | Encryption chunk size; only together with `Is-Encrypted`. |
 
 #### Body
 
 `application/octet-stream` (required)
 
+`multipart/form-data` (required)
+
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | File uploaded |
-| `401` | Unauthorized |
+| `200` | File uploaded (or the last chunk received) |
+| `201` | Chunk received (resumable upload, not the last chunk). The body is the range received so far. |
+| `400` | Bad Request — "Missing boundary in Content-Type.", "File is encrypted, but chunk size is not present" or "File is not encrypted, but chunk size is present". |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — for example "Folder access denied.", "Drive is write-locked." or "Drive is full: {used} is used of its {quota} storage quota." |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `411` | Length Required — the upload has no `Content-Length` header. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." (the file exceeds the drive's maximum file size). |
+| `415` | Unsupported Media Type — the request has no `Content-Type` of `text/xml` or `application/xml`. Many XML calls need it even on a `GET` without a body. Depending on the call, the message is `Content-Type must be text/xml or appliction/xml` (sic) or `Content-Type must be application/xml or text/xml`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
 ```xml
 <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
-  <atom:title>{filename}</atom:title>
-  <atom:published>{datetime}</atom:published>
-  <atom:updated>{datetime}</atom:updated>
-  <atom:link rel="alternate" type="{mime_type}" href="https://api.cloudbackend.com/v1/objects/{container_id}/{object_id}/1" length="{bytes}" stream_1_length="{bytes}" />
-  <atom:id>mid:{message_id}@xios.xcerion.com</atom:id>
-  <dc:container>{container_id}</dc:container>
-  <dc:object>{object_id}</dc:object>
+  <atom:title>upload-file-1.jpg</atom:title>
+  <atom:published>2026-12-07T12:11:24Z</atom:published>
+  <atom:updated>2026-12-07T12:11:24Z</atom:updated>
+  <atom:link rel="alternate" type="image/jpeg" href="https://api.cloudbackend.com/v1/documents/8589935539/4294970072/1" length="104766" stream_1_length="104766" />
+  <atom:id>mid:100000ad8@xios.xcerion.com</atom:id>
+  <dc:folder>8589935539</dc:folder>
+  <dc:document>4294970072</dc:document>
+  <dc:client_created>2023-05-04T11:53:06Z</dc:client_created>
+  <dc:client_modified>2023-05-04T11:53:06Z</dc:client_modified>
 </atom:entry>
+```
+
+#### `201` · text/plain
+
+```text
+0-399999/1192728
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3014,8 +3432,16 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 ```bash
 curl -X POST "https://api.cloudbackend.com/v1/upload/{container_id}" \
   -H "Authorization: WRAP access_token=<session_token>" \
-  -H "X-Content-Type: {x-content-type}" \
-  -H "X-File-Name: {x-file-name}" \
+  -H "Content-Disposition: {content-disposition}" \
+  -H "X-Content-Range: {x-content-range}" \
+  -H "Session-ID: {session-id}" \
+  -H "Created-Date: {created-date}" \
+  -H "Modified-Date: {modified-date}" \
+  -H "Created-Timezone: {created-timezone}" \
+  -H "Modified-Timezone: {modified-timezone}" \
+  -H "Client-MD5: {client-md5}" \
+  -H "Is-Encrypted: {is-encrypted}" \
+  -H "Enc-Chunk: {enc-chunk}" \
   -H "Content-Type: application/octet-stream; charset=utf-8"
 ```
 
@@ -3023,9 +3449,20 @@ curl -X POST "https://api.cloudbackend.com/v1/upload/{container_id}" \
 
 ## GET /metadataextract <a id="getv1metadataextract"></a>
 
-**Extract object metadata**
+**Re-extract object metadata (currently not usable)**
 
-Extracts metadata from an object (e.g. media file metadata like dimensions, duration).
+**Currently not usable.** The server answers every request to this call with `400`
+"Missing folder id.", whatever parameters are given. To re-run metadata extraction,
+save the object's content again with `<extraction>true</extraction>` using
+`PUT /objectsave`; to read the current
+metadata use `GET /metadata`.
+
+The call is meant to re-run metadata extraction on an object (for example the
+dimensions and duration of media files) and **rewrite the object's metadata and
+thumbnail**. It is therefore not a pure read: it needs write access to the object
+(`403` "Document write access denied.") and a drive that is not write-locked. The
+request must carry `Content-Type: text/xml` or `application/xml`. The response would be
+an Atom entry whose element names are never translated (`dc:folder`, `dc:document`).
 
 ### Request
 
@@ -3037,28 +3474,60 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the file. |
-| `filename` | query | no | string | Name of the file to extract metadata from. |
+| `containerid` | query | yes | integer | Container holding the object. |
+| `filename` | query | yes | string | Name of the object to extract metadata from. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Extracted metadata |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Not returned at present; see the description. The intended response shape is shown. |
+| `400` | Bad Request — returned for every request at present. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Document write access denied." or "Drive is write-locked." |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<extractMetadataResponse>`
 
 ```xml
-<extractMetadataResponse><atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd"><atom:title>white.mp4</atom:title><atom:published>{datetime}</atom:published><atom:updated>{datetime}</atom:updated><atom:link rel="alternate" type="video/mp4" href="https://api.cloudbackend.com/v1/..." length="1537" stream_1_length="1537"/><atom:id>mid:1000005a7@xios.xcerion.com</atom:id><dc:folder>{container_id}</dc:folder><dc:document>{object_id}</dc:document><dc:width>320</dc:width><dc:height>200</dc:height><dc:thumbnail>32769</dc:thumbnail></atom:entry>
+<extractMetadataResponse>
+  <atom:entry xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://xcerion.com/directory.xsd">
+    <atom:title>white.mp4</atom:title>
+    <atom:published>{datetime}</atom:published>
+    <atom:updated>{datetime}</atom:updated>
+    <atom:link rel="alternate" type="video/mp4" href="https://api.cloudbackend.com/v1/documents/{container_id}/{object_id}/1" length="1537" stream_1_length="1537" />
+    <atom:id>mid:1000005a7@xios.xcerion.com</atom:id>
+    <dc:folder>{container_id}</dc:folder>
+    <dc:document>{object_id}</dc:document>
+    <dc:width>32</dc:width>
+    <dc:height>32</dc:height>
+    <dc:thumbnail>32769</dc:thumbnail>
+  </atom:entry>
+</extractMetadataResponse>
+```
+
+#### `400` · text/plain
+
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/metadataextract" \
+curl -X GET "https://api.cloudbackend.com/v1/metadataextract?containerid={containerid}&filename={filename}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3066,19 +3535,19 @@ curl -X GET "https://api.cloudbackend.com/v1/metadataextract" \
 
 ## GET /editurl <a id="getv1editurl"></a>
 
-**Get an external editor URL for an object**
+**Get an external editor URL for an object (not available)**
 
-Returns editing URLs for an object in the external editors. A single call queries
-both providers, so the response body contains a `getZohoEditUrlResponse` element
-followed by a `getPixlrEditUrlResponse` element.
+Not available: the server currently answers `400` "Missing folder id." to every
+request, and the Zoho and Pixlr editor integrations this call relied on are not
+configured. It is listed for completeness only.
 
-Pass `objectid=0` to create a new document.
-
-Each returned URL embeds a save key. When the user finishes editing, the editor
-posts the document back to
-`/zoho/{save_key}` or
-`/pixlr/{save_key}`, which the service
-handles — a client does not call those itself.
+It was meant to return editing URLs for an object in the Zoho office editors
+(`getZohoEditUrlResponse`) and the Pixlr image editor (`getPixlrEditUrlResponse`),
+each embedding a save key for the callbacks
+`POST /zoho/{save_key}` and
+`GET /pixlr/{save_key}`. Although this is a
+`GET`, the request needs `Content-Type: text/xml` or `application/xml` (`415`
+otherwise).
 
 ### Request
 
@@ -3090,28 +3559,45 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the object. Defaults to 0. |
-| `objectid` | query | no | integer · default `0` | Object to edit, or 0 to create a new document. Defaults to 0. |
-| `editor` | query | no | string · one of `writer`, `sheet`, `show` · default `writer` | Which editor to open the object in. Defaults to `writer`. |
+| `containerid` | query | no | integer | Container holding the object. |
+| `objectid` | query | no | integer | Object to edit, or `0` for a new document. |
+| `editor` | query | no | string · one of `writer`, `sheet`, `show` · default `writer` | Zoho editor to open the object in. Another value gives `400` "Wrong or no value for parameter editor provided". |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Editor URLs. Both provider responses are emitted, one after the other, so the payload is not a single well-formed XML document with one root element. |
-| `401` | Unauthorized |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Not returned at present (see the description). Was meant to return a `getZohoEditUrlResponse` and a `getPixlrEditUrlResponse` element, each with a `<url>`. |
+| `400` | Bad Request — "Missing folder id." (currently every request). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
+| `502` | Bad Gateway — "The communication with Zoho failed: Unexpected response code." |
 
-#### `200` · application/xml
+#### `401` · text/plain
 
-```xml
-<getZohoEditUrlResponse>
-  <url>{zoho_edit_url}</url>
-</getZohoEditUrlResponse>
-<getPixlrEditUrlResponse>
-  <url>{pixlr_edit_url}</url>
-</getPixlrEditUrlResponse>
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3125,9 +3611,12 @@ curl -X GET "https://api.cloudbackend.com/v1/editurl" \
 
 ## GET /objectacl <a id="getv1objectacl"></a>
 
-**Get object ACL**
+**Get object ACL (currently not usable)**
 
-Returns the ACL for an object.
+**Currently not usable.** The server answers every request to this call with `400`
+"Missing folder id.", whatever parameters are given. Use
+`GET /objects/{container_id}/{object_id};acl`
+instead; it returns the same `<acl>` element, with its tag also in the `ETag` header.
 
 ### Request
 
@@ -3139,33 +3628,40 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 | Name | In | Required | Type | Notes |
 | --- | --- | --- | --- | --- |
-| `containerid` | query | no | integer · default `0` | Container holding the object. Defaults to 0. |
-| `objectid` | query | no | integer · default `0` | Object whose ACL is returned. Defaults to 0. |
+| `containerid` | query | yes | integer | Container holding the object. |
+| `objectid` | query | yes | integer | Object whose ACL is returned. |
 
 ### Responses
 
 | Status | Meaning |
 | --- | --- |
-| `200` | Object ACL |
-| `401` | Unauthorized |
-| `403` | Access denied |
-| `404` | Not Found |
-| `500` | Internal Server Error |
+| `200` | Not returned at present; see the description. |
+| `400` | Bad Request — returned for every request at present. |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
-#### `200` · application/xml · `<getObjectACLResponse>`
+#### `400` · text/plain
 
-```xml
-<getObjectACLResponse>
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="1" write="1" delete="1" changeACL="1" />
-  </acl>
-</getObjectACLResponse>
+```text
+Missing folder id.
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
 
 ```bash
-curl -X GET "https://api.cloudbackend.com/v1/objectacl" \
+curl -X GET "https://api.cloudbackend.com/v1/objectacl?containerid={containerid}&objectid={objectid}" \
   -H "Authorization: WRAP access_token=<session_token>"
 ```
 
@@ -3175,9 +3671,23 @@ curl -X GET "https://api.cloudbackend.com/v1/objectacl" \
 
 **Set object ACL**
 
-Sets the ACL permissions for an object. The `tag` attribute carries the ACL tag
-read from a preceding GET and is used for optimistic concurrency, as on
-`/containeracl`.
+Replaces the access control list (ACL) of an object. The request body is not translated
+from the public names: name the container with `<folder id="…"/>` and the object with
+`<document id="…"/>` or `<document>{name}</document>`.
+
+`<acl>` holds the complete new ACL (one `<user id>` or `<group id>` entry per identity
+or group, with the flags `read`, `write`, `delete` and `changeACL`); entries left out
+lose all rights. Its `tag` attribute is required and must be the current tag of the
+ACL, read with
+`GET /objects/{container_id}/{object_id};acl`.
+If the ACL changed since then, the call fails with `412` ("ACL modified"). At least one
+entry must have `changeACL="1"`.
+
+Only identities with `changeACL` in the current ACL, or the owner of the drive, may
+change it. The response carries the new tag.
+
+`PUT /objects/{container_id}/{object_id};acl`
+does the same with the tag in an `If-Match` header.
 
 ### Request
 
@@ -3191,10 +3701,11 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 
 ```xml
 <setObjectACL>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1" />
+  <folder id="8589935539" />
+  <document id="4294970036" />
+  <acl tag="tMgqBoWhtRy9RmvWzrxDqMxYpoA">
+    <user id="12884901977" read="1" write="1" delete="1" changeACL="1" />
+    <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
   </acl>
 </setObjectACL>
 ```
@@ -3204,17 +3715,41 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | ACL updated |
-| `401` | Unauthorized |
-| `403` | Access denied |
+| `400` | Bad Request — "Missing folder id.", "Missing ACL tag attribute.", "Missing changeACL attribute(s) in ACL XML." or "User not found." (unknown identity id). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Forbidden" (no `changeACL` right and not the drive owner) or "Document is locked." |
 | `404` | Not Found |
-| `500` | Internal Server Error |
+| `412` | Precondition Failed — the `tag` is not the ACL's current tag (`X-Error-Code: 7006`). |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<setObjectACLResponse>`
 
 ```xml
-<setObjectACLResponse>
-  <acl tag="{new_acl_tag}" />
-</setObjectACLResponse>
+<setObjectACLResponse><acl tag='fAnIcewn83L7g55g6kK1TNY6No0'/></setObjectACLResponse>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `404` · text/plain
+
+```text
+Document not found.
+```
+
+#### `412` · text/plain
+
+```text
+ACL modified
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3224,10 +3759,11 @@ curl -X PUT "https://api.cloudbackend.com/v1/objectacl" \
   -H "Authorization: WRAP access_token=<session_token>" \
   -H "Content-Type: application/xml; charset=utf-8" \
   -d '<setObjectACL>
-  <container id="{container_id}" />
-  <object id="{object_id}" />
-  <acl tag="{acl_tag}">
-    <user id="{user_id}" read="0" write="0" delete="1" changeACL="1" />
+  <folder id="8589935539" />
+  <document id="4294970036" />
+  <acl tag="tMgqBoWhtRy9RmvWzrxDqMxYpoA">
+    <user id="12884901977" read="1" write="1" delete="1" changeACL="1" />
+    <group id="{group_id}" read="1" write="0" delete="0" changeACL="0" />
   </acl>
 </setObjectACL>'
 ```
@@ -3245,9 +3781,12 @@ notification for it. This is the REST form of the SOAP action `touchKey`. See
 | Element | Description |
 |---|---|
 | `<user id="…"/>` | Owner of the keyring. Required, and must be the caller. |
-| `<key id="…"/>` | Key to touch. Required ("Missing key ID."). |
+| `<key id="…"/>` | Key to touch, 1 to 65535. Required ("Missing key ID."). |
 
-The response is the bare text `OK`, without a wrapper element.
+The request needs `Content-Type: text/xml` or `application/xml`. The response is the
+bare text `OK`, without a wrapper element or `Content-Type` header. It answers `OK`
+also when the key does not exist; nothing is changed then and no notification is
+sent.
 
 ### Request
 
@@ -3271,15 +3810,42 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Key touched |
-| `400` | Bad Request — `<user id>` or `<key id>` missing. |
-| `401` | Unauthorized |
-| `403` | Forbidden — "Keyring access denied." The user is not the caller. |
-| `500` | Internal Server Error |
+| `400` | Bad Request — "Missing user id.", "Bad user id." (id `0`), "Missing key ID." or "Invalid or incomplete XML in the request." (a key id above 65535). |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
+| `403` | Forbidden — "Keyring access denied." (`X-Error-Code: 7001`): the user is not the caller. |
+| `415` | Unsupported Media Type — the request has no `Content-Type: text/xml` or `application/xml`. Body: "Content-Type must be text/xml or appliction/xml". |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · text/plain
 
 ```text
 OK
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `415` · text/plain
+
+*Most XML action calls*
+
+```text
+Content-Type must be text/xml or appliction/xml
+```
+
+*Some resource calls*
+
+```text
+Content-Type must be application/xml or text/xml
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3298,28 +3864,26 @@ curl -X PUT "https://api.cloudbackend.com/v1/touchkey" \
 
 ## POST /zoho/{save_key} <a id="postv1zohosave"></a>
 
-**Zoho editor save callback**
+**Zoho editor save callback (legacy)**
+
+Legacy: this callback belongs to the
+`GET /editurl` flow, which is not available,
+so no valid save key can currently be obtained.
 
 Receives an edited document back from the Zoho editor and saves it into the
-container the edit session was opened for. No CloudBackend PaaS login is
-required; the save key authorizes the call.
-
-`{save_key}` identifies the edit session. It is issued by
-`GET /editurl`, which returns the full
-callback URL inside `<getZohoEditUrlResponse>`; a client does not construct this
-URL itself. The key is an encrypted token holding the identity, container and
-object of the session and is valid for 12 hours. The path accepts exactly one
-segment — anything with an embedded `/` returns 404.
-
-This endpoint is called by the Zoho editor, not by API clients. It is documented
-so the `/editurl` flow is complete.
+container the edit session was opened for. No CloudBackend login is required; the
+save key authorizes the call. The key is an encrypted token holding the identity,
+container and object of the session and is valid for 12 hours. The path accepts
+exactly one segment — anything with an embedded `/` returns 404. It is called by the
+Zoho editor, not by API clients.
 
 The body is `multipart/form-data` with the fields `filename`, `format` and
 `content` (the file data). If `filename` does not already end with `format`, the
-server appends `.{format}`. The file is stored as a new object with that name in
-the session's container, acting as the identity in the key, which needs write
-access to the container. On success the response is the plain text
-`{name} saved.` with content type `application/text`.
+server appends `.{format}`. The file is saved under that name in the session's
+container, acting as the identity in the key, which needs write access to the
+container. An existing object with the same name is replaced by a new object. On
+success the response is the plain text `{name} saved.` with content type
+`application/text`.
 
 ### Request
 
@@ -3342,18 +3906,31 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | Status | Meaning |
 | --- | --- |
 | `200` | Document saved |
-| `400` | Save key cannot be decrypted, or the `Content-Type` has no boundary |
-| `403` | The identity in the save key has no write access to the container |
-| `404` | Unknown or expired save key, or the path contained more than one segment |
-| `411` | Missing `Content-Length` header |
-| `413` | File exceeds the allowed size for the container |
+| `400` | Bad Request — "Invalid savekey. This incident has been logged." (the key cannot be decrypted), or the `Content-Type` has no boundary. |
+| `403` | Forbidden — "Forbidden". The identity in the save key has no write access to the container. |
+| `404` | Not Found — "Invalid save key" (malformed or expired key), or the path contained more than one segment. |
+| `405` | Method Not Allowed — any method other than `POST`. |
+| `411` | Length Required — the upload has no `Content-Length` header. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." The file is 151 MiB or larger and not smaller than the drive's maximum file size. |
 | `415` | Body is not `multipart/form-data` |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/text
 
 ```text
 report.doc saved.
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
@@ -3368,26 +3945,29 @@ curl -X POST "https://api.cloudbackend.com/v1/zoho/{save_key}" \
 
 ## GET /pixlr/{save_key} <a id="getv1pixlrsave"></a>
 
-**Pixlr editor load and save callback**
+**Pixlr editor load and save callback (legacy)**
+
+Legacy: this callback belongs to the
+`GET /editurl` flow, which is not available,
+so no valid save key can currently be obtained.
 
 Callback used by the Pixlr image editor; it is called by Pixlr, not by API
 clients, and needs no credentials — the `{save_key}` itself authorizes the
-call. The key is issued by
-`GET /editurl`, which embeds this URL
-(as both `image=` and `target=`) in the Pixlr edit URL with `method=GET`; a
-client does not construct it. The key is encrypted, identifies the identity,
+call. `GET /editurl` embedded this URL (as both `image=` and `target=`) in the
+Pixlr edit URL with `method=GET`. The key is encrypted, identifies the identity,
 container and object the edit session was opened for, and expires 12 hours
-after it was issued.
+after it was issued. Only `GET` is implemented; `POST` answers `405`.
 
 - **Load** (no query parameters): returns the object's default stream (the
   image to edit) with its content type and an `ETag`.
 - **Save** (`image`, `type` and `title`): the server downloads the edited image
-  from the `image` URL and stores it as a new object named `{title}.{type}` in
-  the same container, as the identity that opened the edit session (which needs
-  write access to the container). Returns `200` with an empty body.
+  from the `image` URL and saves it as `{title}.{type}` in the same container, as
+  the identity that opened the edit session (which needs write access to the
+  container). An existing object with that name is replaced by a new object.
+  Returns `200` with an empty body.
 
-If only some of `image`, `type` and `title` are present, or Pixlr's image URL
-cannot be fetched, it returns `500`.
+If only some of `image`, `type` and `title` are present it returns `500`; if the
+image cannot be fetched, `502`.
 
 ### Request
 
@@ -3410,9 +3990,10 @@ Needs no session token: the description above says how this operation is authori
 | --- | --- |
 | `200` | Load returns the image stream; save returns an empty body |
 | `400` | The save key could not be decrypted |
-| `403` | The identity that opened the edit session has no write access to the container |
-| `404` | Expired or malformed save key, or the path contained more than one segment |
-| `500` | Incomplete save parameters, or the edited image could not be fetched from Pixlr |
+| `403` | Forbidden — "Document read access denied." (load), or the identity that opened the edit session has no write access to the container (save). |
+| `404` | Not Found — "Invalid save key" (malformed or expired key), "Document stream not found." (load), or the path contained more than one segment. |
+| `500` | Incomplete save parameters |
+| `502` | Bad Gateway — the edited image could not be fetched from the `image` URL. |
 
 #### `400` · text/plain
 
@@ -3426,51 +4007,16 @@ Invalid savekey. This incident has been logged.
 Could not save document from Pixlr
 ```
 
+#### `502` · text/plain
+
+```text
+The communication with Pixlr failed. This incident has been logged.
+```
+
 ### Example
 
 ```bash
 curl -X GET "https://api.cloudbackend.com/v1/pixlr/{save_key}"
-```
-
----
-
-## POST /pixlr/{save_key} <a id="postv1pixlrsave"></a>
-
-**Pixlr editor save callback (POST, not implemented)**
-
-Not implemented in the current code: the handler only implements `GET`, and
-Pixlr is told to use `method=GET`, so a `POST` to this path is rejected. Use the
-`GET` operation on this path, which handles both loading and saving.
-
-No request body.
-
-> **Not implemented.** The specification lists this operation, but the server does not carry it out; the description above says what a request gets instead.
-
-### Request
-
-`POST https://api.cloudbackend.com/v1/pixlr/{save_key}`
-
-Requires a session token: `Authorization: WRAP access_token=<session_token>`. See [Authentication](authentication.md).
-
-#### Parameters
-
-| Name | In | Required | Type | Notes |
-| --- | --- | --- | --- | --- |
-| `save_key` | path | yes | string | Edit-session key issued by `GET /editurl`. A single path segment. |
-
-### Responses
-
-| Status | Meaning |
-| --- | --- |
-| `404` | Unknown save key, or the path contained more than one segment |
-| `405` | Method not allowed — only GET is implemented |
-| `500` | Internal Server Error |
-
-### Example
-
-```bash
-curl -X POST "https://api.cloudbackend.com/v1/pixlr/{save_key}" \
-  -H "Authorization: WRAP access_token=<session_token>"
 ```
 
 ---
@@ -3486,7 +4032,9 @@ form.
 
 Despite the parameter names in this path, the three segments are, in order: the
 **container** holding the object, the **object**, and the current **MD5** of the
-object's main stream. The segments may be separated by `/` or `;`.
+object's main stream. The segments may be separated by `/` or `;`. The object must
+be given by its numeric id (the `:name` form is not accepted here). The response is
+never translated: it says `dc:folder` and `dc:document`.
 
 The MD5 works as an optimistic-concurrency check: the server compares it with
 the digest of the main stream as stored now, and refuses the append with `400`
@@ -3526,13 +4074,13 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
 | --- | --- |
 | `200` | Data appended; the body is the object's updated Atom entry. |
 | `400` | Bad Request — "Checksum mismatch. Expected {md5}", or a missing boundary in `Content-Type`. |
-| `401` | Unauthorized |
+| `401` | Unauthorized — no credentials, or an unknown or ended session token (`You need to provide credentials to access this resource`); a wrong username or password (`Invalid username or password`); or password authentication by an identity with MFA (`mfa must be used`). The response carries `WWW-Authenticate` headers for Digest and `WRAP`. |
 | `403` | Forbidden — "Folder access denied." |
-| `404` | Not Found — the object or its main stream does not exist. |
-| `411` | Length Required — "Missing Content-Length header." |
-| `413` | Request Entity Too Large — the size exceeds the drive's maximum file size. |
+| `404` | Not Found — "documentId not found" or "Existing document not found" (the object or its main stream does not exist). |
+| `411` | Length Required — the upload has no `Content-Length` header. |
+| `413` | Request Entity Too Large — "Request Entity Too Large." (the size exceeds the drive's maximum file size). |
 | `415` | Unsupported Media Type — the body is not `multipart/form-data`. |
-| `500` | Internal Server Error |
+| `500` | Internal Server Error — an unexpected error on the server. The body names only an internal error class (`Server Error #we`, `Server Error #ds`, …); quote it and the time of the call when you contact support. |
 
 #### `200` · application/xml · `<entry>`
 
@@ -3546,6 +4094,24 @@ Requires a session token: `Authorization: WRAP access_token=<session_token>`. Se
   <dc:folder>{container_id}</dc:folder>
   <dc:document>{object_id}</dc:document>
 </atom:entry>
+```
+
+#### `401` · text/plain
+
+```text
+You need to provide credentials to access this resource
+```
+
+#### `411` · text/plain
+
+```text
+Missing Content-Length header.
+```
+
+#### `500` · text/plain
+
+```text
+Server Error #we
 ```
 
 ### Example
