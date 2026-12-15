@@ -18,7 +18,9 @@ import {PLUGIN_DIR, fail} from './lib.mjs';
 // took back 3,000, and the rest (~28,600) is the new board's click path, which a run needs.
 // Raised to 31,100 on 2026-12-09 (Robin's choice): the launch register (references/launch-register.md, ~2,300 tokens)
 // is read at W1 so every new app decides each of its rows in docs/spec.md, and again at W9 for the status.
-const LIMITS = {alwaysTokens: 800, skillBytes: 16384, descriptionChars: 500, buildRunTokens: 31100};
+// Raised to 31,400 on 2026-12-15 (Robin's choice): the design kit's account button (account="true", xios3-app-basics
+// references/layouts.md, +868 bytes, ~217 tokens) took a run to ~31,315.
+const LIMITS = {alwaysTokens: 800, skillBytes: 16384, descriptionChars: 500, buildRunTokens: 31400};
 const RUN = [   // [skill, file, section heading or null]: a typical build-and-deploy run, phase by phase
   ['cloudbackend-saas-launch', 'SKILL.md'], ['xios3-app-basics', 'SKILL.md'],
   ['cloudbackend-saas-launch', 'references/build-phases.md'],
