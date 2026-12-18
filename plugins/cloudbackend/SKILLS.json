@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-15",
+  "generated": "2026-12-16",
   "skills": [
     {
       "name": "cloudbackend-rest-api",
@@ -10,9 +10,9 @@
     },
     {
       "name": "cloudbackend-saas-launch",
-      "version": "2026.12.10.3",
-      "content_hash": "3847f8a5c845b4ae",
-      "sha256": "bd5924634c162fa8810d82f20554569f51355e397180e009d504a0cf3287a5c8",
+      "version": "2026.12.16",
+      "content_hash": "0f680950f1658eba",
+      "sha256": "9a770635831448a17429926853559fa9c325f3322ad2676c2637e04c339d9316",
       "files": 27
     },
     {

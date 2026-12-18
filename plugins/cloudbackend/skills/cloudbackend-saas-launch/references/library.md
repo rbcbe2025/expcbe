@@ -12,11 +12,17 @@ At W2 for a theme, and at W4 before every custom component (`ui/<Comp>/`) and ev
 1. `xios3_library` (the documentation server) with a query in plain words: "date picker", "csv export",
    "theme". A kind alone lists that kind; no argument lists everything. "No pieces yet" or no match: write it.
 2. A match: `xios3_library` with `name`. The card says how to use the piece and gives every file with the
-   path it takes under `app/`.
-3. Copy the files to those paths unchanged, wire the piece as its usage text says, and run `lint_project`
-   as for any other file. Needs that the piece does not meet are met in the app's own files around it, not by
-   editing the piece: a changed copy is this app's code again and is not recorded as reuse.
-4. Record it in `reports/reuse.json`, adding to what is there:
+   path it takes under `app/`. A piece too large for one card lists its files instead of showing them.
+3. Put the files in place with `xios3_library_copy`: the piece's `name` and `dir`, the absolute path of the
+   app's package folder (the one that holds `index.xml`). It writes every file byte for byte at its path, so
+   nothing is typed and a piece of any size arrives whole. It replaces nothing: when a file that differs is
+   already there it writes nothing and says so, and `overwrite` is for the user to decide. Without that tool
+   (no file system here), copy the files from the card to those paths unchanged; a piece that is too large
+   for a card cannot be taken that way, so say so instead of writing it from memory.
+4. Wire the piece as its usage text says, and run `lint_project` as for any other file. Needs that the piece
+   does not meet are met in the app's own files around it, not by editing the piece: a changed copy is this
+   app's code again and is not recorded as reuse.
+5. Record it in `reports/reuse.json`, adding to what is there (both tools give the line):
 
 ```json
 {"used": [{"name": "datePicker", "version": 2, "files": ["ui/DatePicker/CA_DatePicker.js", "ui/DatePicker/DatePicker.xsl"]}]}

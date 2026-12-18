@@ -18,7 +18,8 @@ import { createHash } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { rankTopics, searchWords } from './search-core.mjs';
 import { buildXios3Reference } from './xios3-reference.mjs';
-import { listText, pieceText, piecesOf, searchLibrary } from './library.mjs';
+import { copyText, listText, pieceCard, piecesOf, searchLibrary } from './library.mjs';
+import { copyPiece } from './library-copy.mjs';
 
 const PORTAL = (process.env.CBE_DOCS_PORTAL || 'https://robinsbackend-robinsbackend-portal.cloudbackend.cloud').replace(/\/$/, '');
 const VERSION = '2026.12.15';
@@ -181,9 +182,19 @@ async function library({ query, name }) {
     const hit = all.filter((p) => p.name.toLowerCase() === raw.toLowerCase()).sort((a, b) => b.version - a.version)[0];
     if (!hit) { out.push(`No library piece named "${raw}". xios3_library with a query searches the ${all.length} there are.`); continue; }
     const piece = await getJson(`/library/${hit.path}`);
-    out.push(capText(pieceText(piece), MAX_CARD_CHARS));
+    out.push(pieceCard(piece, MAX_CARD_CHARS));          // whole, or its file list with the tool that writes them: never a cut file
   }
   return out.join('\n\n---\n\n');
+}
+/** xios3_library_copy: the newest version of one piece, written into the app's package folder (library-copy.mjs). */
+async function libraryCopy({ name, dir, overwrite }) {
+  const raw = String(name || '').trim();
+  if (!raw || raw.includes(',')) return 'name: one piece\'s name (xios3_library lists them).';
+  const all = piecesOf(await getJson('/library/index.json'));
+  const hit = all.filter((p) => p.name.toLowerCase() === raw.toLowerCase()).sort((a, b) => b.version - a.version)[0];
+  if (!hit) return `No library piece named "${raw}". xios3_library with a query searches the ${all.length} there are.`;
+  const piece = await getJson(`/library/${hit.path}`);
+  return copyText(piece, String(dir || ''), copyPiece(piece, String(dir || ''), { overwrite: overwrite === true }));
 }
 
 const ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -205,8 +216,12 @@ const TOOLS = {
     description: 'The names the XIOS/3 reference covers: without a kind, how many of each (components, operations, functions, methods, events, actions, concepts, icons); with a kind, every name of that kind, grouped where the reference groups them.',
     inputSchema: { type: 'object', properties: { kind: str('"components", "operations", "functions", "methods", "events", "actions", "concepts" or "icons"; empty for the counts') } } },
   xios3_library: { title: 'Shared library of reusable pieces', run: library,
-    description: 'The shared library of reusable XIOS/3 pieces the developer portal publishes: custom components, themes, tools and templates that other builds contributed and CloudBackend reviewed. Search it before writing a custom component, a theme or a helper script. With a query ("date picker", "theme", "csv"): the matching pieces with kind, version and a one-line description; a kind alone lists that kind; nothing lists every piece. With name: the piece itself, how to use it and every file with the path it takes under app/ (several names comma-separated).',
+    description: 'The shared library of reusable XIOS/3 pieces the developer portal publishes: custom components, themes, tools and templates that other builds contributed and CloudBackend reviewed. Search it before writing a custom component, a theme or a helper script. With a query ("date picker", "theme", "csv"): the matching pieces with kind, version and a one-line description; a kind alone lists that kind; nothing lists every piece. With name: the piece itself, how to use it and every file with the path it takes under app/ (several names comma-separated); a piece too large for one card lists its files instead. xios3_library_copy writes a piece\'s files into the app\'s package folder.',
     inputSchema: { type: 'object', properties: { query: str('Words to search for, or a kind: component, theme, tool, template'), name: str('A piece\'s name, to get its files') } } },
+  xios3_library_copy: { title: 'Copy a library piece into an app', run: libraryCopy,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: 'Writes the files of one piece of the shared library into an app\'s package folder on this computer, byte for byte, each at the path the piece gives it (ui/..., scripts/...). Use it instead of typing a piece\'s files from its card; a piece too large for one card comes only this way. It writes only inside dir, which must hold the app\'s index.xml, and replaces nothing: when a file that differs is already there, nothing is written unless overwrite is true. Answers with what was written, how to use the piece, and the line to record in reports/reuse.json; never with file contents. Run lint_project afterwards as for any other file.',
+    inputSchema: { type: 'object', properties: { name: str('The piece\'s name, as xios3_library lists it'), dir: str('Absolute path of the app\'s package folder, the one that holds index.xml'), overwrite: { type: 'boolean', description: 'Replace a file that is already there and differs. Default false.' } }, required: ['name', 'dir'] } },
 };
 
 // ---- MCP over stdio ----------------------------------------------------------------------------------------------
@@ -218,9 +233,9 @@ async function handle(req) {
   try {
     if (method === 'initialize') return send({ id, result: { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} },
       serverInfo: { name: 'cloudbackend-docs', version: VERSION },
-      instructions: `The CloudBackend and XIOS/3 developer documentation, read from the developer portal (${PORTAL}). Start with cloudbackend_docs; use cloudbackend_rest for an endpoint, cloudbackend_sdk for a native SDK method, xios3_lookup for a XIOS/3 component, operation, function, method, event, action, concept or icon by name, and xios3_list for the names of a kind. Before writing a custom component, theme or helper script, search xios3_library for a reusable piece. Link the reader to the portal page each answer names.` } });
+      instructions: `The CloudBackend and XIOS/3 developer documentation, read from the developer portal (${PORTAL}). Start with cloudbackend_docs; use cloudbackend_rest for an endpoint, cloudbackend_sdk for a native SDK method, xios3_lookup for a XIOS/3 component, operation, function, method, event, action, concept or icon by name, and xios3_list for the names of a kind. Before writing a custom component, theme or helper script, search xios3_library for a reusable piece; xios3_library_copy writes a piece's files into the app's package folder, byte for byte, so take a piece that way instead of typing its files. Link the reader to the portal page each answer names.` } });
     if (method === 'ping') return send({ id, result: {} });
-    if (method === 'tools/list') return send({ id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: ANNOTATIONS })) } });
+    if (method === 'tools/list') return send({ id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations || ANNOTATIONS })) } });
     if (method === 'tools/call') {
       const tool = TOOLS[params.name];
       if (!tool) return send({ id, error: { code: -32602, message: `Unknown tool ${params.name}` } });

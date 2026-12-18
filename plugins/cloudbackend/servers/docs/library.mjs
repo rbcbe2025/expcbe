@@ -53,6 +53,40 @@ export function pieceText(piece) {
     const ticks = '`'.repeat(Math.max(3, ...(String(f.content).match(/`+/g) || []).map((t) => t.length + 1)));
     out.push(`#### ${f.path}`, '', ticks + fence(f.path), String(f.content).replace(/\n$/, ''), ticks, '');
   }
-  out.push(`Record the reuse in reports/reuse.json: {"used": [{"name": "${piece.name}", "version": ${piece.version}, "files": [${piece.files.map((f) => JSON.stringify(f.path)).join(', ')}]}]}`);
+  out.push(reuseLine(piece));
+  return out.join('\n');
+}
+
+const reuseLine = (piece) => `Record the reuse in reports/reuse.json: {"used": [{"name": "${piece.name}", "version": ${piece.version}, "files": [${piece.files.map((f) => JSON.stringify(f.path)).join(', ')}]}]}`;
+const head = (piece) => `## ${piece.name} (${piece.kind}, version ${piece.version})`;
+const bytesOf = (f) => Buffer.byteLength(String(f.content ?? ''));
+
+/** The card a reader gets: the whole piece when it fits in max characters, else what it is, how to use it and its
+ *  file list, with the tool that writes the files. A file is never cut: half a component is worse than none. */
+export function pieceCard(piece, max) {
+  const whole = pieceText(piece);
+  if (whole.length <= max) return whole;
+  const out = [head(piece), '', piece.description, ''];
+  if (piece.usage) out.push('### How to use it', '', piece.usage, '');
+  out.push(`### Files (${piece.files.length}): too large for one card`, '', ...piece.files.map((f) => `- ${f.path} (${bytesOf(f)} bytes)`), '',
+    `xios3_library_copy with name "${piece.name}" and dir (the absolute path of the app's package folder, the one that holds index.xml) writes them there, byte for byte. Without a file system this piece cannot be taken from here.`, '',
+    reuseLine(piece));
+  return out.join('\n');
+}
+
+/** What xios3_library_copy answers: what was written (library-copy.mjs's result), how to use the piece, and the
+ *  line to record. Never a file's content: the files are on disk. */
+export function copyText(piece, dir, result) {
+  if (result.refused) {
+    const out = ['Nothing was written.', '', ...result.refused.map((r) => `- ${r}`)];
+    if (result.refused.some((r) => /a different file is already there/.test(r))) out.push('', 'With overwrite: true the piece replaces a file that differs, and what the app changed in it is lost. Read the difference first.');
+    return out.join('\n');
+  }
+  const changed = result.files.filter((f) => f.state !== 'unchanged').length, n = result.files.length, files = (k) => `${k} file${k === 1 ? '' : 's'}`;
+  const out = [`${head(piece)}: ${changed ? `${files(changed)} written` : `all ${files(n)} already in place`} under ${dir}`, '',
+    ...result.files.map((f) => `- ${f.path} (${f.bytes} bytes): ${f.state}`), '',
+    'These are the library\'s files, byte for byte. Wire the piece as its usage says and leave the files as they are: a changed copy is the app\'s own code again.', ''];
+  if (piece.usage) out.push('### How to use it', '', piece.usage, '');
+  out.push(reuseLine(piece));
   return out.join('\n');
 }
