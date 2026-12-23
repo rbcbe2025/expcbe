@@ -37,3 +37,4 @@ the same night (big's GitHub login has no push access); the repository went publ
 | 2026.1208.0 | 2026-12-08 | 2026-12-08 | docs: estate-docs commit a4eb55d725d7 · build: in the plugin | evals skipped |
 | 2026.1210.0 | 2026-12-10 | 2026-12-10 | docs: estate-docs commit a4eb55d725d7 · build: in the plugin | evals skipped for the release; evals/results/promo1210-with (Opus, xios3-app-basics-9 after the login promotion, 33eae8a: 0.86, $0.37) |
 | 2026.1215.0 | 2026-12-15 | 2026-12-15 | docs: estate-docs commit 206bfade29a3 · build: in the plugin | evals skipped |
+| 2026.1223.0 | 2026-12-23 | 2026-12-16 | docs: estate-docs commit de5bd283a71b · build: in the plugin | evals skipped |
