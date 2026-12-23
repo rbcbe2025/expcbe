@@ -22,7 +22,7 @@ import { copyText, listText, pieceCard, piecesOf, searchLibrary } from './librar
 import { copyPiece } from './library-copy.mjs';
 
 const PORTAL = (process.env.CBE_DOCS_PORTAL || 'https://robinsbackend-robinsbackend-portal.cloudbackend.cloud').replace(/\/$/, '');
-const VERSION = '2026.12.15';
+const VERSION = '2026.12.23';
 const PREFIX = { xios: 'xios3', cloudbackend: 'cloudbackend' };
 
 // ---- the published data, fetched once per session --------------------------------------------------------------
